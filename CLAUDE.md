@@ -13,5 +13,6 @@ Whenever a change touches any of these, review the page and update it in the sam
 - import outcomes (new, queued, already saved, already failed, manual entry) or queue behaviour
 - sign-in gates, owner/admin-only actions, or visibility rules
 - the code files listed under each lane
+- how the extractor works (the second diagram and the "Why it says offline" checklist): the extractor client, job API, pipeline steps, AI models, hosts, ports, settings or the deploy setup in `extractor/deploy/`
 
 Then set its "Last reviewed" date. If nothing in the flow changed, say so in your summary ("App flow: no change").
