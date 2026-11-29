@@ -412,7 +412,12 @@
           });
           if (!response.ok) {
             localStorage.removeItem(TOKEN_KEY);
-            return showLogin(response.status === 401 ? "Session expired. Sign in again." : "Could not load telemetry.");
+            if (response.status === 401) return showLogin("Session expired. Sign in again.");
+            if (response.status === 403) {
+              const body = await response.json().catch(() => ({}));
+              return showLogin(body.error || "This account isn't the site admin.");
+            }
+            return showLogin("Could not load telemetry.");
           }
           showDashboard(await response.json());
         } catch {

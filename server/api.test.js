@@ -1105,6 +1105,24 @@ test("serves the app flow reference page without sign-in", async () => {
   }
 });
 
+test("tells a signed-in user when no admin account is configured", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  const previous = process.env.RECIPETOR_ADMIN_EMAIL;
+
+  try {
+    const user = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
+    delete process.env.RECIPETOR_ADMIN_EMAIL;
+    const response = await request(baseUrl, "/api/telemetry", { token: user.token });
+    assert.equal(response.status, 403);
+    assert.match((await response.json()).error, /No admin account is configured/);
+  } finally {
+    process.env.RECIPETOR_ADMIN_EMAIL = previous;
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("serves the telemetry page and data only to the admin account", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);
@@ -1119,7 +1137,7 @@ test("serves the telemetry page and data only to the admin account", async () =>
 
     const regular = await createVerifiedUser(baseUrl, "regular-telemetry@example.com");
     const forbidden = await request(baseUrl, "/api/telemetry", { token: regular.token });
-    assert.equal(forbidden.status, 401);
+    assert.equal(forbidden.status, 403);
 
     const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const response = await request(baseUrl, "/api/telemetry", { token: admin.token });
@@ -1227,7 +1245,7 @@ test("admin can clear finished queue history without deleting recipes", async ()
       method: "POST",
       token: user.token,
     });
-    assert.equal(forbidden.status, 401);
+    assert.equal(forbidden.status, 403);
 
     const response = await request(baseUrl, "/api/telemetry/clear-queue", {
       method: "POST",
@@ -1329,7 +1347,7 @@ test("keeps extraction logs for successful and failed jobs and serves them to th
     const forbidden = await request(baseUrl, `/api/telemetry/extraction/${okJobId}/logs`, {
       token: user.token,
     });
-    assert.equal(forbidden.status, 401);
+    assert.equal(forbidden.status, 403);
 
     const logsResponse = await request(baseUrl, `/api/telemetry/extraction/${failJobId}/logs`, {
       token: admin.token,

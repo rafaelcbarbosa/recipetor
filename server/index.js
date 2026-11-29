@@ -134,6 +134,18 @@ function isAdminRequest(request) {
   return Boolean(admin) && extractUser(request)?.email?.trim().toLowerCase() === admin;
 }
 
+// 401 only when there is no valid session; a valid session that isn't the
+// admin gets 403, so the telemetry page can say so instead of "session expired".
+function denyAdmin(request, response) {
+  if (!extractUser(request)) {
+    return jsonResponse(response, 401, { error: "Admin authentication required." });
+  }
+  if (!adminEmail()) {
+    return jsonResponse(response, 403, { error: "No admin account is configured on the server." });
+  }
+  return jsonResponse(response, 403, { error: "This account isn't the site admin." });
+}
+
 export function canonicalizeInstagramUrl(input) {
   if (typeof input !== "string" || input.length > 2048) {
     throw new HttpError(400, "Enter a valid Instagram post or reel link.");
@@ -1231,9 +1243,7 @@ export function createServer({
       return sendFile(file, request, response);
     }
     if (pathname === "/api/telemetry" && request.method === "GET") {
-      if (!isAdminRequest(request)) {
-        return jsonResponse(response, 401, { error: "Admin authentication required." });
-      }
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
       const data = store.telemetryData();
       return jsonResponse(response, 200, {
         ...data,
@@ -1248,17 +1258,13 @@ export function createServer({
     }
     if (pathname === "/api/telemetry/clear-queue" && request.method === "POST") {
       checkSameOrigin(request);
-      if (!isAdminRequest(request)) {
-        return jsonResponse(response, 401, { error: "Admin authentication required." });
-      }
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
       const removed = store.clearFinishedExtractionJobs();
       return jsonResponse(response, 200, { removed });
     }
     const extractionLogsMatch = pathname.match(/^\/api\/telemetry\/extraction\/([^/]+)\/logs$/);
     if (extractionLogsMatch && request.method === "GET") {
-      if (!isAdminRequest(request)) {
-        return jsonResponse(response, 401, { error: "Admin authentication required." });
-      }
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
       const logs = store.getExtractionLogs(extractionLogsMatch[1]);
       if (logs === null) return jsonResponse(response, 404, { error: "Extraction not found." });
       return jsonResponse(response, 200, { id: extractionLogsMatch[1], logs });
@@ -1345,6 +1351,11 @@ if (invokedPath === fileURLToPath(import.meta.url)) {
 
   server.listen(port, host, () => {
     console.log(`Recipetor API listening on http://${host}:${port}`);
+    if (!adminEmail()) {
+      console.warn(
+        "[config] RECIPETOR_ADMIN_EMAIL is not set: nobody is admin (telemetry, report review and deleting any recipe are disabled).",
+      );
+    }
   });
 
   function shutdown() {
