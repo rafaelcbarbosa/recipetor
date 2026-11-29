@@ -9,9 +9,12 @@
     <title>Recipetor · App flow</title>
     <!--
       Reference page: how a person moves through Recipetor.
-      Keep it in step with the code. Any change to screens, routes, sheets,
-      dialogs, sign-in gates or import outcomes must be reflected here
-      (see the "App flow" rule in CLAUDE.md). Update "Last reviewed" below.
+      Keep it in step with the code (see the "App flow" rule in CLAUDE.md).
+
+      The diagram is drawn from LANES, NODES and EDGES in the script below.
+      Coordinates match the team whiteboard layout: boxes are 150 x 56, columns
+      sit at x = 320, 534, 748, 962, 1176, 1390 (214 apart), rows 80 apart.
+      To change the flow, edit those lists, then update "Last reviewed".
     -->
     <style>
       :root {
@@ -20,10 +23,11 @@
         --canvas: #faf8f4;
         --surface: #ffffff;
         --hairline: #ece7df;
+        --lane: #f2eee7;
         --tomato: #e56b45;
         --tomato-action: #b94a2b;
         --butter: #f5e6bf;
-        --peach: rgba(229, 107, 69, 0.16);
+        --peach: #f9dccf;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         color: var(--ink);
         background: var(--canvas);
@@ -31,225 +35,308 @@
       }
       * { box-sizing: border-box; }
       body { margin: 0; }
-      a { color: var(--tomato-action); }
       code { font-size: 13px; background: rgba(41, 37, 31, 0.07); padding: 1px 6px; border-radius: 6px; }
       .wrap {
-        max-width: 1180px;
+        max-width: 1640px;
         margin: 0 auto;
         padding: calc(28px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom));
       }
-      .top { display: flex; align-items: center; gap: 12px; }
+      .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+      .title { display: flex; align-items: center; gap: 12px; }
       .logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
       h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; line-height: 1.2; }
-      .lede { margin: 12px 0 4px; font-size: 17px; }
+      .lede { margin: 10px 0 2px; font-size: 20px; font-weight: 600; }
       .sub { margin: 0; color: var(--muted); font-size: 14px; }
-      .key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0 24px; font-size: 14px; color: var(--muted); }
+      .key { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; color: var(--muted); }
       .key span { display: inline-flex; align-items: center; gap: 6px; }
       .swatch { width: 18px; height: 14px; border-radius: 4px; display: inline-block; }
-      .swatch.screen { background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+      .swatch.screen { background: var(--surface); box-shadow: inset 0 0 0 1px #d9d2c7; }
       .swatch.sheet { background: var(--butter); }
       .swatch.hub { background: var(--peach); }
 
-      .hub {
+      .board {
+        margin: 20px 0 24px;
         background: var(--surface);
         border-radius: 20px;
         padding: 16px;
-        margin-bottom: 20px;
-        display: grid;
-        gap: 12px;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
       }
-      .hub .step { min-height: 56px; }
-
-      section.lane { margin-bottom: 20px; }
-      .lane h2 { margin: 0 0 4px 4px; font-size: 20px; font-weight: 600; }
-      .lane .from { margin: 0 0 10px 4px; font-size: 14px; color: var(--muted); }
-      .lane-body { background: var(--surface); border-radius: 20px; padding: 16px; overflow-x: auto; }
-      .lane-body > .files { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
-
-      /* A flow is a row of columns; each column holds one step or a stack of alternatives. */
-      .flow { display: flex; align-items: center; gap: 0; min-width: min-content; }
-      .col { display: flex; flex-direction: column; gap: 8px; }
-      .arrow { flex: 0 0 36px; text-align: center; color: var(--muted); font-size: 20px; }
-      .arrow::before { content: "→"; }
-      .step {
-        width: 168px;
-        min-height: 52px;
-        padding: 8px 12px;
-        border-radius: 14px;
-        background: var(--surface);
-        box-shadow: inset 0 0 0 1.5px var(--hairline);
-        font-size: 14px;
-        line-height: 1.35;
+      .board svg { display: block; width: 100%; min-width: 1100px; height: auto; }
+      .lane-rect { fill: var(--lane); }
+      .lane-title { fill: var(--muted); font-size: 15px; font-weight: 600; }
+      .box { stroke: #d9d2c7; stroke-width: 1.5; fill: var(--surface); }
+      .box.sheet { fill: var(--butter); stroke: none; }
+      .box.hub { fill: var(--peach); stroke: none; }
+      .box.decision { stroke: var(--tomato); }
+      .edge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+      .edge.dash { stroke-dasharray: 6 5; }
+      .label {
+        width: 100%;
+        height: 100%;
         display: flex;
-        flex-direction: column;
+        align-items: center;
         justify-content: center;
+        text-align: center;
+        padding: 4px 10px;
+        font-size: 14px;
+        line-height: 1.3;
+        color: var(--ink);
       }
-      .step b { font-weight: 600; }
-      .step small { color: var(--muted); font-size: 12px; margin-top: 2px; }
-      .step.sheet { background: var(--butter); box-shadow: none; }
-      .step.hub { background: var(--peach); box-shadow: none; font-size: 17px; font-weight: 700; }
-      .step.wide { width: 360px; }
-      .step.decision { border-radius: 26px; box-shadow: inset 0 0 0 1.5px var(--tomato); text-align: center; }
-      .lock { white-space: nowrap; }
-      .branch { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-      .branch-label { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+      .label.note { justify-content: flex-start; align-items: flex-start; text-align: left; padding: 0; color: var(--muted); }
+      .label.large { font-size: 28px; font-weight: 700; }
+      .label.strong { font-size: 16px; font-weight: 700; }
 
-      .rules { background: var(--surface); border-radius: 20px; padding: 16px 20px; }
-      .rules h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
-      .rules ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
-
-      @media (max-width: 640px) {
-        .flow { flex-direction: column; align-items: stretch; min-width: 0; }
-        .arrow { flex-basis: 28px; }
-        .arrow::before { content: "↓"; }
-        .step, .step.wide { width: 100%; }
-      }
+      .below { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+      .card { background: var(--surface); border-radius: 20px; padding: 16px 20px; }
+      .card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+      .card ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
     </style>
   </head>
   <body>
     <main class="wrap">
-      <div class="top">
-        <img class="logo" src="/favicon.svg" alt="" />
-        <h1>Recipetor app flow</h1>
-      </div>
-      <p class="lede">Every path starts in the Library.</p>
-      <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-11-29">2026-11-29</time>.</p>
-
-      <div class="key" aria-label="Key">
-        <span><i class="swatch hub"></i>Home</span>
-        <span><i class="swatch screen"></i>Screen or step</span>
-        <span><i class="swatch sheet"></i>Sheet or dialog</span>
-        <span>🔒 Needs sign-in</span>
-      </div>
-
-      <div class="hub">
-        <div class="step">Open the app <small>Installable PWA; offline shell</small></div>
-        <div class="step hub">Library <small>Recipes · Add · Favorites tabs; top bar: Classes, Queue, Account</small></div>
-        <div class="step sheet">Account <small>Sign in · create account (email code) · forgot / reset password · History · sign out · delete account</small></div>
-        <div class="step">Shared links <small>Open directly: <code>/join/:code</code> class invite, <code>/r/:id</code> public recipe</small></div>
+      <div class="head">
+        <div>
+          <div class="title">
+            <img class="logo" src="/favicon.svg" alt="" />
+            <h1>Recipetor app flow</h1>
+          </div>
+          <p class="lede">Every path starts in the Library.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-11-29">2026-11-29</time>.</p>
+        </div>
+        <div class="key" aria-label="Key">
+          <span><i class="swatch hub"></i>Home</span>
+          <span><i class="swatch sheet"></i>Sheet or dialog</span>
+          <span><i class="swatch screen"></i>Screen or step</span>
+          <span>🔒 Needs sign-in</span>
+        </div>
       </div>
 
-      <section class="lane" aria-labelledby="lane-add">
-        <h2 id="lane-add">Add a recipe</h2>
-        <p class="from">From the Library: <b>Add</b> tab</p>
-        <div class="lane-body">
-          <div class="flow">
-            <div class="col">
-              <div class="step">Paste an Instagram link</div>
-              <div class="step">Paste recipe text <span class="lock">🔒</span></div>
-            </div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step decision"><b>Seen before?</b></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col">
-              <div class="step">New or already queued <small>Joins the queue (as a watcher if queued)</small></div>
-              <div class="step">Already saved <small>Opens the recipe; ♥ + history if signed in</small></div>
-              <div class="step sheet">Failed before <small>“Link already tried” → Try again / Cancel</small></div>
-            </div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step"><b>Queue</b> <small>Position, live step, 4-stage progress; polls every 2 s</small></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col">
-              <div class="step">Ready <small>Toast; recipe appears in the Library</small></div>
-              <div class="step sheet">Couldn’t extract <small>Enter manually → opens the new recipe</small></div>
-            </div>
-          </div>
-          <p class="files">Code: <code>src/App.tsx</code> (Add tab, Queue, manual-entry sheet, failure dialog), <code>server/index.js</code> (import endpoints)</p>
-        </div>
-      </section>
+      <div class="board">
+        <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
+          <desc id="flow-desc">
+            The Library is the hub. From it: Add a recipe (link or text, seen-before check, queue, ready or enter manually);
+            Find and cook (search, recipe detail, servings, cook mode, rate); Cook together in classes (create or join, class page);
+            Discover public recipes (save or report, admin review). The account sheet sits under the Library, and admins open
+            telemetry at /telemetry, which the app does not link to.
+          </desc>
+          <defs>
+            <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#29251f" />
+            </marker>
+          </defs>
+        </svg>
+      </div>
 
-      <section class="lane" aria-labelledby="lane-cook">
-        <h2 id="lane-cook">Find &amp; cook</h2>
-        <p class="from">From the Library: <b>Recipes</b> or <b>Favorites</b> 🔒 tab</p>
-        <div class="lane-body">
-          <div class="flow">
-            <div class="col"><div class="step">Search &amp; filter <small>Meal · Cuisine · Diet</small></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step"><b>Recipe detail</b></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Set servings, units &amp; amounts</div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Cook mode <small>Step by step</small></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Rate it, ♥ it</div></div>
-          </div>
-          <div class="branch">
-            <p class="branch-label">Also from Recipe detail</p>
-            <div class="flow">
-              <div class="col"><div class="step sheet wide">Share · add tag · Instagram sources · edit 🔒 · who can see it (private / class / public) · delete (owner or admin)</div></div>
-            </div>
-          </div>
-          <p class="files">Code: <code>src/App.tsx</code> (Library, detail, sheets), <code>src/features/RecipeTools.tsx</code> (cook mode, visibility)</p>
-        </div>
-      </section>
-
-      <section class="lane" aria-labelledby="lane-classes">
-        <h2 id="lane-classes">Cook together (classes)</h2>
-        <p class="from">From the Library: <b>Classes</b> button in the top bar</p>
-        <div class="lane-body">
-          <div class="flow">
-            <div class="col"><div class="step">Classes</div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col">
-              <div class="step sheet">Create a class</div>
-              <div class="step">Join with a code or link <small>Sign in 🔒 · say who’s joining · wait for approval</small></div>
-            </div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step"><b>Class page</b></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col">
-              <div class="step">Cook-Alongs · Gallery · Families <small>Settings for class admins</small></div>
-              <div class="step">Notifications &amp; join requests</div>
-            </div>
-          </div>
-          <p class="files">Code: <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></p>
-        </div>
-      </section>
-
-      <section class="lane" aria-labelledby="lane-discover">
-        <h2 id="lane-discover">Discover &amp; public recipes</h2>
-        <p class="from">From the Library: <b>Discover</b> banner, or a shared <code>/r/:id</code> link</p>
-        <div class="lane-body">
-          <div class="flow">
-            <div class="col"><div class="step">Discover</div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Public recipe page</div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Save ♥ or report <span class="lock">🔒</span></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Admin: review reports <small>Dismiss or unpublish</small></div></div>
-          </div>
-          <p class="files">Code: <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></p>
-        </div>
-      </section>
-
-      <section class="lane" aria-labelledby="lane-telemetry">
-        <h2 id="lane-telemetry">Admin telemetry</h2>
-        <p class="from">Not linked from the app: the admin opens <code>/telemetry</code></p>
-        <div class="lane-body">
-          <div class="flow">
-            <div class="col"><div class="step">Sign in with the admin account <span class="lock">🔒</span></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col"><div class="step">Dashboard <small>Status, recipes, users, accesses, extractions, queue, database</small></div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="col">
-              <div class="step sheet">View extraction logs</div>
-              <div class="step">Clear queue history <small>Jobs only; recipes are kept</small></div>
-            </div>
-          </div>
-          <p class="files">Code: <code>public/telemetry.html</code>, <code>server/index.js</code> (<code>/api/telemetry</code>)</p>
-        </div>
-      </section>
-
-      <section class="rules" aria-labelledby="rules-title">
-        <h2 id="rules-title">Always true</h2>
-        <ul>
-          <li>Signed-out people can browse, add links and cook; sign-in is asked for only at a 🔒 step.</li>
-          <li>A signed-in person’s imported, joined, manual or already-saved recipe is favorited automatically.</li>
-          <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
-        </ul>
-      </section>
+      <div class="below">
+        <section class="card" aria-labelledby="code-title">
+          <h2 id="code-title">Where each lane lives in the code</h2>
+          <ul>
+            <li><b>Library, Account, Add, Queue, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/lib/useRoute.ts</code></li>
+            <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code></li>
+            <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
+            <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
+            <li><b>Discover &amp; reports:</b> <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></li>
+            <li><b>Telemetry:</b> <code>public/telemetry.html</code>, <code>/api/telemetry</code> in <code>server/index.js</code></li>
+          </ul>
+        </section>
+        <section class="card" aria-labelledby="rules-title">
+          <h2 id="rules-title">Always true</h2>
+          <ul>
+            <li>Signed-out people can browse, add links and cook; sign-in is asked for only at a 🔒 step.</li>
+            <li>A signed-in person’s imported, joined, manual or already-saved recipe is favorited automatically.</li>
+            <li>The admin is the account set in <code>RECIPETOR_ADMIN_EMAIL</code>.</li>
+            <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
+          </ul>
+        </section>
+      </div>
     </main>
+
+    <script>
+      // ---- The flow. Edit these lists to change the diagram. ----
+      const LANES = [
+        { x: 290, y: 0, w: 1274, h: 264, title: "Add a recipe" },
+        { x: 290, y: 324, w: 1274, h: 184, title: "Find & cook" },
+        { x: 290, y: 568, w: 1274, h: 184, title: "Cook together (classes)" },
+        { x: 290, y: 812, w: 1274, h: 104, title: "Discover & public recipes" },
+        { x: 290, y: 976, w: 1274, h: 104, title: "Admin telemetry (not linked from the app)" },
+      ];
+
+      // kind: screen (default) | sheet | hub | decision | note. style: large | strong.
+      const NODES = [
+        // Entry and hub
+        { id: "open", x: 0, y: 270, w: 200, h: 64, text: "Open the app (installable PWA)" },
+        { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library" },
+        { id: "account", x: 0, y: 582, w: 200, h: 110, kind: "sheet", text: "Account: sign in, create account (email code), history, sign out, delete" },
+        { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links skip the Library and open a class invite (/join/…) or a public recipe (/r/…) directly." },
+        { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
+
+        // Add a recipe
+        { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab" },
+        { id: "pasteLink", x: 534, y: 24, w: 150, h: 56, text: "Paste an Instagram link" },
+        { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Paste recipe text 🔒" },
+        { id: "seen", x: 748, y: 82, w: 150, h: 100, kind: "decision", text: "Seen before?" },
+        { id: "isNew", x: 962, y: 24, w: 150, h: 56, text: "New or queued: join the queue" },
+        { id: "isSaved", x: 962, y: 104, w: 150, h: 56, text: "Already saved: opens it, adds ♥" },
+        { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Try again?”" },
+        { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue: position & live progress" },
+        { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
+        { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually" },
+
+        // Find & cook
+        { id: "search", x: 320, y: 348, w: 150, h: 56, text: "Recipes or Favorites 🔒: search & filter" },
+        { id: "detail", x: 534, y: 348, w: 150, h: 56, style: "strong", text: "Recipe detail" },
+        { id: "servings", x: 748, y: 348, w: 150, h: 56, text: "Set servings, units & amounts" },
+        { id: "cookMode", x: 962, y: 348, w: 150, h: 56, text: "Cook mode: step by step" },
+        { id: "rate", x: 1176, y: 348, w: 150, h: 56, text: "Rate it, ♥ it" },
+        { id: "detailTools", x: 748, y: 428, w: 364, h: 56, kind: "sheet", text: "Share · add tag · edit 🔒 · who can see it · delete (owner or admin)" },
+
+        // Classes
+        { id: "classes", x: 320, y: 632, w: 150, h: 56, text: "Classes (top bar)" },
+        { id: "createClass", x: 534, y: 592, w: 150, h: 56, kind: "sheet", text: "Create a class" },
+        { id: "joinClass", x: 534, y: 672, w: 150, h: 56, text: "Join with a code or link" },
+        { id: "joinWho", x: 748, y: 672, w: 150, h: 56, text: "Sign in 🔒, say who’s joining" },
+        { id: "approval", x: 962, y: 672, w: 150, h: 56, text: "Waiting for approval" },
+        { id: "classPage", x: 1176, y: 592, w: 150, h: 56, style: "strong", text: "Class page" },
+        { id: "classTabs", x: 1390, y: 592, w: 150, h: 56, text: "Cook-Alongs, Gallery, Families" },
+        { id: "notifications", x: 1390, y: 672, w: 150, h: 56, text: "Notifications & join requests" },
+
+        // Discover
+        { id: "discover", x: 320, y: 836, w: 150, h: 56, text: "Discover banner" },
+        { id: "publicRecipe", x: 534, y: 836, w: 150, h: 56, text: "Public recipe page" },
+        { id: "saveReport", x: 748, y: 836, w: 150, h: 56, text: "Save ♥ or report 🔒" },
+        { id: "reviewReports", x: 962, y: 836, w: 150, h: 56, text: "Admin: review reports, unpublish" },
+
+        // Telemetry
+        { id: "adminSignIn", x: 320, y: 1000, w: 150, h: 56, text: "Sign in with the admin account 🔒" },
+        { id: "dashboard", x: 534, y: 1000, w: 150, h: 56, text: "Usage, users & queue dashboard" },
+        { id: "logs", x: 748, y: 1000, w: 260, h: 56, kind: "sheet", text: "View extraction logs · clear queue history" },
+      ];
+
+      // [from, fromSide, to, toSide, options]. Sides: top | right | bottom | left.
+      const EDGES = [
+        ["open", "bottom", "library", "top"],
+        ["library", "bottom", "account", "top"],
+        ["library", "right", "addTab", "left"],
+        ["library", "right", "search", "left"],
+        ["library", "right", "classes", "left"],
+        ["library", "right", "discover", "left"],
+
+        ["addTab", "right", "pasteLink", "left"],
+        ["addTab", "right", "pasteText", "left"],
+        ["pasteLink", "right", "seen", "left"],
+        ["pasteText", "right", "seen", "left"],
+        ["seen", "right", "isNew", "left"],
+        ["seen", "right", "isSaved", "left"],
+        ["seen", "right", "isFailed", "left"],
+        ["isNew", "right", "queue", "top"],
+        ["isFailed", "right", "queue", "bottom"],
+        ["queue", "right", "ready", "left"],
+        ["queue", "right", "manual", "left"],
+
+        ["search", "right", "detail", "left"],
+        ["detail", "right", "servings", "left"],
+        ["servings", "right", "cookMode", "left"],
+        ["cookMode", "right", "rate", "left"],
+        ["detail", "bottom", "detailTools", "left"],
+
+        ["classes", "right", "createClass", "left"],
+        ["classes", "right", "joinClass", "left"],
+        ["createClass", "right", "classPage", "left"],
+        ["joinClass", "right", "joinWho", "left"],
+        ["joinWho", "right", "approval", "left"],
+        ["approval", "right", "classPage", "bottom"],
+        ["classPage", "right", "classTabs", "left"],
+        ["classPage", "right", "notifications", "left"],
+
+        ["discover", "right", "publicRecipe", "left"],
+        ["publicRecipe", "right", "saveReport", "left"],
+        ["saveReport", "right", "reviewReports", "left", { dash: true }],
+
+        ["telemetry", "right", "adminSignIn", "left"],
+        ["adminSignIn", "right", "dashboard", "left"],
+        ["dashboard", "right", "logs", "left"],
+      ];
+
+      // ---- Drawing. No need to edit below this line. ----
+      const SVG = "http://www.w3.org/2000/svg";
+      const XHTML = "http://www.w3.org/1999/xhtml";
+      const svg = document.getElementById("flow");
+      const byId = new Map(NODES.map((node) => [node.id, node]));
+
+      function el(name, attrs, parent = svg) {
+        const node = document.createElementNS(SVG, name);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+        parent.appendChild(node);
+        return node;
+      }
+
+      function anchor(node, side) {
+        if (side === "left") return [node.x, node.y + node.h / 2];
+        if (side === "right") return [node.x + node.w, node.y + node.h / 2];
+        if (side === "top") return [node.x + node.w / 2, node.y];
+        return [node.x + node.w / 2, node.y + node.h];
+      }
+
+      // Right-angle routes, as on the whiteboard.
+      function route(fromSide, [ax, ay], toSide, [bx, by]) {
+        const horizontalStart = fromSide === "left" || fromSide === "right";
+        const horizontalEnd = toSide === "left" || toSide === "right";
+        if (horizontalStart && horizontalEnd) {
+          if (Math.abs(ay - by) < 1) return `M${ax},${ay} H${bx}`;
+          const mx = (ax + bx) / 2;
+          return `M${ax},${ay} H${mx} V${by} H${bx}`;
+        }
+        if (horizontalStart) return `M${ax},${ay} H${bx} V${by}`;
+        if (horizontalEnd) return `M${ax},${ay} V${by} H${bx}`;
+        const my = (ay + by) / 2;
+        return `M${ax},${ay} V${my} H${bx} V${by}`;
+      }
+
+      for (const lane of LANES) {
+        el("rect", { class: "lane-rect", x: lane.x, y: lane.y, width: lane.w, height: lane.h, rx: 20 });
+        el("text", { class: "lane-title", x: lane.x + 4, y: lane.y - 10 }).textContent = lane.title;
+      }
+
+      for (const [from, fromSide, to, toSide, options = {}] of EDGES) {
+        const a = byId.get(from);
+        const b = byId.get(to);
+        if (!a || !b) {
+          console.warn(`App flow: unknown node in edge ${from} → ${to}`);
+          continue;
+        }
+        el("path", {
+          class: `edge${options.dash ? " dash" : ""}`,
+          d: route(fromSide, anchor(a, fromSide), toSide, anchor(b, toSide)),
+          "marker-end": "url(#head)",
+        });
+      }
+
+      for (const node of NODES) {
+        const kind = node.kind ?? "screen";
+        if (kind === "decision") {
+          const cx = node.x + node.w / 2;
+          const cy = node.y + node.h / 2;
+          el("polygon", {
+            class: "box decision",
+            points: `${cx},${node.y} ${node.x + node.w},${cy} ${cx},${node.y + node.h} ${node.x},${cy}`,
+          });
+        } else if (kind !== "note") {
+          el("rect", {
+            class: `box ${kind}`,
+            x: node.x,
+            y: node.y,
+            width: node.w,
+            height: node.h,
+            rx: kind === "hub" ? node.h / 2 : 12,
+          });
+        }
+        const holder = el("foreignObject", { x: node.x, y: node.y, width: node.w, height: node.h });
+        const label = document.createElementNS(XHTML, "div");
+        label.className = `label${kind === "note" ? " note" : ""}${node.style ? ` ${node.style}` : ""}`;
+        label.textContent = node.text;
+        holder.appendChild(label);
+      }
+    </script>
   </body>
 </html>
