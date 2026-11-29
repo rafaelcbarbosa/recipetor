@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <title>Recipetor · App flow</title>
+    <!--
+      Reference page: how a person moves through Recipetor.
+      Keep it in step with the code. Any change to screens, routes, sheets,
+      dialogs, sign-in gates or import outcomes must be reflected here
+      (see the "App flow" rule in CLAUDE.md). Update "Last reviewed" below.
+    -->
+    <style>
+      :root {
+        --ink: #29251f;
+        --muted: #6b635a;
+        --canvas: #faf8f4;
+        --surface: #ffffff;
+        --hairline: #ece7df;
+        --tomato: #e56b45;
+        --tomato-action: #b94a2b;
+        --butter: #f5e6bf;
+        --peach: rgba(229, 107, 69, 0.16);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: var(--ink);
+        background: var(--canvas);
+        -webkit-font-smoothing: antialiased;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      a { color: var(--tomato-action); }
+      code { font-size: 13px; background: rgba(41, 37, 31, 0.07); padding: 1px 6px; border-radius: 6px; }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: calc(28px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom));
+      }
+      .top { display: flex; align-items: center; gap: 12px; }
+      .logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
+      h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; line-height: 1.2; }
+      .lede { margin: 12px 0 4px; font-size: 17px; }
+      .sub { margin: 0; color: var(--muted); font-size: 14px; }
+      .key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0 24px; font-size: 14px; color: var(--muted); }
+      .key span { display: inline-flex; align-items: center; gap: 6px; }
+      .swatch { width: 18px; height: 14px; border-radius: 4px; display: inline-block; }
+      .swatch.screen { background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+      .swatch.sheet { background: var(--butter); }
+      .swatch.hub { background: var(--peach); }
+
+      .hub {
+        background: var(--surface);
+        border-radius: 20px;
+        padding: 16px;
+        margin-bottom: 20px;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      }
+      .hub .step { min-height: 56px; }
+
+      section.lane { margin-bottom: 20px; }
+      .lane h2 { margin: 0 0 4px 4px; font-size: 20px; font-weight: 600; }
+      .lane .from { margin: 0 0 10px 4px; font-size: 14px; color: var(--muted); }
+      .lane-body { background: var(--surface); border-radius: 20px; padding: 16px; overflow-x: auto; }
+      .lane-body > .files { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+
+      /* A flow is a row of columns; each column holds one step or a stack of alternatives. */
+      .flow { display: flex; align-items: center; gap: 0; min-width: min-content; }
+      .col { display: flex; flex-direction: column; gap: 8px; }
+      .arrow { flex: 0 0 36px; text-align: center; color: var(--muted); font-size: 20px; }
+      .arrow::before { content: "→"; }
+      .step {
+        width: 168px;
+        min-height: 52px;
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1.5px var(--hairline);
+        font-size: 14px;
+        line-height: 1.35;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .step b { font-weight: 600; }
+      .step small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+      .step.sheet { background: var(--butter); box-shadow: none; }
+      .step.hub { background: var(--peach); box-shadow: none; font-size: 17px; font-weight: 700; }
+      .step.wide { width: 360px; }
+      .step.decision { border-radius: 26px; box-shadow: inset 0 0 0 1.5px var(--tomato); text-align: center; }
+      .lock { white-space: nowrap; }
+      .branch { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+      .branch-label { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+
+      .rules { background: var(--surface); border-radius: 20px; padding: 16px 20px; }
+      .rules h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+      .rules ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+
+      @media (max-width: 640px) {
+        .flow { flex-direction: column; align-items: stretch; min-width: 0; }
+        .arrow { flex-basis: 28px; }
+        .arrow::before { content: "↓"; }
+        .step, .step.wide { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="top">
+        <img class="logo" src="/favicon.svg" alt="" />
+        <h1>Recipetor app flow</h1>
+      </div>
+      <p class="lede">Every path starts in the Library.</p>
+      <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-11-29">2026-11-29</time>.</p>
+
+      <div class="key" aria-label="Key">
+        <span><i class="swatch hub"></i>Home</span>
+        <span><i class="swatch screen"></i>Screen or step</span>
+        <span><i class="swatch sheet"></i>Sheet or dialog</span>
+        <span>🔒 Needs sign-in</span>
+      </div>
+
+      <div class="hub">
+        <div class="step">Open the app <small>Installable PWA; offline shell</small></div>
+        <div class="step hub">Library <small>Recipes · Add · Favorites tabs; top bar: Classes, Queue, Account</small></div>
+        <div class="step sheet">Account <small>Sign in · create account (email code) · forgot / reset password · History · sign out · delete account</small></div>
+        <div class="step">Shared links <small>Open directly: <code>/join/:code</code> class invite, <code>/r/:id</code> public recipe</small></div>
+      </div>
+
+      <section class="lane" aria-labelledby="lane-add">
+        <h2 id="lane-add">Add a recipe</h2>
+        <p class="from">From the Library: <b>Add</b> tab</p>
+        <div class="lane-body">
+          <div class="flow">
+            <div class="col">
+              <div class="step">Paste an Instagram link</div>
+              <div class="step">Paste recipe text <span class="lock">🔒</span></div>
+            </div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step decision"><b>Seen before?</b></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col">
+              <div class="step">New or already queued <small>Joins the queue (as a watcher if queued)</small></div>
+              <div class="step">Already saved <small>Opens the recipe; ♥ + history if signed in</small></div>
+              <div class="step sheet">Failed before <small>“Link already tried” → Try again / Cancel</small></div>
+            </div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step"><b>Queue</b> <small>Position, live step, 4-stage progress; polls every 2 s</small></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col">
+              <div class="step">Ready <small>Toast; recipe appears in the Library</small></div>
+              <div class="step sheet">Couldn’t extract <small>Enter manually → opens the new recipe</small></div>
+            </div>
+          </div>
+          <p class="files">Code: <code>src/App.tsx</code> (Add tab, Queue, manual-entry sheet, failure dialog), <code>server/index.js</code> (import endpoints)</p>
+        </div>
+      </section>
+
+      <section class="lane" aria-labelledby="lane-cook">
+        <h2 id="lane-cook">Find &amp; cook</h2>
+        <p class="from">From the Library: <b>Recipes</b> or <b>Favorites</b> 🔒 tab</p>
+        <div class="lane-body">
+          <div class="flow">
+            <div class="col"><div class="step">Search &amp; filter <small>Meal · Cuisine · Diet</small></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step"><b>Recipe detail</b></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Set servings, units &amp; amounts</div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Cook mode <small>Step by step</small></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Rate it, ♥ it</div></div>
+          </div>
+          <div class="branch">
+            <p class="branch-label">Also from Recipe detail</p>
+            <div class="flow">
+              <div class="col"><div class="step sheet wide">Share · add tag · Instagram sources · edit 🔒 · who can see it (private / class / public) · delete (owner or admin)</div></div>
+            </div>
+          </div>
+          <p class="files">Code: <code>src/App.tsx</code> (Library, detail, sheets), <code>src/features/RecipeTools.tsx</code> (cook mode, visibility)</p>
+        </div>
+      </section>
+
+      <section class="lane" aria-labelledby="lane-classes">
+        <h2 id="lane-classes">Cook together (classes)</h2>
+        <p class="from">From the Library: <b>Classes</b> button in the top bar</p>
+        <div class="lane-body">
+          <div class="flow">
+            <div class="col"><div class="step">Classes</div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col">
+              <div class="step sheet">Create a class</div>
+              <div class="step">Join with a code or link <small>Sign in 🔒 · say who’s joining · wait for approval</small></div>
+            </div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step"><b>Class page</b></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col">
+              <div class="step">Cook-Alongs · Gallery · Families <small>Settings for class admins</small></div>
+              <div class="step">Notifications &amp; join requests</div>
+            </div>
+          </div>
+          <p class="files">Code: <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></p>
+        </div>
+      </section>
+
+      <section class="lane" aria-labelledby="lane-discover">
+        <h2 id="lane-discover">Discover &amp; public recipes</h2>
+        <p class="from">From the Library: <b>Discover</b> banner, or a shared <code>/r/:id</code> link</p>
+        <div class="lane-body">
+          <div class="flow">
+            <div class="col"><div class="step">Discover</div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Public recipe page</div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Save ♥ or report <span class="lock">🔒</span></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Admin: review reports <small>Dismiss or unpublish</small></div></div>
+          </div>
+          <p class="files">Code: <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></p>
+        </div>
+      </section>
+
+      <section class="lane" aria-labelledby="lane-telemetry">
+        <h2 id="lane-telemetry">Admin telemetry</h2>
+        <p class="from">Not linked from the app: the admin opens <code>/telemetry</code></p>
+        <div class="lane-body">
+          <div class="flow">
+            <div class="col"><div class="step">Sign in with the admin account <span class="lock">🔒</span></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col"><div class="step">Dashboard <small>Status, recipes, users, accesses, extractions, queue, database</small></div></div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="col">
+              <div class="step sheet">View extraction logs</div>
+              <div class="step">Clear queue history <small>Jobs only; recipes are kept</small></div>
+            </div>
+          </div>
+          <p class="files">Code: <code>public/telemetry.html</code>, <code>server/index.js</code> (<code>/api/telemetry</code>)</p>
+        </div>
+      </section>
+
+      <section class="rules" aria-labelledby="rules-title">
+        <h2 id="rules-title">Always true</h2>
+        <ul>
+          <li>Signed-out people can browse, add links and cook; sign-in is asked for only at a 🔒 step.</li>
+          <li>A signed-in person’s imported, joined, manual or already-saved recipe is favorited automatically.</li>
+          <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

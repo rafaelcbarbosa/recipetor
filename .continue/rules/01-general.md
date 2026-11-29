@@ -11,6 +11,7 @@ alwaysApply: true
 - As the human to install whatever you need if you can´t install it yourself on this computer.
 - the app should be always pushed to GITHUB. there is a job on the server that pulls updates every 1 min.
 - you can always test it after the push and pull to the server using the https://recipetor.barbtech.com/ or http://192.168.1.200:8787/
+- App flow: `public/appflow.html` (served at `/appflow`) documents how users move through the app. Every code change that adds, removes or changes a screen, route, tab, sheet/dialog, import outcome, sign-in gate or owner/admin action must update that page in the same commit and bump its "Last reviewed" date. If the flow did not change, say "App flow: no change" in your report.
 
 The App
 - this is an app to store recipes

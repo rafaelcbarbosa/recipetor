@@ -18,7 +18,11 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMPORT_LIMIT = 10;
 const IMPORT_WINDOW_MS = 60 * 60 * 1000;
 const JWT_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const ADMIN_EMAIL = (process.env.RECIPETOR_ADMIN_EMAIL || "coxinha@gmail.com").trim().toLowerCase();
+// The site admin is set by RECIPETOR_ADMIN_EMAIL (see .env.example). Read per
+// request so tests can set it; with none set, nobody is admin.
+function adminEmail() {
+  return (process.env.RECIPETOR_ADMIN_EMAIL || "").trim().toLowerCase();
+}
 
 // Keep sessions valid across restarts: use RECIPETOR_JWT_SECRET when provided,
 // otherwise persist a generated secret next to the database.
@@ -126,7 +130,8 @@ function extractUserId(request) {
 }
 
 function isAdminRequest(request) {
-  return extractUser(request)?.email?.trim().toLowerCase() === ADMIN_EMAIL;
+  const admin = adminEmail();
+  return Boolean(admin) && extractUser(request)?.email?.trim().toLowerCase() === admin;
 }
 
 export function canonicalizeInstagramUrl(input) {
@@ -266,7 +271,8 @@ function sendFile(filePath, request, response) {
     "Cache-Control":
       filePath.endsWith(`${sep}index.html`) ||
       filePath === resolve(ROOT, "dist/index.html") ||
-      filePath.endsWith("telemetry.html")
+      filePath.endsWith("telemetry.html") ||
+      filePath.endsWith("appflow.html")
       ? "no-cache"
       : "public, max-age=31536000, immutable",
     "Content-Length": content.length,
@@ -1149,6 +1155,12 @@ export function createServer({
     // Telemetry dashboard (admin only, not linked from the main app).
     if (pathname === "/telemetry" && (request.method === "GET" || request.method === "HEAD")) {
       const file = [resolve(ROOT, "dist/telemetry.html"), resolve(ROOT, "public/telemetry.html")].find(existsSync);
+      if (!file) return jsonResponse(response, 404, { error: "Not found." });
+      return sendFile(file, request, response);
+    }
+    // App flow reference page (public, noindex, not linked from the app).
+    if (pathname === "/appflow" && (request.method === "GET" || request.method === "HEAD")) {
+      const file = [resolve(ROOT, "dist/appflow.html"), resolve(ROOT, "public/appflow.html")].find(existsSync);
       if (!file) return jsonResponse(response, 404, { error: "Not found." });
       return sendFile(file, request, response);
     }

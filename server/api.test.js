@@ -8,6 +8,9 @@ import { createServer } from "./index.js";
 import { validateRecipeResult } from "./recipe-schema.js";
 import { createRecipeStore } from "./recipe-store.js";
 
+const ADMIN_EMAIL = "admin@example.com";
+process.env.RECIPETOR_ADMIN_EMAIL = ADMIN_EMAIL;
+
 const recipe = {
   title: "Lemon Butter Pasta",
   description: "A bright lemon pasta.",
@@ -219,7 +222,7 @@ test("only the original loader or the site owner can delete a recipe", async () 
   try {
     const owner = await createVerifiedUser(baseUrl, "owner@example.com");
     const other = await createVerifiedUser(baseUrl, "other@example.com");
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
 
     function variant(title, ingredient) {
       return {
@@ -958,6 +961,23 @@ test("manual entry saves a recipe, attaches the failed link, and favorites watch
   }
 });
 
+test("serves the app flow reference page without sign-in", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+
+  try {
+    const page = await fetch(`${baseUrl}/appflow`);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("cache-control"), "no-cache");
+    const html = await page.text();
+    assert.match(html, /Recipetor app flow/);
+    assert.match(html, /noindex/);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("serves the telemetry page and data only to the admin account", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);
@@ -974,7 +994,7 @@ test("serves the telemetry page and data only to the admin account", async () =>
     const forbidden = await request(baseUrl, "/api/telemetry", { token: regular.token });
     assert.equal(forbidden.status, 401);
 
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const response = await request(baseUrl, "/api/telemetry", { token: admin.token });
     assert.equal(response.status, 200);
     const body = await response.json();
@@ -984,7 +1004,7 @@ test("serves the telemetry page and data only to the admin account", async () =>
     assert.ok(Array.isArray(body.users.top));
     assert.ok(Array.isArray(body.access.latest));
     assert.ok(Array.isArray(body.users.registered));
-    assert.ok(body.users.registered.some((user) => user.email === "coxinha@gmail.com"));
+    assert.ok(body.users.registered.some((user) => user.email === ADMIN_EMAIL));
     assert.equal(body.eventRetentionDays, 90);
   } finally {
     await stopServer(server);
@@ -1015,7 +1035,7 @@ test("records recipe views, app opens, and favorites for telemetry", async () =>
     });
     assert.equal(favorite.status, 200);
 
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const body = await (await request(baseUrl, "/api/telemetry", { token: admin.token })).json();
 
     assert.ok(body.access.latest.some((event) => event.event === "recipe_view" && event.recipe === recipe.title));
@@ -1036,7 +1056,7 @@ test("reports average extraction time from completed jobs", async () => {
   const { server, baseUrl } = await startServer(store);
 
   try {
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const started = new Date(Date.now() - 10_000).toISOString();
     const job = store.createExtractionJob("https://www.instagram.com/p/TIMED/", admin.user.id);
     store.updateExtractionJob(job.id, {
@@ -1062,7 +1082,7 @@ test("admin can clear finished queue history without deleting recipes", async ()
 
   try {
     const user = await createVerifiedUser(baseUrl, "clear-user@example.com");
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const saved = store.saveImported("https://www.instagram.com/p/CLEAR/", recipe);
 
     const active = store.createExtractionJob("https://www.instagram.com/p/ACTIVE-CLEAR/", user.user.id);
@@ -1146,7 +1166,7 @@ test("keeps extraction logs for successful and failed jobs and serves them to th
 
   try {
     const user = await createVerifiedUser(baseUrl, "logs-user@example.com");
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
 
     const ok = await request(baseUrl, "/api/recipes/import", {
       method: "POST",
@@ -1646,7 +1666,7 @@ test("records anonymous accesses with device metadata and reports traffic", asyn
     const user = await createVerifiedUser(baseUrl, "traffic@example.com");
     await request(baseUrl, "/api/events/app-open", { method: "POST", token: user.token });
 
-    const admin = await createVerifiedUser(baseUrl, "coxinha@gmail.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
     const telemetry = await (await request(baseUrl, "/api/telemetry", { token: admin.token })).json();
     assert.ok(telemetry.traffic.appOpensAll >= 3);
     assert.equal(telemetry.traffic.anonymousShare > 0, true);

@@ -161,7 +161,9 @@ The health endpoint reports `extractor.backend` as `http` or `script`.
 Set `RECIPETOR_HOST=0.0.0.0` and `RECIPETOR_PORT=8787` only if a reverse proxy on
 the home network needs to reach the app. Set `RECIPETOR_JWT_SECRET` to a long
 random value so login sessions survive restarts. Configure `SMTP_*` so
-verification and password reset codes can be delivered.
+verification and password reset codes can be delivered. Set
+`RECIPETOR_ADMIN_EMAIL` to the site admin's account email; with it unset, nobody
+can open telemetry, review reports or delete other people's recipes.
 
 `RECIPETOR_ORIGIN` may be set to the exact public origin (for example
 `https://recipes.example.com`) to further restrict browser import requests. The

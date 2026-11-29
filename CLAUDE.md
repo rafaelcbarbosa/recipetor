@@ -1,0 +1,17 @@
+# Recipetor
+
+Project rules live in `.continue/rules/01-general.md`; the design source of truth is `DESIGN.md`. Read both before changing the app.
+
+## App flow (keep in step with the code)
+
+`public/appflow.html`, served at `/appflow`, is the reference diagram of how people move through the app: entry points, the Library hub, the Add / Find & cook / Classes / Discover lanes, admin telemetry, sheets and dialogs, and which steps need sign-in (🔒).
+
+Whenever a change touches any of these, review the page and update it in the same commit:
+
+- screens, routes (`src/lib/useRoute.ts`, server page routes such as `/telemetry`), tabs or top-bar buttons
+- sheets, dialogs or overlays, and what opens them
+- import outcomes (new, queued, already saved, already failed, manual entry) or queue behaviour
+- sign-in gates, owner/admin-only actions, or visibility rules
+- the code files listed under each lane
+
+Then set its "Last reviewed" date. If nothing in the flow changed, say so in your summary ("App flow: no change").

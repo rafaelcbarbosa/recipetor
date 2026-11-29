@@ -15,6 +15,7 @@ export default defineConfig({
       "/admin": "http://127.0.0.1:8787",
       "/privacy": "http://127.0.0.1:8787",
       "/telemetry": "http://127.0.0.1:8787",
+      "/appflow": "http://127.0.0.1:8787",
     },
   },
 });
