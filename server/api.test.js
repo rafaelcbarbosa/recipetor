@@ -752,6 +752,133 @@ test("serves extracted thumbnails from the media directory", async () => {
   }
 });
 
+async function waitForQueuedJob(baseUrl, token, jobId, predicate) {
+  let found;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const body = await (await request(baseUrl, "/api/recipes/import/queue", { token })).json();
+    found = body.jobs.find((item) => item.id === jobId);
+    if (found && predicate(found)) return found;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return found;
+}
+
+test("queues links while the extractor is down and processes them once it is back", async () => {
+  const { store, cleanup } = createTestStore();
+  let available = false;
+  let calls = 0;
+  const { server, baseUrl } = await startServer(store, {
+    extractorAvailable: () => available,
+    extractorRecheckMs: 30,
+    extractRecipe: async () => {
+      calls += 1;
+      return recipe;
+    },
+  });
+
+  try {
+    const user = await createVerifiedUser(baseUrl, "waiting@example.com");
+    const response = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      token: user.token,
+      body: { url: "https://www.instagram.com/p/WAITING/" },
+    });
+    assert.equal(response.status, 202);
+    const job = (await response.json()).job;
+
+    const waiting = await waitForQueuedJob(
+      baseUrl,
+      user.token,
+      job.id,
+      (item) => item.stageLabel === "Waiting for the recipe extractor",
+    );
+    assert.equal(waiting.status, "pending");
+    assert.equal(waiting.stageLabel, "Waiting for the recipe extractor");
+    assert.equal(waiting.position, 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(calls, 0);
+    assert.equal(store.getExtractionJob(job.id).status, "pending");
+
+    available = true;
+    await waitForJobs(store, 1);
+    const finished = store.getExtractionJob(job.id);
+    assert.equal(finished.status, "completed");
+    assert.equal(finished.stageLabel, null);
+    assert.ok(finished.recipeId);
+    assert.equal(calls, 1);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("puts a job back in the queue when the extractor drops mid-extraction", async () => {
+  const { store, cleanup } = createTestStore();
+  let available = true;
+  let calls = 0;
+  const { server, baseUrl } = await startServer(store, {
+    extractorAvailable: () => available,
+    extractorRecheckMs: 30,
+    extractRecipe: async () => {
+      calls += 1;
+      if (calls === 1) {
+        available = false;
+        setTimeout(() => {
+          available = true;
+        }, 120);
+        throw new Error("The recipe extractor is unavailable.");
+      }
+      return recipe;
+    },
+  });
+
+  try {
+    const user = await createVerifiedUser(baseUrl, "dropped@example.com");
+    const response = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      token: user.token,
+      body: { url: "https://www.instagram.com/p/DROPPED/" },
+    });
+    assert.equal(response.status, 202);
+    const job = (await response.json()).job;
+
+    await waitForJobs(store, 1);
+    const finished = store.getExtractionJob(job.id);
+    assert.equal(finished.status, "completed");
+    assert.ok(finished.recipeId);
+    assert.equal(calls, 2);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("still fails a job when the extractor is up but finds no recipe", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store, {
+    extractorAvailable: () => true,
+    extractRecipe: async () => {
+      throw new Error("No complete recipe found in this post.");
+    },
+  });
+
+  try {
+    const response = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      body: { url: "https://www.instagram.com/p/NORECIPE/" },
+    });
+    assert.equal(response.status, 202);
+    const job = (await response.json()).job;
+    await waitForJobs(store, 1);
+    const finished = store.getExtractionJob(job.id);
+    assert.equal(finished.status, "failed");
+    assert.match(finished.errorMessage, /No complete recipe found/);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("records live extractor progress and stage labels on queued jobs", async () => {
   const { store, cleanup } = createTestStore();
   let release;

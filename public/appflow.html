@@ -144,6 +144,7 @@
           <h2 id="rules-title">Always true</h2>
           <ul>
             <li>Signed-out people can browse, add links and cook; sign-in is asked for only at a 🔒 step.</li>
+            <li>New links and text are always queued, even when the extractor is offline: jobs wait as “Waiting for the recipe extractor” and resume when it’s back, instead of failing.</li>
             <li>A signed-in person’s imported, joined, manual or already-saved recipe is favorited automatically.</li>
             <li>The admin is the account set in <code>RECIPETOR_ADMIN_EMAIL</code>.</li>
             <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
@@ -181,6 +182,7 @@
         { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Try again?”" },
         { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue: position & live progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
+        { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
         { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually" },
 
         // Find & cook
@@ -214,6 +216,7 @@
       ];
 
       // [from, fromSide, to, toSide, options]. Sides: top | right | bottom | left.
+      // Options: { dash: true } for a dashed line, { both: true } for heads at both ends.
       const EDGES = [
         ["open", "bottom", "library", "top"],
         ["library", "bottom", "account", "top"],
@@ -232,6 +235,7 @@
         ["isNew", "right", "queue", "top"],
         ["isFailed", "right", "queue", "bottom"],
         ["queue", "right", "ready", "left"],
+        ["queue", "right", "waiting", "left", { both: true }],
         ["queue", "right", "manual", "left"],
 
         ["search", "right", "detail", "left"],
@@ -309,6 +313,7 @@
           class: `edge${options.dash ? " dash" : ""}`,
           d: route(fromSide, anchor(a, fromSide), toSide, anchor(b, toSide)),
           "marker-end": "url(#head)",
+          ...(options.both ? { "marker-start": "url(#head)" } : {}),
         });
       }
 

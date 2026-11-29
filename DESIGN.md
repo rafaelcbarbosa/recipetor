@@ -142,7 +142,7 @@ Top bar is the same as the Library (app icon, backlog icon, account). 16 px padd
 2. White card (radius 20, padding 16): explanation "Paste a public Instagram post or reel link. We'll turn it into a recipe you can cook."
 3. Import form: link field (height 44, capsule, `field` background, placeholder "Paste link") + primary **Add to backlog** button (44, `tomato-action`, white 15/700). The button is disabled only while the request is submitted.
 4. Latest job progress: 4 px `tomato` bar on a `hairline` track, live step label on the left and percentage on the right. Helper text: "Recipes are processed one at a time. You can add another link while the backlog runs."
-5. Extractor status line: dot + "Recipe extractor connected" / "not available" / "server unavailable".
+5. Extractor status line: dot + "Recipe extractor connected" / "Recipe extractor is offline. Links wait in the queue until it's back." / "server unavailable".
 6. Outcomes:
    - Valid new link: opens **Queue**.
    - Already-processed link: opens the recipe; signed-in users get it favorited + added to history; signed-out users just get the recipe.
@@ -179,6 +179,7 @@ Usage events are retained **90 days**. Signed-out activity is anonymous; signed-
 - **Dedupe:** never create a second job for a link that is already queued. Join it as a watcher instead, with the same queue rights as the original poster.
 - **Watchers:** `isMine` is true for the creator and every watcher. Watchers see the job in **Your recipe**, get the "You" chip, receive the recipe as a favorite + history entry on completion, and can retry or enter a recipe manually.
 - **Completed jobs:** never shown in the queue. The new recipe is inserted into the Library without a refresh and a toast announces completion.
+- **Extractor offline:** new links and pasted text are always queued (unless already processed or already queued). While the extractor is unavailable, jobs stay pending with the status "Waiting for the recipe extractor" and are not failed; a job interrupted because the extractor dropped goes back to the front of the queue. The queue rechecks every 30 seconds, and starts at once when a health check or a new submission finds the extractor back.
 - **Failures:** visible for 24 hours, deduplicated by link, then hidden. A failure row disappears immediately once its link has a recipe.
 - **Already failed link:** show the dialog; no duplicate job until the user chooses Try again.
 - **Auto-favorite:** a signed-in user's imported, joined, manual, or already-saved recipe is favorited immediately. Signed-out imports are saved to the shared library without a favorite.

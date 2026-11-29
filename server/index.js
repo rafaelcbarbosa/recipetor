@@ -296,6 +296,9 @@ const defaultExtractor = useHttpExtractor()
     };
 
 const DEFAULT_MEDIA_DIR = resolve(ROOT, "data/media");
+// While the extractor is down, queued jobs wait and the queue checks again this often.
+const EXTRACTOR_RECHECK_MS = 30_000;
+const EXTRACTOR_WAIT_LABEL = "Waiting for the recipe extractor";
 
 export function createServer({
   store,
@@ -303,6 +306,7 @@ export function createServer({
   normalizeRecipe = normalizeRecipeText,
   extractorAvailable = defaultExtractor.extractorAvailable,
   extractorBackend = defaultExtractor.backend,
+  extractorRecheckMs = EXTRACTOR_RECHECK_MS,
   mediaDir = resolve(process.env.RECIPETOR_MEDIA_DIR || DEFAULT_MEDIA_DIR),
   distDir = resolve(ROOT, "dist"),
   now = () => Date.now(),
@@ -329,16 +333,73 @@ export function createServer({
     now,
   });
 
-  // Serial job queue - processes one job at a time across all users
+  // Serial job queue - processes one job at a time across all users.
+  // Jobs are always accepted. While the extractor is unavailable they stay
+  // pending and the queue resumes once it is back (rechecked on a timer and
+  // whenever /api/health or a new submission finds it available).
   const jobQueue = [];
   let isProcessing = false;
+  let recheckTimer = null;
+  let closed = false;
+
+  async function isExtractorUp() {
+    try {
+      return Boolean(await extractorAvailable());
+    } catch {
+      return false;
+    }
+  }
+
+  function markJobsWaiting() {
+    for (const { jobId } of jobQueue) {
+      store.updateExtractionJob(jobId, {
+        status: "pending",
+        stage: "queued",
+        progress: 0,
+        stageLabel: EXTRACTOR_WAIT_LABEL,
+      });
+    }
+  }
+
+  function scheduleRecheck() {
+    if (recheckTimer || closed) return;
+    recheckTimer = setTimeout(() => {
+      recheckTimer = null;
+      void processQueue();
+    }, extractorRecheckMs);
+    recheckTimer.unref?.();
+  }
+
+  function resumeQueue() {
+    if (recheckTimer) {
+      clearTimeout(recheckTimer);
+      recheckTimer = null;
+    }
+    void processQueue();
+  }
 
   async function processQueue() {
-    if (isProcessing || jobQueue.length === 0) return;
+    if (isProcessing || jobQueue.length === 0 || closed) return;
     isProcessing = true;
+    try {
+      await drainQueue();
+    } catch (error) {
+      console.error("[queue] Queue stopped:", error instanceof Error ? error.message : "Unknown error");
+    } finally {
+      isProcessing = false;
+    }
+  }
 
-    while (jobQueue.length > 0) {
-      const { jobId, url, userId } = jobQueue.shift();
+  async function drainQueue() {
+    while (jobQueue.length > 0 && !closed) {
+      if (!(await isExtractorUp())) {
+        console.warn(`[queue] Recipe extractor unavailable; ${jobQueue.length} job(s) waiting`);
+        markJobsWaiting();
+        scheduleRecheck();
+        return;
+      }
+      const entry = jobQueue.shift();
+      const { jobId, url, userId } = entry;
       try {
         store.updateExtractionJob(jobId, {
           status: "processing",
@@ -397,6 +458,13 @@ export function createServer({
             });
           }
         } catch (error) {
+          // The extractor went away mid-job: put the job back at the front
+          // and wait for it, instead of failing a recipe that never got a try.
+          if (!(await isExtractorUp())) {
+            console.warn(`[queue] Job ${jobId}: recipe extractor became unavailable; job back in the queue`);
+            jobQueue.unshift(entry);
+            continue;
+          }
           const errorMsg = error instanceof Error ? error.message : "Unknown extraction error";
           const thumbnailUrl =
             error && typeof error === "object" && typeof error.thumbnailUrl === "string"
@@ -464,16 +532,12 @@ export function createServer({
         });
       }
     }
-
-    isProcessing = false;
   }
 
   function enqueueJob(jobId, url, userId) {
     jobQueue.push({ jobId, url, userId });
-    if (!isProcessing) {
-      // Process asynchronously
-      processQueue();
-    }
+    // Process asynchronously; a new submission also rechecks a down extractor.
+    if (!isProcessing) resumeQueue();
   }
 
   function clientAddress(request) {
@@ -526,6 +590,8 @@ export function createServer({
       } catch {
         available = false;
       }
+      // The extractor is back: start waiting jobs now rather than at the next recheck.
+      if (available && jobQueue.length > 0 && !isProcessing) resumeQueue();
       return jsonResponse(response, 200, {
         ok: true,
         extractorAvailable: available,
@@ -1260,6 +1326,11 @@ export function createServer({
       }
       jsonResponse(response, status, { error: message });
     });
+  });
+  server.on("close", () => {
+    closed = true;
+    if (recheckTimer) clearTimeout(recheckTimer);
+    recheckTimer = null;
   });
   return server;
 }

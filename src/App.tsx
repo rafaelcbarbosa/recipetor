@@ -2506,7 +2506,7 @@ function App() {
           : serverState === "ready"
             ? "Recipe extractor connected"
             : serverState === "extractor-missing"
-              ? "Recipe extractor is not available"
+              ? "Recipe extractor is offline. Links wait in the queue until it’s back."
               : "Recipe server unavailable"}
       </div>
       {importJob && (
