@@ -380,12 +380,12 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 
 .ui-toast {
   position: fixed; z-index: 90; left: 50%; top: calc(env(safe-area-inset-top) + 8px);
-  display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px);
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(calc(100% - 32px), 560px);
   min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r-capsule); color: var(--label);
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead); font-weight: 600;
   transform: translateX(-50%); animation: ui-toast-in 350ms cubic-bezier(.32, .72, 0, 1); cursor: pointer;
 }
-.ui-toast.is-banner { border-radius: var(--r-group); font-weight: 400; cursor: default; }
+.ui-toast.is-banner { width: calc(100% - 32px); border-radius: var(--r-group); font-weight: 400; cursor: default; }
 .ui-toast svg { color: var(--tint); flex: none; }
 @keyframes ui-toast-in { from { opacity: 0; transform: translate(-50%, -16px); } }
 
