@@ -1839,6 +1839,7 @@ function App() {
         onOpenNotifications={() => navigate("/notifications")}
         onOpenReports={() => navigate("/admin/reports")}
         onOpenPrivacy={() => navigate("/privacy")}
+        onNeedAuth={() => setAuthMode("login")}
       />
     ) : route.name === "class" ? (
       <ClassDetailScreen

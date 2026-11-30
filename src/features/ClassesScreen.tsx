@@ -11,6 +11,7 @@ export function ClassesScreen({
   onOpenReports,
   onOpenPrivacy,
   onBack,
+  onNeedAuth,
 }: {
   token: string | null;
   onOpenClass: (classId: string) => void;
@@ -19,6 +20,7 @@ export function ClassesScreen({
   onOpenReports: () => void;
   onOpenPrivacy: () => void;
   onBack?: () => void;
+  onNeedAuth?: () => void;
 }) {
   const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +94,11 @@ export function ClassesScreen({
             </span>
             <h2>Cook together</h2>
             <p>Sign in to join a class, share a Cook-Along photo, and keep a class cookbook.</p>
+            {onNeedAuth && (
+              <button type="button" className="primary-btn" onClick={onNeedAuth}>
+                Sign in
+              </button>
+            )}
           </div>
         </div>
       </div>

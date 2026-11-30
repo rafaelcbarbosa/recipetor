@@ -18,9 +18,7 @@ export function ScreenHeader({
         <button type="button" className="round-btn" aria-label="Back" onClick={onBack}>
           <Icon name="chevron-left" size={20} />
         </button>
-      ) : (
-        <span className="feature-head-spacer" aria-hidden="true" />
-      )}
+      ) : null}
       <div className="feature-head-text">
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
