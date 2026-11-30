@@ -120,6 +120,24 @@ Build the components in DESIGN.md section 3 as reusable React components under `
 - `grep` check: no hex colors, px font sizes or radii outside the token files; no emoji icons.
 - Fix findings, then list anything that still differs from DESIGN.md.
 
+## Status after step 11 (2026-11-30)
+
+All 11 steps are built on `design/ios-native`. Checked at 360 px in light and dark: no horizontal overflow, every control named and at least 44 × 44, visible focus ring, no hex colors / px font sizes / numeric radii outside the token files, no emoji icons. Text contrast is at least 4.5:1 except where noted in DESIGN.md 8.
+
+Still different from DESIGN.md:
+- **Scrolling (5.2):** screens scroll the window, not their own scroll container. The bars are sticky/fixed and the body doesn't bounce, so it looks the same; scroll position is remembered per screen in code.
+- **Edge swipe (5.3):** the screen follows the finger, but the previous screen is not drawn underneath it (plain background).
+- **Optional extras not built:** swipe actions on recipe rows, long-press context menu, swipe-up to dismiss a toast (tap dismisses).
+- **Edit recipe (4.6):** ingredients are edited one at a time from the recipe screen (unit and amount sheets), not in the Edit sheet, as before.
+- **History (4.8):** lists recipes you added or edited (what the server records), so the empty state says "Recipes you add or edit appear here".
+- **Discover (4.9):** there is no popularity data, so the carousel shows the newest recipes with photos and the list is "New" only.
+- **Class detail (4.11):** Settings opens as a sheet rather than a pushed screen; the class cookbook is the existing full-screen print view; "Present" is a button above the gallery.
+- **Public recipe banner (4.13):** the button is **Save** (adds it to your library) rather than **Open**, since the page is already in the app.
+- **Placeholders and focus ring:** `--label-2` and `--tint-text` instead of `--label-3` and `--tint`, for contrast (DESIGN.md 8 updated).
+- **Paste button (4.5):** browsers only allow clipboard reads on https, so it shows on the live site but not on a plain-http preview.
+- **App icon and splash screens:** rendered from the current mark; rerun `scripts/render-pwa-assets.mjs` when the new one arrives.
+- **Leftover v1 CSS:** `src/App.css` still holds rules for v1 screens that no longer exist; they are unused and can be removed in a cleanup.
+
 ## Not designed yet (do not build until I send the design)
 
 iPad, desktop, foldable and landscape layouts; the new app icon; widgets and shortcuts. Open decisions are in DESIGN.md section 9 (accent color is proposed as orange; build with it unless I say otherwise).
