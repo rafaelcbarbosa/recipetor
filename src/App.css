@@ -3775,10 +3775,21 @@ a.ui-row.recipe-source {
   cursor: pointer;
 }
 
-.discover-card-image .ui-thumb {
-  width: 100%;
+.discover-card-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 160px;
-  border-radius: 0;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--label-3);
+}
+
+.discover-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: ui-fade 200ms;
 }
 
 .discover-card-title {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
-import { Button, EmptyState, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows, Thumb } from "../ui";
+import { Button, EmptyState, Icon, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows } from "../ui";
 
 type PublicSummary = Pick<
   PublicRecipe,
@@ -126,7 +126,7 @@ export function DiscoverScreen({
                 {featured.map((recipe) => (
                   <button key={recipe.id} type="button" className="discover-card ui-press" onClick={() => onOpenRecipe(recipe.id)}>
                     <span className="discover-card-image">
-                      <Thumb src={recipe.imageUrl} size={260} />
+                      {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
                     </span>
                     <span className="discover-card-title">{recipe.title}</span>
                     <span className="discover-card-credit">{recipe.sharedBy || "Shared by a family"}</span>
