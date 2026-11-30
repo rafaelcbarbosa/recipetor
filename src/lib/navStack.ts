@@ -1,0 +1,131 @@
+/**
+ * Pure navigation model for the tab shell (DESIGN.md 4 and 5.2): one stack per tab,
+ * plus screens that live outside the tabs (/join, /privacy, shared /r links opened cold, 404).
+ * No React or DOM here, so it can be tested with `node --test`.
+ */
+
+export type Route =
+  | { name: "library" }
+  | { name: "discover" }
+  | { name: "classes" }
+  | { name: "class"; id: string }
+  | { name: "join"; code: string }
+  | { name: "public"; id: string }
+  | { name: "notifications" }
+  | { name: "adminReports" }
+  | { name: "privacy" }
+  | { name: "notFound" };
+
+export type TabId = "library" | "discover" | "classes";
+export const TABS: readonly TabId[] = ["library", "discover", "classes"];
+export const TAB_ROOTS: Readonly<Record<TabId, string>> = {
+  library: "/",
+  discover: "/discover",
+  classes: "/classes",
+};
+
+export type NavState = {
+  tab: TabId;
+  stacks: Record<TabId, string[]>;
+  /** A full-screen page outside the tabs, shown over the current tab. */
+  outside: string | null;
+};
+
+export function parseRoute(pathname: string): Route {
+  if (pathname === "/" || pathname === "") return { name: "library" };
+  if (pathname === "/discover") return { name: "discover" };
+  if (pathname === "/classes") return { name: "classes" };
+  if (pathname === "/notifications") return { name: "notifications" };
+  if (pathname === "/admin/reports") return { name: "adminReports" };
+  if (pathname === "/privacy") return { name: "privacy" };
+  const classMatch = pathname.match(/^\/classes\/([^/]+)\/?$/);
+  if (classMatch) return { name: "class", id: decodeURIComponent(classMatch[1]) };
+  const joinMatch = pathname.match(/^\/join\/([^/]+)\/?$/);
+  if (joinMatch) return { name: "join", code: decodeURIComponent(joinMatch[1]) };
+  const publicMatch = pathname.match(/^\/r\/([^/]+)\/?$/);
+  if (publicMatch) return { name: "public", id: decodeURIComponent(publicMatch[1]) };
+  return { name: "notFound" };
+}
+
+function rootTab(path: string): TabId | null {
+  return TABS.find((tab) => TAB_ROOTS[tab] === path) ?? null;
+}
+
+/** Pages that are always full screen, outside the tabs. */
+function isOutsideOnly(path: string): boolean {
+  const name = parseRoute(path).name;
+  return name === "join" || name === "privacy" || name === "notFound";
+}
+
+/** The tab a pushed page belongs to when it is opened from a link rather than from inside a tab. */
+function homeTab(path: string): TabId | null {
+  switch (parseRoute(path).name) {
+    case "class":
+    case "notifications":
+      return "classes";
+    case "adminReports":
+      return "library";
+    default:
+      return null;
+  }
+}
+
+function freshStacks(): Record<TabId, string[]> {
+  return { library: [TAB_ROOTS.library], discover: [TAB_ROOTS.discover], classes: [TAB_ROOTS.classes] };
+}
+
+export function initialNav(pathname: string): NavState {
+  const stacks = freshStacks();
+  const tab = rootTab(pathname);
+  if (tab) return { tab, stacks, outside: null };
+  const home = homeTab(pathname);
+  if (home) {
+    stacks[home] = [TAB_ROOTS[home], pathname];
+    return { tab: home, stacks, outside: null };
+  }
+  // Join, privacy, 404 and a shared /r link opened cold show over Library.
+  return { tab: "library", stacks, outside: pathname };
+}
+
+export function currentPath(state: NavState): string {
+  if (state.outside) return state.outside;
+  const stack = state.stacks[state.tab];
+  return stack[stack.length - 1];
+}
+
+export function depth(state: NavState): number {
+  return state.stacks[state.tab].length;
+}
+
+/** Open a page: a tab root switches tabs; other pages push onto the current tab's stack. */
+export function navigateNav(state: NavState, to: string): NavState {
+  const tab = rootTab(to);
+  if (tab) return { ...state, tab, outside: null };
+  if (isOutsideOnly(to)) return { ...state, outside: to };
+  const target = state.outside ? (homeTab(to) ?? state.tab) : state.tab;
+  const stack = state.stacks[target];
+  if (!state.outside && stack[stack.length - 1] === to) return state;
+  return {
+    tab: target,
+    outside: null,
+    stacks: { ...state.stacks, [target]: [...stack, to] },
+  };
+}
+
+/** One step back within the current tab, or null when already at its root. */
+export function popNav(state: NavState): NavState | null {
+  if (state.outside) return { ...state, outside: null };
+  const stack = state.stacks[state.tab];
+  if (stack.length <= 1) return null;
+  return { ...state, stacks: { ...state.stacks, [state.tab]: stack.slice(0, -1) } };
+}
+
+/**
+ * Tab bar tap. Another tab: switch to it, keeping its stack. The active tab: pop to its root.
+ * Returns null when the active tab is already at its root (the caller scrolls to the top).
+ */
+export function selectTabNav(state: NavState, tab: TabId): NavState | null {
+  if (state.outside || tab !== state.tab) return { ...state, tab, outside: null };
+  if (state.stacks[tab].length <= 1) return null;
+  return { ...state, stacks: { ...state.stacks, [tab]: [TAB_ROOTS[tab]] } };
+}

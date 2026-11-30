@@ -460,3 +460,31 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 /* Specific overrides: plain toolbar buttons (hearts) carry no fill; the switch keeps its iOS size inside form rows. */
 .ui-toolbar-btn:not(.ui-glass):not(.is-confirm) { background: none; }
 .ui-field-row input.ui-switch { flex: none; padding: 0; }
+
+/* ---------- Navigation transitions and edge swipe (DESIGN.md 2.8, 5.3) ---------- */
+.ui-tabbar { view-transition-name: ui-tabbar; }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 350ms;
+  animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+html[data-nav="push"]::view-transition-old(root) { animation-name: ui-nav-push-out; }
+html[data-nav="push"]::view-transition-new(root) { animation-name: ui-nav-push-in; }
+html[data-nav="pop"]::view-transition-old(root) { animation-name: ui-nav-pop-out; z-index: 1; }
+html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in; }
+@keyframes ui-nav-push-in { from { transform: translateX(100%); } }
+@keyframes ui-nav-push-out { to { transform: translateX(-30%); filter: brightness(.92); } }
+@keyframes ui-nav-pop-in { from { transform: translateX(-30%); filter: brightness(.92); } }
+@keyframes ui-nav-pop-out { to { transform: translateX(100%); } }
+@keyframes ui-fade-out { to { opacity: 0; } }
+
+.ui-stack-screen.is-swiping {
+  position: relative; z-index: 1; min-height: 100dvh;
+  background: var(--bg); box-shadow: var(--glass-shadow);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav]::view-transition-old(root) { animation: ui-fade-out 200ms ease both; }
+  html[data-nav]::view-transition-new(root) { animation: ui-fade 200ms ease both; }
+}

@@ -18,7 +18,7 @@ export function ClassesScreen({
   onOpenNotifications: () => void;
   onOpenReports: () => void;
   onOpenPrivacy: () => void;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [loading, setLoading] = useState(true);

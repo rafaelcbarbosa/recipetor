@@ -108,8 +108,8 @@
             <img class="logo" src="/favicon.svg" alt="" />
             <h1>Recipetor app flow</h1>
           </div>
-          <p class="lede">Every path starts in the Library.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-11-29">2026-11-29</time>.</p>
+          <p class="lede">Three tabs: Library (home), Discover and Classes.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-11-30">2026-11-30</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -122,10 +122,11 @@
       <div class="board">
         <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
           <desc id="flow-desc">
-            The Library is the hub. From it: Add a recipe (link or text, seen-before check, queue, ready or enter manually);
-            Find and cook (search, recipe detail, servings, cook mode, rate); Cook together in classes (create or join, class page);
-            Discover public recipes (save or report, admin review). The account sheet sits under the Library, and admins open
-            telemetry at /telemetry, which the app does not link to.
+            The tab bar has Library (the hub), Discover and Classes. From the Library toolbar: the + button opens the Add sheet
+            (link or text, seen-before check, queue, ready or enter manually), the Queue button opens the queue, and the avatar opens
+            the Account sheet. Find and cook: All or Favorites, search, recipe detail, servings, cook mode, rate. The Classes tab:
+            create or join, class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
+            /telemetry, which the app does not link to.
           </desc>
           <defs>
             <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -139,7 +140,8 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Account, Add, Queue, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/lib/useRoute.ts</code></li>
+            <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code></li>
+            <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar and toolbar in <code>src/ui/Nav.tsx</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code></li>
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
@@ -150,6 +152,7 @@
         <section class="card" aria-labelledby="rules-title">
           <h2 id="rules-title">Always true</h2>
           <ul>
+            <li>Each tab keeps its own back stack. Tapping the active tab goes back to its top; back (the button, the browser, Android, or an edge swipe in the installed app) steps back within the tab. The tab bar hides on pushed screens.</li>
             <li>Signed-out people can browse, add links and cook; sign-in is asked for only at a 🔒 step.</li>
             <li>New links and text are always queued, even when the extractor is offline: jobs wait as “Waiting for the recipe extractor” and resume when it’s back, instead of failing.</li>
             <li>A signed-in person’s imported, joined, manual or already-saved recipe is favorited automatically.</li>
@@ -182,7 +185,7 @@
         <section class="card" aria-labelledby="offline-title">
           <h2 id="offline-title">Why it says “offline”</h2>
           <p class="card-lede">
-            The Add screen’s status comes from the app server calling the extractor’s <code>/healthz</code> with a 3-second limit.
+            The Add sheet’s status comes from the app server calling the extractor’s <code>/healthz</code> with a 3-second limit.
             “Offline” means that call got no healthy answer. Check in this order:
           </p>
           <ol>
@@ -225,26 +228,26 @@
       const NODES = [
         // Entry and hub
         { id: "open", x: 0, y: 270, w: 200, h: 64, text: "Open the app (installable PWA)" },
-        { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library" },
-        { id: "account", x: 0, y: 582, w: 200, h: 110, kind: "sheet", text: "Account: sign in, create account (email code), history, sign out, delete" },
-        { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links skip the Library and open a class invite (/join/…) or a public recipe (/r/…) directly." },
+        { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library tab" },
+        { id: "account", x: 0, y: 582, w: 200, h: 110, kind: "sheet", text: "Account (avatar): sign in, create account (email code), history, sign out, delete" },
+        { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links open a class invite (/join/…) or a public recipe (/r/…) full screen, outside the tabs; back returns to the Library." },
         { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
 
         // Add a recipe
-        { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab" },
+        { id: "addTab", x: 320, y: 104, w: 150, h: 56, kind: "sheet", text: "+ (Library toolbar): Add sheet" },
         { id: "pasteLink", x: 534, y: 24, w: 150, h: 56, text: "Paste an Instagram link" },
         { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Paste recipe text 🔒" },
         { id: "seen", x: 748, y: 82, w: 150, h: 100, kind: "decision", text: "Seen before?" },
         { id: "isNew", x: 962, y: 24, w: 150, h: 56, text: "New or queued: join the queue" },
         { id: "isSaved", x: 962, y: 104, w: 150, h: 56, text: "Already saved: opens it, adds ♥" },
         { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Try again?”" },
-        { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue: position & live progress" },
+        { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue (Library toolbar): position & progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
         { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
         { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually" },
 
         // Find & cook
-        { id: "search", x: 320, y: 348, w: 150, h: 56, text: "Recipes or Favorites 🔒: search & filter" },
+        { id: "search", x: 320, y: 348, w: 150, h: 56, text: "All | Favorites 🔒: search & filter" },
         { id: "detail", x: 534, y: 348, w: 150, h: 56, style: "strong", text: "Recipe detail" },
         { id: "servings", x: 748, y: 348, w: 150, h: 56, text: "Set servings, units & amounts" },
         { id: "cookMode", x: 962, y: 348, w: 150, h: 56, text: "Cook mode: step by step" },
@@ -252,7 +255,7 @@
         { id: "detailTools", x: 748, y: 428, w: 364, h: 56, kind: "sheet", text: "Share · add tag · edit 🔒 · who can see it · delete (owner or admin)" },
 
         // Classes
-        { id: "classes", x: 320, y: 632, w: 150, h: 56, text: "Classes (top bar)" },
+        { id: "classes", x: 320, y: 632, w: 150, h: 56, text: "Classes tab" },
         { id: "createClass", x: 534, y: 592, w: 150, h: 56, kind: "sheet", text: "Create a class" },
         { id: "joinClass", x: 534, y: 672, w: 150, h: 56, text: "Join with a code or link" },
         { id: "joinWho", x: 748, y: 672, w: 150, h: 56, text: "Sign in 🔒, say who’s joining" },
@@ -262,7 +265,7 @@
         { id: "notifications", x: 1390, y: 672, w: 150, h: 56, text: "Notifications & join requests" },
 
         // Discover
-        { id: "discover", x: 320, y: 836, w: 150, h: 56, text: "Discover banner" },
+        { id: "discover", x: 320, y: 836, w: 150, h: 56, text: "Discover tab" },
         { id: "publicRecipe", x: 534, y: 836, w: 150, h: 56, text: "Public recipe page" },
         { id: "saveReport", x: 748, y: 836, w: 150, h: 56, text: "Save ♥ or report 🔒" },
         { id: "reviewReports", x: 962, y: 836, w: 150, h: 56, text: "Admin: review reports, unpublish" },

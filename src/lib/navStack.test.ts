@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { currentPath, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+
+test("cold links land in the right place", () => {
+  assert.equal(initialNav("/").tab, "library");
+  assert.equal(initialNav("/discover").tab, "discover");
+
+  const classLink = initialNav("/classes/abc");
+  assert.equal(classLink.tab, "classes");
+  assert.deepEqual(classLink.stacks.classes, ["/classes", "/classes/abc"]);
+
+  const shared = initialNav("/r/xyz");
+  assert.equal(shared.outside, "/r/xyz");
+  assert.equal(currentPath(shared), "/r/xyz");
+  assert.equal(popNav(shared)?.outside, null);
+});
+
+test("each tab keeps its own stack", () => {
+  let s = initialNav("/");
+  s = navigateNav(s, "/classes");
+  s = navigateNav(s, "/classes/a");
+  assert.equal(depth(s), 2);
+  s = selectTabNav(s, "discover")!;
+  s = navigateNav(s, "/r/1");
+  assert.equal(currentPath(s), "/r/1");
+  s = selectTabNav(s, "classes")!;
+  assert.equal(currentPath(s), "/classes/a");
+  s = popNav(s)!;
+  assert.equal(currentPath(s), "/classes");
+  assert.equal(popNav(s), null);
+});
+
+test("tapping the active tab pops to its root, then reports nothing to do", () => {
+  let s = navigateNav(navigateNav(initialNav("/classes"), "/classes/a"), "/notifications");
+  assert.equal(depth(s), 3);
+  s = selectTabNav(s, "classes")!;
+  assert.equal(currentPath(s), "/classes");
+  assert.equal(selectTabNav(s, "classes"), null);
+});
+
+test("outside pages close back to the tab, and links from them open in their home tab", () => {
+  let s = navigateNav(initialNav("/discover"), "/privacy");
+  assert.equal(s.outside, "/privacy");
+  assert.equal(popNav(s)?.outside, null);
+
+  s = initialNav("/join/CODE");
+  s = navigateNav(s, "/classes/new");
+  assert.equal(s.outside, null);
+  assert.equal(s.tab, "classes");
+  assert.equal(currentPath(s), "/classes/new");
+});
+
+test("a shared recipe opened inside a tab is pushed, not outside", () => {
+  const s = navigateNav(initialNav("/classes"), "/r/9");
+  assert.equal(s.outside, null);
+  assert.deepEqual(s.stacks.classes, ["/classes", "/r/9"]);
+});

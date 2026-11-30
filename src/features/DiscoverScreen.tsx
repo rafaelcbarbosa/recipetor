@@ -29,7 +29,7 @@ export function DiscoverScreen({
 }: {
   token: string | null;
   onOpenRecipe: (id: string) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onNeedAuth: () => void;
 }) {
   const [query, setQuery] = useState("");

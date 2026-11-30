@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import "./App.css";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "./units";
-import { useRoute } from "./lib/useRoute";
+import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
 import { Icon } from "./ui/Icon";
+import {
+  Avatar,
+  LargeTitleHeader,
+  Segmented,
+  Sheet,
+  TabBar,
+  ToolbarButton,
+  ToolbarGroup,
+} from "./ui";
 import { ClassesScreen } from "./features/ClassesScreen";
 import { ClassDetailScreen } from "./features/ClassDetail";
 import { DiscoverScreen } from "./features/DiscoverScreen";
@@ -103,7 +112,7 @@ type ImportJob = {
 
 type User = { id: string; email: string; displayName?: string | null };
 type AuthMode = "login" | "register" | "verify" | "forgot-password" | "reset-password" | null;
-type Tab = "recipes" | "add" | "favorites";
+type LibraryShow = "all" | "favorites";
 type DetailOrigin = "library" | "favorites" | "queue" | "history";
 type AddMode = "link" | "text";
 type IngredientSheetMode = "unit" | "quantity";
@@ -205,46 +214,30 @@ function importStageLabel(stage: string) {
   return labels[stage] ?? "Working";
 }
 
-function TopBar({
+/** Library toolbar (DESIGN.md 4.1): Queue + Add share a capsule, then the Account avatar. */
+function LibraryToolbar({
+  queueCount,
+  onQueue,
+  onAdd,
   onAccount,
-  onBacklog,
-  backlogCount,
-  onClasses,
-  classBadge,
+  accountName,
 }: {
+  queueCount: number;
+  onQueue: () => void;
+  onAdd: () => void;
   onAccount: () => void;
-  onBacklog: () => void;
-  backlogCount: number;
-  onClasses: () => void;
-  classBadge: number;
+  accountName: string | null;
 }) {
   return (
-    <header className="topbar">
-      <div className="brand">
-        <span className="brand-icon">
-          <img src="/favicon.svg" alt="" />
-        </span>
-        <h1>Recipetor</h1>
-      </div>
-      <div className="topbar-actions">
-        <button type="button" className="round-btn glass classes-btn" aria-label="Classes" onClick={onClasses}>
-          <Icon name="users" />
-          {classBadge > 0 && <span className="backlog-badge">{classBadge > 9 ? "9+" : classBadge}</span>}
-        </button>
-        <button
-          type="button"
-          className="round-btn glass backlog-btn"
-          aria-label={backlogCount > 0 ? `Backlog, ${backlogCount} active` : "Backlog"}
-          onClick={onBacklog}
-        >
-          <Icon name="list" />
-          {backlogCount > 0 && <span className="backlog-badge">{backlogCount > 9 ? "9+" : backlogCount}</span>}
-        </button>
-        <button type="button" className="round-btn glass" aria-label="Account" onClick={onAccount}>
-          <Icon name="user" />
-        </button>
-      </div>
-    </header>
+    <>
+      <ToolbarGroup>
+        <ToolbarButton bare icon="list-checks" label="Queue" badge={queueCount} onClick={onQueue} />
+        <ToolbarButton bare icon="plus" label="Add recipe" onClick={onAdd} />
+      </ToolbarGroup>
+      <ToolbarButton label="Account" onClick={onAccount}>
+        <Avatar name={accountName} />
+      </ToolbarButton>
+    </>
   );
 }
 
@@ -297,29 +290,11 @@ function RecipeRow({
   );
 }
 
-function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
-  const tabs: Array<{ id: Tab; label: string; icon: string }> = [
-    { id: "recipes", label: "Recipes", icon: "book-open" },
-    { id: "add", label: "Add", icon: "plus-circle" },
-    { id: "favorites", label: "Favorites", icon: "heart" },
-  ];
-  return (
-    <nav className="tabbar" aria-label="Main">
-      {tabs.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className={tab === item.id ? "on" : ""}
-          aria-current={tab === item.id ? "page" : undefined}
-          onClick={() => onChange(item.id)}
-        >
-          <Icon name={item.icon} />
-          {item.label}
-        </button>
-      ))}
-    </nav>
-  );
-}
+const TAB_ITEMS: Array<{ id: TabId; label: string; icon: "book-open" | "compass" | "users" }> = [
+  { id: "library", label: "Library", icon: "book-open" },
+  { id: "discover", label: "Discover", icon: "compass" },
+  { id: "classes", label: "Classes", icon: "users" },
+];
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
@@ -332,7 +307,23 @@ function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 function App() {
-  const { route, navigate } = useRoute();
+  const nav = useNavigation({
+    libraryBack: () => {
+      if (detail) closeDetail();
+      else if (showQueue) setShowQueue(false);
+      else if (showHistory) setShowHistory(false);
+      else return false;
+      return true;
+    },
+    librarySubOpen: () => Boolean(detail || showQueue || showHistory),
+    libraryPopToRoot: () => {
+      closeDetailSheets();
+      setDetail(null);
+      setShowQueue(false);
+      setShowHistory(false);
+    },
+  });
+  const { route, navigate } = nav;
   const [classBadge, setClassBadge] = useState(0);
   const [showVisibility, setShowVisibility] = useState(false);
   const [showCookMode, setShowCookMode] = useState(false);
@@ -355,7 +346,8 @@ function App() {
   const [cuisineFilter, setCuisineFilter] = useState("");
   const [dietFilter, setDietFilter] = useState("");
 
-  const [tab, setTab] = useState<Tab>("recipes");
+  const [libraryShow, setLibraryShow] = useState<LibraryShow>("all");
+  const [showAdd, setShowAdd] = useState(false);
   const [detail, setDetail] = useState<Recipe | null>(null);
   const [detailOrigin, setDetailOrigin] = useState<DetailOrigin>("library");
   const [servings, setServings] = useState<number | null>(null);
@@ -450,6 +442,7 @@ function App() {
         const response = await apiFetch(`/api/recipes/${recipeId}`);
         if (!response.ok) return;
         const data = (await response.json()) as { recipe: Recipe };
+        nav.mark("push");
         setDetail(data.recipe);
         setDetailOrigin("library");
         setServings(data.recipe.baseServings ?? data.recipe.basePortions ?? null);
@@ -752,7 +745,8 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      if (manualSheet) setManualSheet(null);
+      if (showAdd) setShowAdd(false);
+      else if (manualSheet) setManualSheet(null);
       else if (editSheet) setEditSheet(null);
       else if (failureDialog) setFailureDialog(null);
       else if (ingredientSheet) setIngredientSheet(null);
@@ -761,9 +755,7 @@ function App() {
       else if (showDeleteConfirm) setShowDeleteConfirm(false);
       else if (authMode) setAuthMode(null);
       else if (showAccount) setShowAccount(false);
-      else if (detail) closeDetail();
-      else if (showQueue) setShowQueue(false);
-      else if (showHistory) setShowHistory(false);
+      else if (route.name === "library" && (detail || showQueue || showHistory)) nav.back();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -808,10 +800,10 @@ function App() {
         (mealFilter === "Snack" && recipe.category === "Snacks");
       const matchesCuisine = !cuisineFilter || recipe.cuisine === cuisineFilter;
       const matchesDiet = !dietFilter || recipe.dietTags?.includes(dietFilter);
-      const matchesTab = tab !== "favorites" || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
-      return matchesQuery && matchesMeal && matchesCuisine && matchesDiet && matchesTab;
+      const matchesShow = libraryShow !== "favorites" || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
+      return matchesQuery && matchesMeal && matchesCuisine && matchesDiet && matchesShow;
     });
-  }, [recipes, query, mealFilter, cuisineFilter, dietFilter, tab, favoriteSet]);
+  }, [recipes, query, mealFilter, cuisineFilter, dietFilter, libraryShow, favoriteSet]);
 
   function recipeIsFavorite(recipe: Recipe) {
     return favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
@@ -823,11 +815,23 @@ function App() {
   }
 
   function openBacklog() {
+    nav.mark("push");
+    setShowAdd(false);
     setShowQueue(true);
     void refreshQueue();
   }
 
+  function closeDetailSheets() {
+    setShowSources(false);
+    setShowTagSheet(false);
+    setIngredientSheet(null);
+    setShowVisibility(false);
+    setShowCookMode(false);
+  }
+
   function openRecipe(recipe: Recipe, origin: DetailOrigin) {
+    nav.mark("push");
+    setShowAdd(false);
     setDetail(recipe);
     setDetailOrigin(origin);
     setServings(recipeBaseServings(recipe));
@@ -846,10 +850,9 @@ function App() {
 
   function closeDetail() {
     const origin = detailOrigin;
+    nav.mark("pop");
     setDetail(null);
-    setShowSources(false);
-    setShowTagSheet(false);
-    setIngredientSheet(null);
+    closeDetailSheets();
     if (origin === "queue") setShowQueue(true);
     if (origin === "history") setShowHistory(true);
   }
@@ -1204,7 +1207,6 @@ function App() {
           : [{ ...recipe, action: "added", createdAt: new Date().toISOString() }, ...current],
       );
       setShowQueue(false);
-      setTab("recipes");
       openRecipe(recipe, "library");
       setNotice("Recipe added.");
       void refreshQueue();
@@ -1463,7 +1465,10 @@ function App() {
           : [{ ...recipe, action: "added", createdAt: new Date().toISOString() }, ...current],
       );
     }
-    if (switchTab) setTab("recipes");
+    if (switchTab) {
+      setShowAdd(false);
+      if (route.name !== "library") navigate(TAB_ROOTS.library);
+    }
     if (openDetail) openRecipe(recipe, "library");
     setInstagramLink("");
     setNotice(message);
@@ -1802,19 +1807,33 @@ function App() {
     detail && ingredientSheet ? detail.ingredients?.[ingredientSheet.index] ?? null : null;
   const filterActive = Boolean(query.trim() || mealFilter || cuisineFilter || dietFilter);
   const emptyTitle =
-    tab === "favorites" ? "No favorites yet" : filterActive ? "No recipes found" : "No recipes yet";
+    libraryShow === "favorites" ? "No favorites yet" : filterActive ? "No recipes found" : "No recipes yet";
   const emptyBody =
-    tab === "favorites"
+    libraryShow === "favorites"
       ? "Tap the heart on a recipe to keep it here."
       : filterActive
         ? "Try another search or filter."
         : "Add a recipe from Instagram to get started.";
 
+  // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
+  const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showQueue ? "queue" : showHistory ? "history" : "") : "";
+  const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
+  const showTabBar = !pushed && !showCookMode;
+  const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
+  useScrollMemory(screenKey, nav.lastKind);
+  const screenRef = useRef<HTMLDivElement>(null);
+  useEdgeSwipeBack(
+    pushed && !overlayOpen && !showAdd && !showCookMode && !showVisibility,
+    () => nav.back({ animate: false }),
+    screenRef,
+  );
+  const discoverMounted = useRef(false);
+  if (route.name === "discover") discoverMounted.current = true;
+
   const featureView =
     route.name === "classes" ? (
       <ClassesScreen
         token={token}
-        onBack={() => navigate("/")}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
         onJoin={(code) => navigate(`/join/${code}`)}
         onOpenNotifications={() => navigate("/notifications")}
@@ -1825,7 +1844,7 @@ function App() {
       <ClassDetailScreen
         classId={route.id}
         token={token}
-        onBack={() => navigate("/classes")}
+        onBack={() => nav.back()}
         onOpenRecipe={(id) => void openRecipeById(id)}
         onOpenLibrary={() => navigate("/")}
       />
@@ -1835,37 +1854,33 @@ function App() {
         token={token}
         onNeedAuth={() => setAuthMode("login")}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
-        onBack={() => navigate("/")}
+        onBack={() => nav.back()}
       />
     ) : route.name === "discover" ? (
-      <DiscoverScreen
-        token={token}
-        onBack={() => navigate("/")}
-        onOpenRecipe={(id) => navigate(`/r/${id}`)}
-        onNeedAuth={() => setAuthMode("login")}
-      />
+      // Discover stays mounted (below) so its search and results survive tab switches.
+      <></>
     ) : route.name === "public" ? (
       <PublicRecipeScreen
         recipeId={route.id}
         token={token}
-        onBack={() => navigate("/discover")}
+        onBack={() => nav.back()}
         onNeedAuth={() => setAuthMode("login")}
         onOpenPrivacy={() => navigate("/privacy")}
       />
     ) : route.name === "notifications" ? (
       <NotificationsScreen
         token={token}
-        onBack={() => navigate("/classes")}
+        onBack={() => nav.back()}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
       />
     ) : route.name === "adminReports" ? (
       <AdminReportsScreen
         token={token}
-        onBack={() => navigate("/classes")}
+        onBack={() => nav.back()}
         onOpenRecipe={(id) => navigate(`/r/${id}`)}
       />
     ) : route.name === "privacy" ? (
-      <PrivacyScreen onBack={() => navigate("/")} />
+      <PrivacyScreen onBack={() => nav.back()} />
     ) : route.name === "notFound" ? (
       <div className="app feature-app">
         <div className="screen">
@@ -1883,7 +1898,7 @@ function App() {
   const content = featureView ? featureView : detail ? (
     <div className="screen detail">
       <header className="detail-topbar">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={closeDetail}>
+        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
           <Icon name="chevron-left" />
         </button>
         <div className="detail-actions">
@@ -2113,7 +2128,7 @@ function App() {
   ) : showQueue ? (
     <div className="screen queue">
       <header className="topbar center">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => setShowQueue(false)}>
+        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
           <Icon name="chevron-left" />
         </button>
         <h1>Queue</h1>
@@ -2255,7 +2270,7 @@ function App() {
   ) : showHistory ? (
     <div className="screen sub">
       <header className="topbar center">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => setShowHistory(false)}>
+        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
           <Icon name="chevron-left" />
         </button>
         <h1>History</h1>
@@ -2271,7 +2286,7 @@ function App() {
                 recipe={recipe}
                 favorite={recipeIsFavorite(recipe)}
                 subtitle={`${entry.action === "updated" ? "Updated" : "Added"} · ${new Date(entry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-                onOpen={(selected) => openRecipe(selected, "history")}
+                onOpen={(selected) => nav.transition("push", () => openRecipe(selected, "history"))}
                 onToggleFavorite={(selected) => void toggleFavorite(selected)}
               />
             );
@@ -2281,148 +2296,34 @@ function App() {
         <EmptyState title="No history yet" body="Recipes you add will appear here." />
       )}
     </div>
-  ) : tab === "add" ? (
-    <div className="screen">
-      <TopBar
-        onAccount={() => setShowAccount(true)}
-        onBacklog={openBacklog}
-        backlogCount={activeJobs.length}
-        onClasses={() => navigate("/classes")}
-        classBadge={classBadge}
-      />
-      <h2 className="page-heading">Add a recipe</h2>
-      <div className="add-modes" role="group" aria-label="How to add a recipe">
-        <button
-          type="button"
-          className={addMode === "link" ? "on" : ""}
-          aria-pressed={addMode === "link"}
-          onClick={() => switchAddMode("link")}
-        >
-          From link
-        </button>
-        <button
-          type="button"
-          className={addMode === "text" ? "on" : ""}
-          aria-pressed={addMode === "text"}
-          onClick={() => switchAddMode("text")}
-        >
-          Paste text
-        </button>
-      </div>
-      {addMode === "link" ? (
-        <section className="add-card">
-          <p>Paste a public Instagram post or reel link. We’ll turn it into a recipe you can cook.</p>
-          <form className="import-form" onSubmit={handleImport}>
-            <label className="sr-only" htmlFor="instagram-link">
-              Instagram recipe link
-            </label>
-            <input
-              id="instagram-link"
-              type="url"
-              value={instagramLink}
-              onChange={(event) => {
-                setInstagramLink(event.target.value);
-                setNotice("");
-              }}
-              placeholder="Paste link"
-              autoComplete="url"
-            />
-            <button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Checking…" : "Add to backlog"}
-            </button>
-          </form>
-          <p className="helper">Recipes are processed one at a time. You can add another link while the backlog runs.</p>
-        </section>
-      ) : (
-        <section className="add-card">
-          <p>Paste a recipe from anywhere. AI checks it and tidies it into ingredients and steps.</p>
-          {user ? (
-            <>
-              <form className="text-form" onSubmit={handleTextSubmit}>
-                <label className="sr-only" htmlFor="recipe-text">
-                  Recipe text
-                </label>
-                <textarea
-                  id="recipe-text"
-                  value={recipeText}
-                  maxLength={RECIPE_TEXT_MAX_CHARS}
-                  onChange={(event) => {
-                    setRecipeText(event.target.value);
-                    setNotice("");
-                  }}
-                  placeholder={"Ingredients\n- 2 cups flour\n- 1 tsp salt\n\nSteps\n1. Mix everything\n2. Knead well"}
-                  rows={7}
-                  disabled={isSubmittingText}
-                />
-                <div className="text-form-footer">
-                  <span className="text-count">
-                    {recipeText.length.toLocaleString()} / {RECIPE_TEXT_MAX_CHARS.toLocaleString()}
-                  </span>
-                  <button type="submit" disabled={isSubmittingText || recipeText.trim().length === 0}>
-                    {isSubmittingText ? "Checking…" : "Add to backlog"}
-                  </button>
-                </div>
-              </form>
-              <p className="helper">
-                AI normalizes it into ingredients and steps — it won’t add anything you didn’t paste. It joins the backlog like a link and you’ll be notified when it’s ready.
-              </p>
-            </>
-          ) : (
-            <div className="text-signin">
-              <p>Sign in to add a recipe from pasted text.</p>
-              <div className="text-signin-actions">
-                <button type="button" className="primary-btn" onClick={() => setAuthMode("login")}>
-                  Sign in
-                </button>
-                <button type="button" className="secondary-btn" onClick={() => setAuthMode("register")}>
-                  Create account
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-      <div className={`server-status server-${serverState}`}>
-        <span className="dot" />
-        {serverState === "checking"
-          ? "Checking recipe server…"
-          : serverState === "ready"
-            ? "Recipe extractor connected"
-            : serverState === "extractor-missing"
-              ? "Recipe extractor is offline. Links wait in the queue until it’s back."
-              : "Recipe server unavailable"}
-      </div>
-      {importJob && (
-        <div className="progress" role="status" aria-live="polite">
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${Math.min(100, Math.max(0, importJob.progress))}%` }}
-            />
-          </div>
-          <div className="progress-meta">
-            <span>{importJob.stageLabel || importStageLabel(importJob.stage)}</span>
-            <span>{importJob.progress}%</span>
-          </div>
-        </div>
-      )}
-    </div>
   ) : (
-    <div className="screen">
-      <TopBar
-        onAccount={() => setShowAccount(true)}
-        onBacklog={openBacklog}
-        backlogCount={activeJobs.length}
-        onClasses={() => navigate("/classes")}
-        classBadge={classBadge}
+    <div className="screen library-root ui-root">
+      <LargeTitleHeader
+        title="Recipetor"
+        trailing={
+          <LibraryToolbar
+            queueCount={activeJobs.length}
+            onQueue={() => nav.transition("push", openBacklog)}
+            onAdd={() => setShowAdd(true)}
+            onAccount={() => setShowAccount(true)}
+            accountName={user ? user.displayName || user.email : null}
+          />
+        }
       />
 
-      <button type="button" className="feature-banner" onClick={() => navigate("/discover")}>
-        <Icon name="compass" size={20} />
-        Discover recipes shared by other families
-      </button>
+      <div className="library-show">
+        <Segmented
+          label="Show"
+          value={libraryShow}
+          onChange={setLibraryShow}
+          options={[
+            { value: "all", label: "All" },
+            { value: "favorites", label: "Favorites" },
+          ]}
+        />
+      </div>
 
-      {tab === "favorites" && !user ? (
+      {libraryShow === "favorites" && !user ? (
         <div className="signin-gate">
           <span className="signin-gate-icon">
             <Icon name="heart" size={28} filled />
@@ -2495,8 +2396,6 @@ function App() {
         </label>
       </div>
 
-      {tab === "favorites" && <h2 className="page-heading">Favorites</h2>}
-
       {visibleRecipes.length > 0 ? (
         <div className="group">
           {visibleRecipes.map((recipe) => (
@@ -2504,7 +2403,9 @@ function App() {
               key={recipe.id}
               recipe={recipe}
               favorite={recipeIsFavorite(recipe)}
-              onOpen={(selected) => openRecipe(selected, tab === "favorites" ? "favorites" : "library")}
+              onOpen={(selected) =>
+                nav.transition("push", () => openRecipe(selected, libraryShow === "favorites" ? "favorites" : "library"))
+              }
               onToggleFavorite={(selected) => void toggleFavorite(selected)}
             />
           ))}
@@ -2527,7 +2428,18 @@ function App() {
           </div>
         </div>
       )}
-      {content}
+      <div ref={screenRef} className="ui-stack-screen">
+        {content}
+        {discoverMounted.current && (
+          <div hidden={route.name !== "discover"}>
+            <DiscoverScreen
+              token={token}
+              onOpenRecipe={(id) => navigate(`/r/${id}`)}
+              onNeedAuth={() => setAuthMode("login")}
+            />
+          </div>
+        )}
+      </div>
       {showVisibility && detail && (
         <VisibilitySheet
           recipeId={detail.id}
@@ -2549,7 +2461,143 @@ function App() {
           onClose={() => setShowCookMode(false)}
         />
       )}
-      {!detail && !showQueue && !showHistory && route.name === "library" && <TabBar tab={tab} onChange={setTab} />}
+      {showTabBar && (
+        <div className="ui-root">
+          <TabBar
+            current={nav.tab}
+            onSelect={(id, event) => {
+              event.preventDefault();
+              nav.selectTab(id as TabId);
+            }}
+            tabs={TAB_ITEMS.map((item) => ({
+              ...item,
+              href: TAB_ROOTS[item.id],
+              badge: item.id === "classes" ? classBadge : 0,
+            }))}
+          />
+        </div>
+      )}
+      {showAdd && (
+        <Sheet title="Add Recipe" detent="large" onClose={() => setShowAdd(false)}>
+          <div className="add-sheet-body">
+            <div className="add-modes" role="group" aria-label="How to add a recipe">
+              <button
+                type="button"
+                className={addMode === "link" ? "on" : ""}
+                aria-pressed={addMode === "link"}
+                onClick={() => switchAddMode("link")}
+              >
+                From link
+              </button>
+              <button
+                type="button"
+                className={addMode === "text" ? "on" : ""}
+                aria-pressed={addMode === "text"}
+                onClick={() => switchAddMode("text")}
+              >
+                Paste text
+              </button>
+            </div>
+            {addMode === "link" ? (
+              <section className="add-card">
+                <p>Paste a public Instagram post or reel link. We’ll turn it into a recipe you can cook.</p>
+                <form className="import-form" onSubmit={handleImport}>
+                  <label className="sr-only" htmlFor="instagram-link">
+                    Instagram recipe link
+                  </label>
+                  <input
+                    id="instagram-link"
+                    type="url"
+                    value={instagramLink}
+                    onChange={(event) => {
+                      setInstagramLink(event.target.value);
+                      setNotice("");
+                    }}
+                    placeholder="Paste link"
+                    autoComplete="url"
+                  />
+                  <button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Checking…" : "Add to backlog"}
+                  </button>
+                </form>
+                <p className="helper">Recipes are processed one at a time. You can add another link while the backlog runs.</p>
+              </section>
+            ) : (
+              <section className="add-card">
+                <p>Paste a recipe from anywhere. AI checks it and tidies it into ingredients and steps.</p>
+                {user ? (
+                  <>
+                    <form className="text-form" onSubmit={handleTextSubmit}>
+                      <label className="sr-only" htmlFor="recipe-text">
+                        Recipe text
+                      </label>
+                      <textarea
+                        id="recipe-text"
+                        value={recipeText}
+                        maxLength={RECIPE_TEXT_MAX_CHARS}
+                        onChange={(event) => {
+                          setRecipeText(event.target.value);
+                          setNotice("");
+                        }}
+                        placeholder={"Ingredients\n- 2 cups flour\n- 1 tsp salt\n\nSteps\n1. Mix everything\n2. Knead well"}
+                        rows={7}
+                        disabled={isSubmittingText}
+                      />
+                      <div className="text-form-footer">
+                        <span className="text-count">
+                          {recipeText.length.toLocaleString()} / {RECIPE_TEXT_MAX_CHARS.toLocaleString()}
+                        </span>
+                        <button type="submit" disabled={isSubmittingText || recipeText.trim().length === 0}>
+                          {isSubmittingText ? "Checking…" : "Add to backlog"}
+                        </button>
+                      </div>
+                    </form>
+                    <p className="helper">
+                      AI normalizes it into ingredients and steps — it won’t add anything you didn’t paste. It joins the backlog like a link and you’ll be notified when it’s ready.
+                    </p>
+                  </>
+                ) : (
+                  <div className="text-signin">
+                    <p>Sign in to add a recipe from pasted text.</p>
+                    <div className="text-signin-actions">
+                      <button type="button" className="primary-btn" onClick={() => { setShowAdd(false); setAuthMode("login"); }}>
+                        Sign in
+                      </button>
+                      <button type="button" className="secondary-btn" onClick={() => { setShowAdd(false); setAuthMode("register"); }}>
+                        Create account
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+            <div className={`server-status server-${serverState}`}>
+              <span className="dot" />
+              {serverState === "checking"
+                ? "Checking recipe server…"
+                : serverState === "ready"
+                  ? "Recipe extractor connected"
+                  : serverState === "extractor-missing"
+                    ? "Recipe extractor is offline. Links wait in the queue until it’s back."
+                    : "Recipe server unavailable"}
+            </div>
+            {importJob && (
+              <div className="progress" role="status" aria-live="polite">
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${Math.min(100, Math.max(0, importJob.progress))}%` }}
+                  />
+                </div>
+                <div className="progress-meta">
+                  <span>{importJob.stageLabel || importStageLabel(importJob.stage)}</span>
+                  <span>{importJob.progress}%</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </Sheet>
+      )}
       {showAccount && (
         <div
           className="sheet-backdrop"
@@ -2572,10 +2620,12 @@ function App() {
                   <button
                     type="button"
                     className="sheet-action"
-                    onClick={() => {
-                      setShowAccount(false);
-                      setShowHistory(true);
-                    }}
+                    onClick={() =>
+                      nav.transition("push", () => {
+                        setShowAccount(false);
+                        setShowHistory(true);
+                      })
+                    }
                   >
                     <span>History</span>
                     <Icon name="chevron-right" />

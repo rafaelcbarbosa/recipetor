@@ -1434,7 +1434,8 @@ button.queue-row {
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  /* Above v2 sheets (71): sign-in, failure and manual-entry dialogs can open from the Add sheet. */
+  z-index: 75;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1696,9 +1697,9 @@ button.queue-row {
 
 .toast {
   position: fixed;
+  z-index: 95;
   left: 50%;
   bottom: calc(96px + env(safe-area-inset-bottom));
-  z-index: 50;
   max-width: min(calc(100% - 32px), 448px);
   padding: 12px 16px;
   border-radius: var(--r-capsule);
@@ -3056,4 +3057,26 @@ button.queue-row {
 
 .privacy-list li {
   margin: 5px 0;
+}
+
+/* ---------- Navigation shell (design v2, step 3) ---------- */
+.app .screen.library-root,
+.app.offline .screen.library-root {
+  padding-top: 0;
+}
+
+.library-root > .ui-nav,
+.library-root > .ui-large-title {
+  margin-inline: -16px;
+}
+
+.library-root > .ui-large-title {
+  margin-top: -12px;
+}
+
+.add-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 24px;
 }
