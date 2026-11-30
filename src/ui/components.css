@@ -29,6 +29,8 @@
   padding: env(safe-area-inset-top) 16px 0;
   transition: background-color 200ms, box-shadow 200ms;
 }
+/* Pushed bars: the title takes the space between the buttons and truncates instead of overlapping them. */
+.ui-nav:not(.is-root) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
 .ui-nav.is-scrolled {
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
