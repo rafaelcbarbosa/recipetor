@@ -1,218 +1,517 @@
 # Recipetor Design Spec
 
-Phone-first (iPhone 390 x 844 baseline), Apple design language. This file supersedes the previous DESIGN.md. Do not invent new styles; where this file is silent, ask. Values below are exact.
+**Version 2 (approved for implementation, 2026-11-29).** This replaces the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
-## 1. Tokens
+The build order is in `UI-IMPLEMENTATION.md`. The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
-### Colors
+**Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
+
+**Rules for whoever implements this**
+
+- Every value used in CSS must come from a token in section 2. No one-off sizes, colors or radii.
+- Every piece of text uses one of the 11 text styles in 2.2. Nothing else.
+- Every screen is built from the components in section 3. If a screen needs something that is not there, add it to this file first.
+- Where this file says nothing, ask.
+
+---
+
+## 1. Why the redesign (audit of v1, 2026-11-29)
+
+Measured in `src/App.css` (3,058 lines) and the screens in `src/`:
+
+| Problem | Evidence |
+|---|---|
+| Too many font sizes | 17 sizes in use (11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 32, 34, 40, 48) plus one `17px !important`. |
+| Inconsistent screen titles | Library title is the brand at 17 px; Add and Favorites use a 20 px heading; Queue and History use a centered 17 px h1; recipe detail 26 px; public recipe 28 px; Discover's title is 14 px; other screens use 34 / 40 / 48 px. |
+| Too many radii | 17 different `border-radius` values (2, 4, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 26, 28, 32, 999 px, 50%). |
+| Too many colors | 17 hard-coded hex colors on top of the tokens. |
+| Mixed alignment | Some titles centered, some left-aligned, with no rule (9 `center`, 12 `left`, 1 `right`). |
+| Mixed controls | Glass round buttons in some top bars and plain round buttons in others; close buttons vary from sheet to sheet; emoji used as icons ("👩‍🍳 Cook mode", "🌍 Discover"). |
+| Non-native navigation | "Add" is a tab (on iOS, creating something is a **+** button that opens a sheet); Favorites is a tab rather than a filter; Classes, Queue and Account are crowded into a 3-button top bar. |
+| Many screens with no spec | Discover, Classes, Class detail, Join, Notifications, Privacy, History, Cook mode, Public recipe and Admin reports were not covered in v1. |
+
+v2 fixes these with a closed type scale, one radius set, semantic colors with dark mode, one way to build each kind of screen, and an iOS navigation model.
+
+---
+
+## 2. Foundations
+
+### 2.1 Color
+
+Semantic tokens only. Values follow Apple's system colors, using Apple's *increased-contrast* variants where the standard ones fail WCAG 4.5:1 for text. Dark mode is required: follow `prefers-color-scheme`.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--bg` | `#F2F2F7` | `#000000` | Page background (grouped) |
+| `--surface` | `#FFFFFF` | `#1C1C1E` | Grouped lists, cards, sheets |
+| `--surface-2` | `#F2F2F7` | `#2C2C2E` | Elements inside a surface (nested fields, image placeholders) |
+| `--label` | `#000000` | `#FFFFFF` | Primary text and icons |
+| `--label-2` | `#6C6C70` | `#AEAEB2` | Secondary text, subtitles, section headers |
+| `--label-3` | `rgba(60,60,67,.30)` | `rgba(235,235,245,.30)` | Placeholders and disabled only (never content) |
+| `--separator` | `rgba(60,60,67,.29)` | `rgba(84,84,88,.65)` | 0.5 px hairlines |
+| `--fill` | `rgba(118,118,128,.12)` | `rgba(118,118,128,.24)` | Search field, idle chips, steppers, progress tracks |
+| `--tint` | `#FF9500` | `#FF9F0A` | App accent for **graphics**: icons, selected tab, stars, progress |
+| `--tint-text` | `#C93400` | `#FF9F0A` | Accent for **text and filled buttons**: links, text buttons, filled button background |
+| `--on-tint` | `#FFFFFF` | `#000000` | Label on a `--tint-text` fill |
+| `--tint-soft` | `rgba(255,149,0,.15)` | `rgba(255,159,10,.20)` | Tinted button background, selected chips, active row highlight |
+| `--green` | `#248A3D` | `#30D158` | Success, "connected", protein bar |
+| `--red` | `#D70015` | `#FF453A` | Destructive actions, errors, badges |
+| `--indigo` | `#5856D6` | `#5E5CE6` | Fat bar |
+| `--scrim` | `rgba(0,0,0,.35)` | `rgba(0,0,0,.55)` | Dim behind sheets and alerts |
+
+The single accent is orange: it is food-friendly and it is an iOS system color. Never use `--tint` (`#FF9500`) for text on light backgrounds (it is 2.2:1).
+
+`<meta name="theme-color">` is set twice, with `media="(prefers-color-scheme: light|dark)"`, to `--bg`.
+
+### 2.2 Typography
+
+Font stack: `-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif` (renders SF Pro on Apple devices). Use `-webkit-font-smoothing: antialiased`. Big numbers (kcal, timers, step numbers) use `ui-rounded, -apple-system, system-ui, sans-serif` (SF Pro Rounded) with `font-variant-numeric: tabular-nums`.
+
+**These 11 styles are the only text styles.** They mirror iOS Dynamic Type at the default size. Sizes and line heights are in px, tracking is letter-spacing.
+
+| Style | Size / line | Weight | Tracking | Used for |
+|---|---|---|---|---|
+| Large Title | 34 / 41 | 700 | 0.37px | Root screen titles (one per tab) |
+| Title 1 | 28 / 34 | 700 | 0.36px | Recipe title, Cook mode step text |
+| Title 2 | 22 / 28 | 700 | 0.35px | Empty-state titles, alert-sized headlines |
+| Title 3 | 20 / 25 | 600 | 0.38px | Content section headings (Ingredients, Steps, Nutrition) |
+| Headline | 17 / 22 | 600 | -0.43px | Inline nav title, row titles, sheet titles, button labels |
+| Body | 17 / 22 | 400 | -0.43px | Paragraphs, inputs, menu items, list values |
+| Callout | 16 / 21 | 400 | -0.31px | Recipe step text, explanatory text in cards |
+| Subheadline | 15 / 20 | 400 | -0.23px | Row subtitles, meta lines, alert messages |
+| Footnote | 13 / 18 | 400 | -0.08px | Section headers (uppercase), helper text under groups, chips |
+| Caption 1 | 12 / 16 | 400 | 0 | Timestamps, small labels under bars |
+| Caption 2 | 11 / 13 | 500 | 0.07px | Badges, tab-bar labels (10/12 for tabs, see 3.1) |
+
+- Weights in use: 400, 600, 700. Weight 500 is used only for control labels (segmented control, tab labels, chips, badges).
+- Any style may be bolded to 600 for emphasis inside a line (e.g. the amount in an ingredient row). No other size changes.
+- Inputs must use Body (17 px). Anything under 16 px makes iOS Safari zoom when the field is focused.
+- Text scales with the user's browser text size: keep the 16 px root and write sizes in `rem` (17 px = 1.0625rem, 34 px = 2.125rem).
+
+### 2.3 Alignment
+
+- All text is **leading-aligned (left)**. Exceptions, and only these:
+  - inline nav-bar titles and sheet titles (centered between the bar buttons);
+  - empty states, sign-in gates and alerts (centered);
+  - numbers in a trailing column (right-aligned, tabular figures).
+- Content inside a group lines up on one leading edge: 16 px from the group's edge, or the text start after a leading thumbnail or icon. Separators start at that same edge.
+- Icons in rows are vertically centered with the row's first line of text when the row has one line, and with the whole text block when it has two.
+
+### 2.4 Spacing and layout
+
+- 4 px grid. Allowed spacing values: **4, 8, 12, 16, 20, 24, 32**.
+- Screen gutter: 16 (20 when the viewport is 428 px or wider: Plus / Pro Max).
+- Space between sections (groups/cards) on a screen: 32. Between a section header and its group: 8. Between a group and its footer note: 8.
+- Inside a group: row padding 16 horizontal, 12 vertical (minimum row height 44).
+- Fluid layout from 360 to 440 px wide. Design baseline: iPhone 16/17 (393 × 852). Check Pixel 9 (412 × 915) too.
+- Content max-width 600 px, centered, for larger screens (iPad and desktop are not designed yet).
+
+### 2.5 Shape
 
 | Token | Value | Use |
 |---|---|---|
-| ink | `#29251f` | Primary text, icons, fat bar |
-| muted | `#6b635a` | Secondary text (darkened from `#827a70` for contrast) |
-| canvas | `#faf8f4` | Page background |
-| surface | `#ffffff` | Cards, groups, pills |
-| hairline | `#ece7df` | Separators, bar tracks |
-| tomato | `#e56b45` | Icons, stars, hearts, progress, carbs bar (graphics only, not small text) |
-| tomato-action | `#b94a2b` | Filled primary buttons, link-style text, active tab text (passes 4.5:1 with white) |
-| herb | `#63816a` | Ready/positive icon, protein bar |
-| butter | `#f5e6bf` | Warm blocks, tag chips, image placeholders, step numbers |
-| tint-active | `rgba(229,107,69,.16)` | Active tab background |
-| field | `rgba(41,37,31,.07)` | Search field background |
+| `--r-group` | 24 | Inset grouped lists, cards, the hero card |
+| `--r-media` | 12 | Thumbnails and in-row images |
+| `--r-sheet` | 34 | Sheet top corners, alerts, menus (menus use 20) |
+| `--r-field` | 12 | Multiline text areas |
+| capsule | height / 2 | Buttons, chips, search field, segmented control, tab bar, steppers, progress bars |
 
-Hover/pressed for `tomato-action`: a slightly darker shade (suggested `#9f3f24`; not yet in the design).
+Nothing else: no 2, 9, 11, 14, 18 or 26 px radii. Where the browser supports it, use `corner-shape: squircle` for continuous (Apple-style) corners. It is an enhancement only.
 
-### Effects
+### 2.6 Materials ("glass")
 
-- Glass (floating bars, round buttons): `background: rgba(255,255,255,.78); backdrop-filter: blur(20px)` (also `-webkit-backdrop-filter`); `box-shadow: 0 1px 3px rgba(41,37,31,.08), 0 4px 16px rgba(41,37,31,.06)`. Fallback when blur is unsupported: solid white.
-- Pill shadow: `0 1px 2px rgba(41,37,31,.06)`.
-- No borders on cards. Separation comes from white surfaces on the canvas plus hairline dividers inside groups.
+Used only for things that float over content: nav bar on scroll, tab bar, toolbar buttons, menus, toasts, the connection banner.
 
-### Typography
+```css
+--glass-bg: rgba(255,255,255,.72);            /* dark: rgba(30,30,32,.62) */
+--glass-blur: saturate(180%) blur(24px);
+--glass-edge: inset 0 0 0 .5px rgba(255,255,255,.6), inset 0 1px 0 rgba(255,255,255,.5);
+                                              /* dark: inset 0 0 0 .5px rgba(255,255,255,.12) */
+--glass-shadow: 0 8px 24px rgba(0,0,0,.10), 0 1px 3px rgba(0,0,0,.08);
+```
 
-System font only (SF on Apple devices):
-`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif` with font smoothing antialiased.
+- Apply `backdrop-filter` and `-webkit-backdrop-filter`.
+- Fallback when blur is unsupported, or under `prefers-reduced-transparency: reduce`: solid `--surface` with `--glass-shadow`.
+- Cards and lists are **not** glass. They are solid `--surface` on `--bg`, with no shadow and no border.
 
-| Role | Size / weight |
-|---|---|
-| Recipe title (detail) | 26 / 700, letter-spacing -0.02em, line-height 1.2 |
-| Section heading | 20 / 600 |
-| Top bar title, app name, row title, primary buttons | 17 / 600 (primary button 700) |
-| Subtitle in lists | 15 / 400, muted |
-| Meta, rating, helper text, group headers | 14 (group headers 600), muted unless noted |
-| Tag chip | 13 (library row) or 14 (detail) |
-| Tab label | 12 |
-| Big kcal number | 24 / 700 |
+### 2.7 Icons
 
-No large (34 px) page titles. Each screen is titled by its top bar or a visual block (see screens).
+- SF Symbols may not be used on the web (Apple's license limits them to apps on Apple platforms). Use **Lucide** at stroke **1.75**, round caps and joins. It is the closest match to SF Symbols "regular".
+- Sizes: 17 (inline with text, e.g. search), 20 (toolbar buttons), 24 (tab bar, row leading icons), 28+ only in empty states.
+- Filled variants only for selected state: favorited heart, filled stars, selected tab icon.
+- **No emoji as icons.** Emoji are fine inside user content.
+- Decorative icons get `aria-hidden="true"`; icon-only buttons get `aria-label`.
 
-### Spacing, shape, targets
+App icon: the existing `/favicon.svg` is replaced by a new mark (to be designed): an orange (`#FF9500`) rounded square, full-bleed, no transparency, with a simple white glyph. Export 180 px `apple-touch-icon`, 192/512 manifest icons, plus a maskable variant.
 
-- Page gutter 16. Vertical gap between blocks: 12 (library, queue), 20 (recipe detail).
-- Radii: groups/cards/hero blocks 20; recipe thumbnails 16; detail hero image 18; app icon 9 (32 px); buttons and pills are capsules (radius = half height); floating tab bar 32; library tag chip 10; detail tag chip 16.
-- Minimum touch target 44 x 44, including icon buttons, stars, steppers and the heart.
-- Safe areas: use `env(safe-area-inset-top/bottom)` and `viewport-fit=cover`.
+### 2.8 Motion
 
-### Icons
+- Push / pop: new screen slides in from the right over 350 ms, `cubic-bezier(.32,.72,0,1)`; the previous screen moves 30% left and dims slightly. Pop reverses it. Edge-swipe from the left 24 px pops (see 5.3).
+- Sheets: slide up 400 ms with the same curve; the scrim fades in.
+- Buttons: pressed state = opacity .6 (text buttons) or scale .97 (filled buttons and cards), 100 ms. No hover effects on touch devices (`@media (hover: hover)` only).
+- Use the View Transitions API where available, CSS transitions otherwise.
+- `prefers-reduced-motion: reduce` → crossfade 200 ms, no slides or scaling.
 
-24 px viewBox, stroke 1.8, round caps and joins, no fill, except the favorited heart and filled stars (fill `tomato`). Lucide equivalents are fine: chevron-left, chevron-right, chevrons-up-down, search, user, heart, star, share, clock, list, circle-check, circle-alert, loader, circle-plus, book-open, soup. Decorative icons get `aria-hidden="true"`; icon-only buttons get `aria-label`.
+---
 
-App icon: 32 px rounded square using the smiley-burrito asset (`/favicon.svg`). The same favicon is used for the browser tab, apple-touch icon, telemetry page and PWA manifest. Do not use the old bowl glyph for the brand.
+## 3. Components
 
-## 2. Screens
+Every screen is composed only of these.
 
-### 2.1 Library (home)
+### 3.1 Tab bar
 
-Top to bottom, 16 px side padding:
+Floating Liquid Glass capsule.
 
-1. **Top bar:** app icon + "Recipetor" (h1, 17/600) on the left. On the right, a **backlog icon button** (round glass, 44, `list` icon) immediately left of the account round glass button (44), 8 px gap. When jobs are active the backlog button shows a `tomato-action` count badge (min 18 px, radius 9, white 11/700) at its top-right; counts above 9 show `9+`. Tap opens Queue.
-2. **Search:** height 44, capsule, `field` background, no border, 17 px text, search icon left, placeholder "Search recipes or ingredients", visible `<label>` hidden off-screen.
-3. **Filter pills:** three equal-width capsule buttons, height 44, white, 15/500: **Meal**, **Cuisine**, **Diet**, each with a chevrons-up-down icon (14 px, muted). Each opens a pull-down menu. Filters combine (AND).
-   - Meal options: Breakfast, Lunch, Dinner, Dessert, Snacks.
-   - Cuisine options: built from the cuisines present in the library (Italian, French, Mediterranean, American, ...).
-   - Diet options: Vegan, Vegetarian, Gluten-free, Low-carb, plus other restrictions.
-4. **Recipe list:** one white group (radius 20, overflow hidden). Each row: padding 12, gap 12.
-   - Thumbnail 72 x 72, radius 16 (`butter` placeholder; `object-fit: cover` image when available).
-   - Title 17/600 (right padding 36 to clear the heart), subtitle "Cuisine · Meal · N min" (15, muted).
-   - Rating line: filled star (14 px) + average (bold) + "(count)" (muted) + one diet tag chip.
-   - Heart button top-right of the row (44 x 44): outline = not favorited, filled `tomato` = favorited. Hairline dividers start at x = 96 (after the thumbnail).
-5. **Floating tab bar:** absolute, left/right 16, bottom 20, height 64, radius 32, glass, padding 6, gap 4. Tabs: **Recipes**, **Add**, **Favorites** (icon 24 + label 12). Tab height 52, radius 26. Active tab: `tint-active` background, `tomato-action` text, weight 600. The list scrolls under the bar: give the scroll area at least 100 px bottom padding.
+- Position: fixed, left/right 20, bottom `max(env(safe-area-inset-bottom), 12px)`. Height 62, glass, padding 4.
+- Tabs share the width equally. Each: icon 24 + label (10 / 12, weight 500), stacked, gap 2.
+- Unselected: `--label` icon (outline) and label. Selected: `--tint` filled icon and label, on a `--fill` capsule behind the tab (the "lens").
+- Tabs: **Library** (book-open), **Discover** (compass), **Classes** (users). Classes shows a red badge with the count of pending requests or new activity.
+- Hidden on pushed screens (recipe detail, queue, history…) and on full-screen modes (Cook mode, presentation).
+- Scroll areas get bottom padding of 62 + bottom offset + 16, so the last row can clear the bar.
 
-### 2.2 Recipe detail
+### 3.2 Navigation bar
 
-Pushed screen (no tab bar). 16 px padding, 20 px gaps.
+- **Root screens** (one per tab): Large Title (34/700), leading-aligned at the gutter, under the toolbar buttons row (height 44, top = `env(safe-area-inset-top)`). When the content scrolls past the large title, it collapses: an inline title (Headline, centered) appears on a glass bar, with a 0.5 px `--separator` bottom edge.
+- **Pushed screens:** a bar 44 tall. Leading: back button (glass circle 44, `chevron-left` 20, `--label`). Center: inline title (Headline), truncated with an ellipsis. Trailing: up to 2 toolbar buttons. The bar is transparent at the top of the page and becomes glass once content scrolls under it.
+- **Toolbar buttons:** glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
+- Badges on toolbar buttons: red `--red` capsule, min 18 × 18, Caption 2 600 white, top-right offset −4/−4; "9+" above 9.
 
-1. **Top bar:** back (round glass 44) on the left; favorite heart and share (round glass 44) on the right.
-2. **Hero image:** height 180, radius 18, `butter` placeholder with a centered icon until a real image exists.
-3. **Title block:** title (26/700) and meta "30 min · 4 servings · ★ 4.6 (128 ratings)" (14, muted).
-4. **Tags row:** wrapping row, gap 8. First chip is the meal type (dark: `ink` background, white text); then cuisine, diet and custom tags (`butter`, height 32, radius 16, 14 px); last a dashed "+ Add tag" button (height 44, 1.5 px dashed `muted` border, radius 22).
-5. **Your rating:** label "Your rating" (15) on the left; five star buttons (44 x 44 each, star 26 px, outline `tomato`, filled when selected) on the right.
-6. **Source row** (button, white, radius 20, height 52): "Found in N Instagram posts" + chevron. Opens the list of source links.
-7. **Nutrition card** (white, radius 20, padding 16): "Per portion" (20/600) with the kcal total on the right (24/700). Three rows with grid `76px 1fr 88px`, gap 12, top margin 12: label, 8 px bar on a `hairline` track, "17 g · 13%". Bar colors: protein `herb`, carbs `tomato`, fat `ink`. The percentage is the share of calories.
-8. **Ingredients:** heading (20/600) on the left and a **servings stepper** on the right: capsule (white, radius 22) with a minus button (44), "N servings" (15/700, min-width 64, centered) and a plus button (44). Helper text below: "Amounts update with the number of servings." Rows: min-height 52, hairline bottom separator; columns amount (bold, width 84) | name (flex) | kcal (14, muted).
-   - Rule: each amount and each ingredient kcal scales by `selected_servings / base_servings`. Per-portion nutrition does not change. Minimum 1 serving.
-   - Amount cell: a 44 px button when the unit is convertible (weight/volume) or when the amount/unit is missing. It opens the unit sheet or the amount/unit sheet. Plain amounts (count units such as clove) are not editable. Missing calories show "—".
-   - Unit sheet: compatible units only — weight g, kg, mg, oz, lb; volume ml, l, tsp, tbsp, cup, fl oz, pint, quart, gallon. Selecting a unit converts the amount and preserves the physical quantity and calories. Incompatible conversions are rejected.
-   - Amount/unit sheet: for ingredients without a quantity or unit. Fields: amount and unit (including "No unit"). Saving persists the value to the recipe.
-   - Missing calories: when a recipe is saved, the server reuses calories/macros from another recipe with the same normalized ingredient name and a compatible unit, using a per-gram/per-ml/per-piece rate. Equivalent names (plurals, preparation words, name containment) are matched. Existing values are never overwritten.
-9. **Steps:** heading (20/600); each step has a 28 px `butter` circle with the number (14/700) and text 16/1.45.
+### 3.3 Inset grouped list
 
-**Owner actions:** the "Delete recipe" link appears only for the recipe's creator or the site admin.
+The main container in the app. Recipe lists, queue, settings, forms, account and history all use it.
 
-Scrolling: this screen is taller than the viewport; the content scrolls normally.
+- Group: `--surface`, `--r-group`, `overflow: hidden`, margin 0 gutter.
+- **Section header** (optional): Footnote, uppercase, `--label-2`, padding 0 16, 8 above the group. **Section footer** (optional): Footnote, `--label-2`, padding 8 16 0.
+- **Row:** min-height 44, padding 12 16, gap 12. Parts, left to right: optional leading (icon 24 in a 30 × 30 rounded-7 colored tile, or thumbnail), text block (title in Body or Headline, optional subtitle in Subheadline `--label-2`), optional trailing (value in Body `--label-2`, chevron-right 14 in `--label-3`, switch, or a button).
+- Separator: 0.5 px `--separator`, starting at the text's leading edge and running to the trailing edge. No separator after the last row.
+- Tappable rows: pressed background `--fill`. A row that navigates shows a chevron; a row that runs an action does not.
+- Destructive row: title in `--red`, no icon, centered only when it is the only row in its group (e.g. "Delete recipe").
+- Swipe actions (optional, nice-to-have): swipe left on a recipe row reveals **Unfavorite** (`--indigo`) and, for owners, **Delete** (`--red`).
 
-### 2.3 Queue
+**Recipe row** (special row): thumbnail 60 × 60, `--r-media`, `--surface-2` placeholder with a 24 px `soup` icon in `--label-3`. Text: title (Headline, up to 2 lines), meta "Italian · Dinner · 30 min" (Subheadline, `--label-2`, 1 line), rating line (Footnote: filled star 13 in `--tint` + "4.6" 600 + "(128)" `--label-2`). Trailing: heart button 44 (icon 22, `--label-3` outline / `--tint` filled). Row padding 10 16; separator starts at 16 + 60 + 12 = 88.
 
-Pushed screen from the top-bar backlog icon. 16 px padding, 12 px gaps, 34 px bottom padding.
+### 3.4 Buttons
 
-1. **Top bar:** back (round glass 44), centered title "Queue" (17/600), a 44 px spacer on the right.
-2. **Summary block:** `butter`, radius 20, height 88, padding 0 20: a 52 px white circle with a list icon (`tomato`, 28 px) and the text "N recipes in the queue" (17/600) over "Processed one at a time, in order." (14, muted). The count covers active jobs only.
-3. **Your recipe:** group header (14/600, muted, left margin 16), then a white card (radius 20, padding 16) for the active job where the user is the creator **or a watcher**:
-   - Shortened URL (17/600) and a position badge "#P" (`tomato-action` background, white 15/700, radius 14, padding 3 12).
-   - Status line (15, muted): the live extractor step plus percentage, e.g. "Transcribing audio (faster-whisper: medium) · 43%". Pending jobs show "Waiting for your turn · 0%".
-   - 4-step progress: four bars (height 4, radius 2, gap 4) and labels (14): Queued, Fetching, Extracting, Saving. Completed and current bars `tomato`, others `hairline`; the current label is `ink` 600.
-4. **All recipes in the queue:** group header, then a white group. Only active jobs are shown. Row min-height 60, padding 0 16, gap 12, hairline separator starting at x = 52:
-   - Leading status icon (24): running = arc spinner in `tomato`; waiting = clock in `muted`.
-   - Shortened URL (17/600); for the creator and watchers add a "You" chip (13/600, `butter`, radius 10).
-   - Subtitle (14, muted): the live step label + " · position N", or "Waiting · position N".
-   - Show no names or user data, only shortened links.
-5. **Couldn't be extracted:** group header, then a white group containing failures from the last 24 hours, one row per link:
-   - Failed row: post screenshot (44 px, radius 12, `object-fit: cover`) when the extractor captured one — even if no recipe was identified — otherwise a `tomato` exclamation icon (24). The shortened URL is a clickable link to the original post (17/600, `tomato-action`, underlined); "You" chip for the creator/watchers; "Couldn't read this post" (14, muted); and a trailing **Enter manually** text button (height 44, 15/600, `tomato-action`) for the creator/watchers.
-   - Completed jobs are never shown in the queue. Their recipes live in the Library; a "Recipe ready: <title>" toast announces completion.
-   - Once a link has a recipe (manual entry or a successful retry), its failure row disappears immediately.
-6. **Data refresh:** poll every 2 seconds. Failed jobs are hidden after 24 hours.
+| Kind | Look | Use |
+|---|---|---|
+| Filled | Capsule, height 50, `--tint-text` bg, `--on-tint` Headline label | One primary action per screen or sheet ("Add to queue", "Save recipe", "Sign in") |
+| Tinted | Capsule, height 50, `--tint-soft` bg, `--tint-text` Headline | Secondary action next to a filled one ("Create account") |
+| Gray | Capsule, height 50, `--fill` bg, `--label` Headline | Neutral secondary ("Cancel" in forms) |
+| Small | Same three kinds, height 34 (44 hit area), Subheadline 600, padding 0 14 | Inline actions in rows/cards ("Enter manually", "Try again") |
+| Text | No background, `--tint-text` Body (or Headline when it is the main action) | Bar actions, "Add ingredient", links |
+| Destructive | Text or row in `--red`; filled red only inside alerts | Delete, sign out, remove |
 
-### 2.4 Manual recipe entry (sheet)
+- Full-width buttons sit at the bottom of sheets/forms with 16 gutters; stacked buttons have a gap of 12.
+- Disabled: 40% opacity, no pressed state. While a request is running, the label is replaced by a spinner (3.11) and the width stays the same.
+- Every interactive element has a hit area of at least 44 × 44, even when its visual is smaller.
 
-Opened from **Enter manually** on a failed row. Bottom sheet (radius 20, padding 20, scrollable):
+### 3.5 Search field
 
-1. Title "Add recipe manually" + close (44).
-2. Hint: "The link will be attached, so future submissions open this recipe." Below it, a source preview: the post screenshot (56 px, radius 12) and a clickable underlined link to the original post, so the user knows which recipe they are entering.
-3. Fields: Title (required, 150), Category (select: Breakfast, Lunch, Dinner, Dessert, Snack, Other), Cuisine (optional, 50), Servings (1-1000), Prep minutes (1-1440), Description (optional, 500).
-4. Ingredients: repeatable cards. Top row: amount (56), unit select (76; known units), name (flex), remove (44). Second row: optional kcal. "Add ingredient" text button (44).
-5. Steps: textarea, one step per line.
-6. Primary "Save recipe" (56), secondary "Cancel".
-7. Saving: creates the recipe, attaches the failed link as a source, links the failed job to it, favorites + histories the entrant and every watcher, closes the sheet, opens the recipe, and removes the failure row.
+Capsule, height 36 (inside a 44 hit area), `--fill`, magnifying glass 17 `--label-2` at 10 px from the left, Body text, placeholder in `--label-3`. While focused, a **Cancel** text button slides in on the right. A clear (×) button appears when there is text. Placed directly under the Large Title, and it scrolls with it.
 
-### 2.5 Add recipe
+### 3.6 Segmented control
 
-Top bar is the same as the Library (app icon, backlog icon, account). 16 px padding, 12 px gaps.
+Capsule, height 32, `--fill` background, padding 2. Segments are of equal width, label Footnote 13 / weight 500. The selected segment is a `--surface` capsule with `0 1px 3px rgba(0,0,0,.12)`, sliding 250 ms. Maximum of 4 segments; use a menu beyond that. Accessible as `role="tablist"` (if it switches views) or `role="radiogroup"` (if it filters).
 
-1. Heading "Add a recipe" (20/600).
-2. White card (radius 20, padding 16): explanation "Paste a public Instagram post or reel link. We'll turn it into a recipe you can cook."
-3. Import form: link field (height 44, capsule, `field` background, placeholder "Paste link") + primary **Add to backlog** button (44, `tomato-action`, white 15/700). The button is disabled only while the request is submitted.
-4. Latest job progress: 4 px `tomato` bar on a `hairline` track, live step label on the left and percentage on the right. Helper text: "Recipes are processed one at a time. You can add another link while the backlog runs."
-5. Extractor status line: dot + "Recipe extractor connected" / "Recipe extractor is offline. Links wait in the queue until it's back." / "server unavailable".
-6. Outcomes:
-   - Valid new link: opens **Queue**.
-   - Already-processed link: opens the recipe; signed-in users get it favorited + added to history; signed-out users just get the recipe.
-   - Recently failed link: dialog (see below).
-   - Currently queued link: joins the existing job as a watcher and opens Queue.
+### 3.7 Filter chips and menus
 
-**Already-failed dialog:** title "Link already tried", body "This link was tried before but it was not possible to extract the recipe.", primary **Try again**, secondary **Cancel**. Signed-out users see **Sign in to try again** instead; signing in and retrying registers them as a watcher first. Try again queues a new job; Cancel clears the input and shows "Request cancelled."
+- **Chip:** capsule, height 32 (44 hit area), padding 0 12, Footnote 13 / 500, `--fill` bg, `--label` text, trailing `chevron-down` 13. With a value: `--tint-soft` bg, `--tint-text` text, and the label shows the value ("Dinner", "Italian +1").
+- Chips sit in a horizontal scroll row (no wrapping), gap 8, gutters 16, scrollbar hidden.
+- **Pull-down menu** (opened by a chip or a toolbar "more" button): glass, radius 20, min-width 220, max-height 60% of the viewport, anchored under its trigger. Items: height 44, padding 0 16, Body; selected items have a leading checkmark 17 in `--label`; multi-select stays open. Groups are separated by an 8 px `--separator`-colored gap. A destructive item is `--red`. Opens with a 200 ms scale-from-anchor animation. Must be keyboard and screen-reader accessible (`role="menu"` / `menuitemcheckbox`).
 
-### 2.6 Favorites (signed out)
+### 3.8 Sheets
 
-When the Favorites tab is opened while signed out, the search/filter/list is replaced by a white gate card (radius 20, padding 32 20, centered):
+- Bottom sheet over a `--scrim`. `--surface` background (`--bg` when its content is grouped lists), top corners `--r-sheet`.
+- **Detents:** *medium* (about 50% of the viewport) and *large* (top at safe-area + 10). Forms open at large. Pickers and short choices open at medium.
+- **Grabber:** 36 × 5, radius 2.5, `--label-3`, 5 from the top. The sheet drags down to dismiss (velocity or more than 35% of its height); a sheet with unsaved edits asks first (alert).
+- **Header** (56 tall): leading close button (glass circle 44, `x` 20); centered title (Headline); trailing confirm (filled `--tint-text` circle 44 with a checkmark) when the sheet saves something. Long sheets keep the header pinned; content scrolls under it.
+- Content uses grouped lists (3.3) and forms (3.9). The primary button, if any, is pinned at the bottom with safe-area padding.
+- Focus is trapped inside; Esc closes; focus returns to the trigger.
 
-- 64 px `butter` circle with a filled `tomato` heart (28).
-- "Sign in to see your favorites" (20/600).
-- "Your favorites and history sync across devices." (15, muted).
-- **Sign in** primary and **Create account** secondary buttons, full width.
+### 3.9 Forms
 
-When signed in, Favorites uses the normal Library search/filters/list filtered to favorites.
+iOS Settings style: fields live inside grouped rows, not as separate boxes.
 
-### 2.7 Telemetry (admin-only page)
+- **Text row:** label (Body) on the left, fixed width 110; input (Body, right part, no border, transparent, placeholder `--label-3`) filling the rest. For long values, put the label as a section header and give the input the full row.
+- **Multiline:** full-width row with a textarea, min-height 88, auto-growing.
+- **Picker row:** label left, current value right in `--label-2` + `chevrons-up-down` 13; tapping opens a menu (3.7).
+- **Switch row:** label left, iOS switch right (51 × 31, on = `--green`, knob white with shadow; built on `<input type="checkbox" role="switch">`).
+- **Stepper:** capsule 100 × 32 (44 hit area), `--fill`, "−" and "+" halves with a hairline between them.
+- Validation: the error shows as a section footer in `--red` (Footnote) under the group that has the problem; the row's label turns `--red`. Never use alert boxes for field errors.
+- Keyboard: correct `type`, `inputmode`, `autocomplete` and `enterkeyhint` on every field.
 
-A separate web page at `/telemetry` — not part of the phone app, not linked from it, and marked `noindex`. It signs in with the **admin Recipetor account** (same email/password); non-admin sessions are rejected.
+### 3.10 Alerts and confirmation
 
-Sections: app/extractor status, uptime, version; recipe totals, by category, by cuisine, latest added; users total/active 7d/30d, top users, and a full **Registered users** table (email, verified, registered date, last seen); latest accesses and most-viewed recipes; completed/failed extractions with average/min/max time and recent jobs; favorites and ratings; queue depth and 24h failures; database size and event retention.
+- Centered card: width `min(300px, 100% − 48px)`, glass on the `--scrim`, radius `--r-sheet`, padding 20.
+- Title (Headline, centered), message (Subheadline, centered, `--label`), then buttons: two side by side or up to three stacked, each a capsule of height 44. The default button is Filled, Cancel is Gray, destructive is filled `--red`.
+- Use for: confirming destructive actions, "Link already tried", leaving a sheet with unsaved edits. Nothing else.
+- Destructive actions that are not one-tap reversible get an alert. Favorites and ratings do not (they undo with another tap).
 
-A **Clear queue history** button on the Recent extractions card deletes completed and failed jobs only. Imported recipes are never deleted.
+### 3.11 Feedback
 
-Each recent extraction row with captured output has a **View logs** action that opens a modal with the extractor's log lines (last 200 lines). Logs are kept for both successful and failed extractions; failures also show the stored error message above the log.
+- **Spinner:** iOS-style activity indicator (8 tapered spokes, fading), 20 px default, `--label-2`. 
+- **Progress bar:** capsule height 4, `--fill` track, `--tint` bar, animated width.
+- **Step progress** (Queue): 4 progress bars in a row, gap 4, with Caption 1 labels below; finished and current = `--tint`, upcoming = `--fill`; the current label is `--label` 600, the others `--label-2`.
+- **Toast / HUD:** glass capsule, top center at safe-area + 8, height 44, padding 0 16, icon 20 + Subheadline 600, auto-hides after 3 s, swipe up to dismiss, `role="status"`. Example: "Recipe ready: Carbonara" (tap opens the recipe).
+- **Connection banner:** same capsule, stays until a request succeeds, with a spinner and the message "Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few." (2 lines allowed, radius 22).
+- **Skeletons:** while a list loads for the first time, show 6 recipe rows with `--fill` blocks (thumbnail, 2 text bars) and a slow 1.2 s shimmer. Never a full-screen spinner.
+- **Empty state:** centered in the free space: icon 48 `--label-3`, Title 2, Subheadline `--label-2` (max 280 wide), optional Filled button (auto width). Examples are in section 4.
 
-Usage events are retained **90 days**. Signed-out activity is anonymous; signed-in activity stores the user so the admin can see top users and latest accesses.
+### 3.12 Chips (tags) and badges
 
-### 2.8 Import, queue & favorites rules
+- **Tag chip** (display only): capsule, height 28, padding 0 10, Footnote 13 / 500, `--fill` bg, `--label`. The meal type chip is first and uses `--tint-soft` + `--tint-text`.
+- **"You" chip** (queue): same look as the meal chip, Caption 1 600, height 22.
+- **Position badge** (queue): capsule, `--tint-text` bg, `--on-tint` Subheadline 600, padding 2 10.
+- **Count badge:** see 3.2.
+
+### 3.13 Media
+
+- Thumbnails: `object-fit: cover`, `--r-media`, `--surface-2` placeholder with a centered `soup` icon in `--label-3`.
+- **Recipe hero:** full-bleed image under the transparent nav bar, height 300 + safe-area top, with a gradient `rgba(0,0,0,.35) → transparent` across the top 120 px so the glass buttons stay readable. Pulling down stretches the image (scale from its top). Without an image: `--surface-2` with a 48 px icon, height 200.
+- Images lazy-load with a 200 ms fade-in.
+
+---
+
+## 4. Screens
+
+Navigation map:
+
+```
+Tab bar:  Library ─┬─ Recipe detail ── Cook mode (full screen)
+                   ├─ Queue
+                   ├─ [sheet] Add recipe
+                   └─ [sheet] Account ── History · Privacy · Admin reports (admin)
+          Discover ─── Recipe detail
+          Classes ──┬─ Class detail ── Presentation (full screen)
+                    └─ Notifications
+Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
+```
+
+> **App flow impact (approved 2026-11-29).** Compared with v1, this moves **Add** from a tab to a **+** sheet, **Favorites** from a tab to a segmented filter in Library, and **Classes** from a top-bar button to a tab, and it adds a **Discover** tab. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
+
+### 4.1 Library (tab: Library)
+
+1. **Toolbar** (top right): a glass capsule holding **Queue** (`list-checks`, with a red badge for active jobs) and **Add** (`plus`), then a separate **Account** button: a 36 px circle with the user's initial on `--tint-soft` / `--tint-text`, or a `user` icon when signed out.
+2. **Large Title:** "Recipetor".
+3. **Search field:** placeholder "Search recipes or ingredients".
+4. **Segmented control:** **All | Favorites**, gutter to gutter, 12 below the search.
+5. **Filter chips:** Meal, Cuisine, Diet, Allergens (scrolling row), 12 below. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
+6. **Recipe list:** one inset grouped list of recipe rows (3.3), 16 below. Optional section header with the count: "128 RECIPES".
+7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from an Instagram link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
+
+### 4.2 Recipe detail (pushed)
+
+1. **Hero** (3.13) with nav bar buttons: back; trailing capsule **Favorite** (heart) + **Share**; then a **More** button (`ellipsis`) whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
+2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)".
+3. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
+4. **Cook button:** Filled, full width, `chef-hat` icon + "Start cooking" → Cook mode.
+5. **Your rating:** grouped row: "Your rating" (Body) on the left; 5 star buttons on the right (44 hit area each, star 24, `--tint`, outline when empty).
+6. **Ingredients** (Title 3 heading, stepper on the right "4 servings"). Group rows: amount (Body 600, width 84, tappable when convertible or missing → unit sheet / amount sheet at medium detent) | name (Body) | kcal (Subheadline `--label-2`, right-aligned, "—" when missing). Footer: "Amounts update with the number of servings."
+7. **Nutrition** (Title 3 "Per portion", with the kcal figure on the right in Title 2 rounded). Card with 3 rows: label (Subheadline, width 72) | 6 px capsule bar on `--fill` (protein `--green`, carbs `--tint`, fat `--indigo`) | "17 g · 13%" (Subheadline, right, tabular). Allergens as tag chips under the bars.
+8. **Steps** (Title 3). Each step: number in a 28 px `--tint-soft` circle (Footnote 700 rounded, `--tint-text`) + Callout text, line-height 1.45, gap 16 between steps. Steps sit directly on the background in this section (no group), so long text reads like an article.
+9. **Sources:** grouped row "Found in 3 Instagram posts" + chevron → sources sheet (medium) listing post links (Body, `--tint-text`, `external-link` trailing).
+10. **Delete recipe** (owner/admin only): a separate group with one centered destructive row, then an alert to confirm.
+
+### 4.3 Cook mode (full screen)
+
+- Full-screen modal, `--bg`, keeps the screen awake (`navigator.wakeLock` where supported).
+- Top: close button (glass, `x`), step counter "Step 2 of 7" (Headline, centered), ingredients button (`list`) opening a medium sheet with the scaled ingredient list.
+- Center: step text in Title 1, leading-aligned, max 4 lines visible, scrolls if longer.
+- Bottom: progress bar (4 px) and two buttons, **Back** (Gray) and **Next** (Filled; on the last step "Done"), height 56. Swiping left/right also moves between steps.
+
+### 4.4 Queue (pushed from Library)
+
+Title "Queue". Sections:
+
+1. **Summary card:** `--surface` card, padding 16: a 44 circle in `--tint-soft` with `list-checks` 24 `--tint`, then "3 recipes in the queue" (Headline) over "Processed one at a time, in order." (Subheadline `--label-2`).
+2. **YOUR RECIPE** (header): card for the active job where you are the creator or a watcher: short URL (Headline) + position badge on the right; status (Subheadline `--label-2`): live step + %, e.g. "Transcribing audio · 43%"; step progress (3.11): Queued, Fetching, Extracting, Saving.
+3. **IN THE QUEUE:** grouped list. Row: leading spinner (running) or `clock` 24 `--label-2` (waiting); title = short URL (Body 600) + "You" chip; subtitle = "Extracting · position 2" or "Waiting · position 4". Only shortened links, never names.
+4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only).
+5. Empty state: "The queue is empty" / "New links start right away."
+
+### 4.5 Add recipe (sheet, large detent, from + in Library)
+
+- Header: close, "Add Recipe", no confirm (the primary button is in the content).
+- **Segmented:** From link | Paste text.
+- **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", with a trailing **Paste** Small Gray button that reads the clipboard where allowed). Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
+- **Paste text:** grouped multiline (min-height 200, placeholder "Paste the recipe text"). Filled **Create recipe**.
+- Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
+- Latest job: when a job from this sheet is running, show a compact card: step label (Subheadline) + % on the right, progress bar, and the footer "You can add another link while this one runs."
+- Outcomes (rules in 6): new → close sheet, push Queue; already saved → close sheet, push recipe; already queued → push Queue; already failed → alert "Link already tried".
+- The PWA's share target (`share_target` in the manifest, where the OS supports it) opens this sheet with the link pre-filled.
+
+### 4.6 Manual entry and Edit recipe (sheet, large)
+
+Same form for both. Header: close, "New Recipe" / "Edit Recipe", confirm ✓.
+
+- (Manual only) **Source** group: screenshot 56 + link row (`--tint-text`), footer "The link will be attached, so future submissions open this recipe."
+- **Details** group: Title (required, 150), Category (picker: Breakfast, Lunch, Dinner, Dessert, Snack, Other), Cuisine (50), Servings (stepper 1–1000), Prep time (number with a "min" suffix, 1–1440).
+- **Description** group: multiline (500).
+- **Photo** group (Edit): row with a 60 thumbnail + text buttons "Choose photo" / "Remove". Uploads are downscaled to 1024 px JPEG.
+- **Ingredients** group: one row per ingredient: amount (width 56, `inputmode="decimal"`), unit picker (width 72), name (flex), and a remove button (`minus-circle` 22 `--red`). Last row: text button "+ Add ingredient". Optional kcal goes in a second line, shown via the row's disclosure.
+- **Steps** group: multiline, one step per line; footer "One step per line."
+- **Instagram links** group (Edit): removable rows + "Add link" row.
+- Errors appear as group footers in `--red` (3.9).
+
+### 4.7 Account (sheet, large, from the avatar)
+
+- **Signed out:** centered gate (64 circle `--tint-soft` with `user` 28 `--tint`, Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
+- **Sign in / Create account:** same sheet, pushed view: grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
+- **Signed in:** profile row (avatar 60 + name Headline + email Subheadline); group: History, Notifications, Privacy (chevrons); group: Admin reports (admin only); group: Sign out (`--red`); group: Delete account (`--red`, with an alert, then a password confirmation sheet).
+
+### 4.8 History (pushed from Account)
+
+Large-title-less pushed screen "History". Grouped list of recipe rows with a section header per day ("TODAY", "YESTERDAY", "12 NOVEMBER"). Empty: "Nothing here yet" / "Recipes you open appear here."
+
+### 4.9 Discover (tab)
+
+- Large Title "Discover", search field "Search shared recipes".
+- **Section "From other families":** horizontal carousel of cards (width 260, `--surface`, `--r-group`, image 160 tall on top, then title Headline 2 lines + Subheadline credit "by the Silva family"). Scroll snap, gutters 16, gap 12.
+- **Section "Popular this week" / "New":** grouped recipe rows (3.3) with a trailing **Save** Small Tinted button instead of the heart.
+- Tapping a card or row pushes Recipe detail (read-only for others' recipes).
+
+### 4.10 Classes (tab)
+
+- Large Title "Classes". Toolbar: **Notifications** (`bell` with a red badge) and **More** (menu: Create a class, Join with a code).
+- Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
+- Grouped list of classes: leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
+- **Create a class** and **Join a class** are sheets (medium detent), forms per 3.9. Join: one text row for the code (`autocapitalize="characters"`), Filled **Join**. Create: name, description, a switch "Approve new families", Filled **Create**.
+
+### 4.11 Class detail (pushed)
+
+- Inline title = class name. Toolbar: **Settings** (`settings`, admin only), **More** (Share code, Leave class).
+- **Segmented:** Cook-Alongs | Gallery | Families (with "(2)" pending count for admins).
+- **Cook-Alongs:** grouped list (title, due date subtitle, "5 cooks" trailing). Admin: Filled **New Cook-Along** at the top → sheet (Title, Prompt, Due date picker). Tapping one opens the cook-along: prompt card + photo grid + Filled **Share a cook** → sheet (Cook-Along picker, Who cooked?, Recipe picker, Note, Photo).
+- **Gallery:** 3-column photo grid, gap 2, square, tap = full-screen viewer; toolbar **Present** opens Presentation mode (full screen, black, swipe between photos, close / previous / next glass buttons). **Class cookbook** opens a pushed list of the recipes shared to the class.
+- **Families:** sections YOUR CHILDREN (rows + "Add child"), REQUESTS TO JOIN (admin: rows with Small **Approve** Filled + **Decline** Gray), MEMBERS (rows with an "Admin" chip).
+- **Settings** (admin, pushed): groups Class details (name, description), Joining (switch "Accept new families", class code row with a **Copy** button, **Reset code**), Archive (destructive row, with an alert).
+- Waiting for approval (non-admin): an empty state "Waiting for approval" / "The class admin will let you in soon."
+
+### 4.12 Notifications (pushed from Classes)
+
+Grouped list, sectioned by day. Row: leading 30 tile icon (`--tint-soft` + `--tint`), title (Body, 2 lines), subtitle (Footnote time-ago `--label-2`); unread rows show an 8 px `--tint` dot on the leading edge. Toolbar text button **Mark all read**. Empty: "You're all caught up".
+
+### 4.13 Public recipe (`/r/:id`, opened from a shared link)
+
+Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glass banner at the bottom (like a Smart App Banner): app icon 36 + "Recipetor" (Headline) / "Save it to your library" (Footnote) + Small Filled **Open**. Toolbar: Share; More → Report recipe (sheet: reason picker + note + Filled **Send report**).
+
+### 4.14 Join (`/join/:code`)
+
+Centered gate card: class name (Title 2), "You've been invited to join" (Subheadline). Signed out: **Sign in to join** (Filled) + **Create account** (Tinted). Signed in: "Who is joining?" grouped list with checkmark rows for the user's children, then Filled **Join class**. After joining with approval required: empty state "Waiting for approval".
+
+### 4.15 Privacy (`/privacy` and Account → Privacy)
+
+Reading screen: inline title "Privacy". Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
+
+### 4.16 Admin reports (`/admin/reports`, admin only)
+
+Pushed from Account. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
+
+### 4.17 Not found
+
+Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", Filled **Go to Library**.
+
+### 4.18 Telemetry (`/telemetry`)
+
+An admin web page, not part of the phone app or this design system (see 6.3). It only reuses the tokens (2.1, 2.2) so it matches.
+
+---
+
+## 5. PWA rules for a native feel
+
+Recipetor stays a web app. These rules close the gap with native apps.
+
+### 5.1 Shell
+
+- `index.html`: `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, `apple-mobile-web-app-capable` = yes, `apple-mobile-web-app-status-bar-style` = `black-translucent`, `apple-mobile-web-app-title` = Recipetor, `apple-touch-icon` 180.
+- Manifest: `display: "standalone"`, `background_color` / `theme_color` = `--bg`, `orientation: "portrait"`, maskable icons, `share_target` (Android; iOS ignores it).
+- Splash screens: `apple-touch-startup-image` for the current iPhone sizes, light and dark (`--bg` with the centered app icon).
+- Height: use `100dvh` and `env(safe-area-inset-*)`. No `100vh`.
+
+### 5.2 Behaviour
+
+- `-webkit-tap-highlight-color: transparent`; give pressed states yourself (2.8).
+- `-webkit-touch-callout: none` and `user-select: none` on controls and chrome; text stays selectable in recipe content.
+- `overscroll-behavior-y: none` on the body. Each screen is its own scroll container, so the tab bar and nav bar never bounce.
+- Disable double-tap zoom on controls (`touch-action: manipulation`); never block pinch zoom on content.
+- Body and inputs at 17 px (no focus zoom).
+- Each tab keeps its own navigation stack and scroll position. Tapping the active tab again pops to the root, then scrolls to the top.
+- Use real `<a href>` routes so the history API, back gestures and links all work.
+- Haptics are not available on iOS web. Do not fake them with sound.
+
+### 5.3 Gestures
+
+- Edge-swipe back on pushed screens (start within 24 px of the left edge; the screen follows the finger; past 35% or on a fast flick it pops). In standalone mode iOS gives no back gesture of its own, so this is required.
+- Drag-to-dismiss on sheets (3.8).
+- Pull-to-refresh on Library, Queue and Notifications: a native-style spinner revealed above the list (standalone mode has no browser refresh).
+- Long-press on a recipe row (optional): a context menu (3.7 look) with Favorite, Share, Open.
+
+### 5.4 Offline
+
+The service worker caches the shell and recently opened recipes. When offline, show the connection banner (3.11), keep content on screen, and disable actions that need the server (40% opacity, with a footnote "Available when you're back online").
+
+---
+
+## 6. Behaviour rules (carried over from v1)
+
+### 6.1 Import, queue and favorites
 
 - **Dedupe:** never create a second job for a link that is already queued. Join it as a watcher instead, with the same queue rights as the original poster.
 - **Watchers:** `isMine` is true for the creator and every watcher. Watchers see the job in **Your recipe**, get the "You" chip, receive the recipe as a favorite + history entry on completion, and can retry or enter a recipe manually.
-- **Completed jobs:** never shown in the queue. The new recipe is inserted into the Library without a refresh and a toast announces completion.
+- **Completed jobs:** never shown in the queue. The new recipe is inserted into the Library without a refresh, and a toast announces it.
 - **Extractor offline:** new links and pasted text are always queued (unless already processed or already queued). While the extractor is unavailable, jobs stay pending with the status "Waiting for the recipe extractor" and are not failed; a job interrupted because the extractor dropped goes back to the front of the queue. The queue rechecks every 30 seconds, and starts at once when a health check or a new submission finds the extractor back.
-- **Failures:** visible for 24 hours, deduplicated by link, then hidden. A failure row disappears immediately once its link has a recipe.
-- **Already failed link:** show the dialog; no duplicate job until the user chooses Try again.
-- **Auto-favorite:** a signed-in user's imported, joined, manual, or already-saved recipe is favorited immediately. Signed-out imports are saved to the shared library without a favorite.
+- **Failures:** visible for 24 hours, deduplicated by link, then hidden. A failure row disappears immediately once its link has a recipe (manual entry or a successful retry).
+- **Already failed link:** alert "Link already tried" / "This link was tried before but it was not possible to extract the recipe." with **Try again** (Filled) and **Cancel** (Gray). Signed-out users see **Sign in to try again**; signing in and retrying registers them as a watcher first. Try again queues a new job; Cancel clears the field and shows the toast "Request cancelled".
+- **Already processed link:** opens the recipe; signed-in users get it favorited and added to history; signed-out users just get the recipe.
+- **Auto-favorite:** a signed-in user's imported, joined, manual or already-saved recipe is favorited immediately. Signed-out imports are saved to the shared library without a favorite.
+- **Manual save:** creates the recipe, attaches the failed link as a source, links the failed job to it, favorites it and adds it to history for the entrant and every watcher, closes the sheet, opens the recipe, and removes the failure row.
 - **Deletion:** the site admin may delete any recipe; the original loader may delete their own. Legacy recipes with no loader can only be deleted by the admin.
-- **Editing:** a pencil button in the detail actions (signed-in users only) opens an edit sheet with title, category, cuisine, servings, prep minutes, description, steps (one per line), the photo (44 px "Choose photo"/"Remove" controls; uploads are downscaled to 1024 px JPEG), and the Instagram source links (removable rows plus an "Add link" input). Saving PATCHes the recipe, then uploads the image if one was picked; a link already used by another recipe is rejected with a clear message.
-- **Refresh:** queue polling every 2 seconds; the Library list updates when background jobs complete.
-- **Connection loss:** any request that fails (network error, timeout, or a 5xx/530 from the tunnel) shows a glass banner at the top with a spinner and the message "Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few." Existing content stays on screen, queue polling backs off from 2 seconds up to 15 seconds, and the banner clears on the first successful request. Session cookies/tokens are not cleared by a network failure.
+- **Editing:** signed-in users only. Saving PATCHes the recipe, then uploads the image if one was picked. A link already used by another recipe is rejected with a clear message.
+- **Refresh:** queue polling every 2 seconds (backs off up to 15 s while the connection is lost); the Library list updates when background jobs complete.
+- **Connection loss:** any failed request (network error, timeout, or a 5xx/530 from the tunnel) shows the connection banner. Content stays on screen; the banner clears on the first successful request. Session cookies/tokens are not cleared by a network failure.
 
-## 3. Data these screens need
+### 6.2 Ingredients and nutrition
 
-- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[], can_delete.
-- **Ingredient editing:** each line accepts a unit change among compatible units (weight/volume) and a persisted amount/unit when either is missing. Missing calories are inferred from other recipes at save time.
-- **Per user:** is_favorite, my_rating (1 to 5 or none).
-- **Queue job:** id, url (full post link), thumbnail_url (post screenshot, kept on failures too), logs (extractor output, kept for successes and failures), status (pending, processing, completed, failed), stage, stage_label (live extractor step), progress, position, is_mine (creator or watcher), can_retry, recipe_id, error, started_at, updated_at.
-- **Watchers:** job_id, user_id. The creator is always a watcher; watchers receive the same queue rights and completion favorite/history as the creator.
-- **Usage events:** id, user_id (nullable for signed-out activity), event (`app_open`, `recipe_view`, `search`, `share`, `edit`, `favorite`, `rating`, `import`, `manual_entry`, `text_entry`), recipe_id, meta (small JSON: device class, search term), created_at. Retained 90 days. No IP addresses, location, or personal data are recorded; device class is parsed server-side from the User-Agent.
-- **Telemetry:** aggregates over events, jobs, recipes, users, favorites and ratings. Admin-only; includes emails for signed-in activity.
+- Servings: each amount and each ingredient kcal scales by `selected_servings / base_servings`. Per-portion nutrition does not change. Minimum 1 serving.
+- Unit sheet: compatible units only: weight g, kg, mg, oz, lb; volume ml, l, tsp, tbsp, cup, fl oz, pint, quart, gallon. Converting keeps the physical quantity and calories. Incompatible conversions are rejected. Count units (clove, piece) are not editable.
+- Amount/unit sheet: for ingredients with no quantity or unit. Fields: amount and unit (including "No unit"). Saving persists the value to the recipe.
+- Missing calories: when a recipe is saved, the server reuses calories/macros from another recipe with the same normalized ingredient name and a compatible unit, using a per-gram, per-ml or per-piece rate. Equivalent names (plurals, preparation words, name containment) are matched. Existing values are never overwritten.
+- Macro percentages are each macro's share of calories.
 
-## 4. Not designed yet
+### 6.3 Telemetry (admin-only page)
 
-Sign in / create account screens; open and active states of the three filter menus; empty states (no recipes, empty queue, no search results); error states; dark mode; foldable and desktop layouts. The admin telemetry page is functional rather than part of the phone design system.
+A separate web page at `/telemetry`, not linked from the app and marked `noindex`. It signs in with the admin Recipetor account; non-admin sessions are rejected. Sections: app/extractor status, uptime, version; recipe totals, by category, by cuisine, latest added; users total / active 7d / 30d, top users and a full Registered users table (email, verified, registered date, last seen); latest accesses and most-viewed recipes; completed/failed extractions with average/min/max time and recent jobs; favorites and ratings; queue depth and 24 h failures; database size and event retention. **Clear queue history** deletes completed and failed jobs only (never recipes). Each recent extraction with captured output has **View logs** (last 200 lines; failures also show the stored error). Usage events are kept 90 days. Signed-out activity is anonymous.
 
-## 5. Decisions
+---
 
-- Custom tags: still open. Currently session-local; not shared or persisted per user.
-- Ratings: resolved — shared average plus the signed-in user's own 1-5 rating.
-- Favorites: resolved — a per-user flag on the shared recipe, not a copied recipe.
-- Recipe deletion: resolved — the admin can delete any recipe; the original loader can delete their own.
-- Queue watchers: resolved — watchers are treated the same as the original poster.
+## 7. Data these screens need
 
-## 6. Accessibility
+- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[], can_delete.
+- **Per user:** is_favorite, my_rating (1–5 or none), history entries.
+- **Queue job:** id, url, thumbnail_url (post screenshot, kept on failures too), logs, status (pending, processing, completed, failed), stage, stage_label, progress, position, is_mine, can_retry, recipe_id, error, started_at, updated_at.
+- **Watchers:** job_id, user_id. The creator is always a watcher.
+- **Usage events:** id, user_id (nullable), event (`app_open`, `recipe_view`, `search`, `share`, `edit`, `favorite`, `rating`, `import`, `manual_entry`, `text_entry`), recipe_id, meta (device class, search term), created_at. Retained 90 days. No IP addresses, location or personal data; the device class is parsed server-side from the User-Agent.
 
-- Body text contrast is at least 4.5:1 (`muted` on canvas, white and `butter`); do not use `tomato` (`#e56b45`) for small text.
-- Use real `<button>`, `<a>`, `<input>` + `<label>`; never click handlers on `div` or `span`.
-- Keep the 44 x 44 minimum target on every interactive element.
-- Do not rely on color alone (macro bars also show grams and percentages).
+---
+
+## 8. Accessibility
+
+- Text contrast is at least 4.5:1 in light and dark mode (the token pairs in 2.1 meet this). `--label-3` and `--tint` are never used for text.
+- Real `<button>`, `<a>`, `<input>` + `<label>` (visually hidden labels are fine). No click handlers on `div` or `span`.
+- 44 × 44 minimum hit area on everything interactive.
+- Do not rely on color alone (macro bars also show grams and percentages; unread dots also bold the title).
+- Visible focus ring for keyboard users: 2 px `--tint` outline, offset 2, `:focus-visible` only.
+- Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and `prefers-contrast: more` (in which case `--label-2` becomes `--label` and separators become 1 px).
+- Sheets and alerts trap focus, close with Esc and return focus to their trigger. Toasts use `role="status"`.
+
+---
+
+## 9. Open decisions
+
+- **Accent color:** orange (`#FF9500` / `#C93400`) is proposed and is used for the build until decided otherwise. Alternatives: Apple red or green.
+- **App icon:** the new orange mark (2.7) needs to be drawn.
+- **Custom tags:** still session-local; not shared or persisted per user.
+- Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA).
+- Resolved 2026-11-29: tabs are Library / Discover / Classes; Add is a **+** sheet in Library; Favorites is a segment in Library (see 4).
+- Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.

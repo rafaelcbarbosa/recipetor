@@ -1,6 +1,6 @@
 # Recipetor
 
-Project rules live in `.continue/rules/01-general.md`; the design source of truth is `DESIGN.md`. Read both before changing the app.
+Project rules live in `.continue/rules/01-general.md`; the design source of truth is `DESIGN.md` (v2, iOS style). Read both before changing the app. The UI redesign is built step by step following `UI-IMPLEMENTATION.md`.
 
 ## App flow (keep in step with the code)
 

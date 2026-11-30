@@ -1,0 +1,125 @@
+# Recipetor UI implementation plan (design v2)
+
+Read `DESIGN.md` first. It is the source of truth for every color, size, radius, component and screen. Do not invent styles. If something is not in `DESIGN.md`, ask me, then add it to `DESIGN.md` before building it.
+
+Target: **DESIGN.md v2** (iOS "Liquid Glass" look, approved 2026-11-29). It replaces the v1 warm design (tomato / butter / herb tokens, tabs Recipes · Add · Favorites) completely.
+
+## Working rules
+
+- Stack: Vite + React + TypeScript, plain web tech (nothing that blocks a Capacitor wrap).
+- Work **one step at a time**. Before each step, list the files you will change and wait for my OK on large refactors.
+- After each step: commit, push to GitHub, wait about 1 minute for the server pull, then check https://recipetor.barbtech.com/ (or http://192.168.1.200:8787/).
+- Report in 5 lines or fewer: what changed, what you checked, what is next. Show only changed code.
+- Mobile-first. Layouts must be fluid from 360 to 440 px wide (design baseline 393 × 852, iPhone 16/17). Check an iPhone-size and a Pixel 9-size (412 × 915) viewport, in light **and** dark mode.
+- App flow: any step that changes screens, routes, tabs, sheets or sign-in gates updates `public/appflow.html` in the same commit (see `CLAUDE.md`).
+- No user data collection. The queue API returns shortened links and an `is_mine` flag, never other users' identities.
+- If you need me to install something, tell me the exact command.
+
+## Visual reference
+
+- `DESIGN.md` sections 2–4 are the spec. There are no v2 mockups yet; if a screen is unclear, ask me.
+- The files in `DESIGN/` (`Recipetor – Library, Recipe & Queue.html` / `.pdf`) are **v1 mockups**. Use them only for content and layout ideas (what goes on each screen), not for colors, fonts, radii or navigation.
+- `DESIGN/Recipetor classroom groups build instructions.md` is the behaviour spec for Classes; its screens follow DESIGN.md 4.10–4.14.
+
+## Tokens to start from
+
+Copy these from DESIGN.md 2.1, 2.5 and 2.6 into one CSS file (`src/styles/tokens.css`). Dark values go in `@media (prefers-color-scheme: dark)`.
+
+```css
+:root {
+  --bg: #F2F2F7;  --surface: #FFFFFF;  --surface-2: #F2F2F7;
+  --label: #000000;  --label-2: #6C6C70;  --label-3: rgba(60,60,67,.30);
+  --separator: rgba(60,60,67,.29);  --fill: rgba(118,118,128,.12);
+  --tint: #FF9500;  --tint-text: #C93400;  --on-tint: #FFFFFF;  --tint-soft: rgba(255,149,0,.15);
+  --green: #248A3D;  --red: #D70015;  --indigo: #5856D6;  --scrim: rgba(0,0,0,.35);
+  --r-group: 24px;  --r-media: 12px;  --r-sheet: 34px;  --r-field: 12px;
+  --glass-bg: rgba(255,255,255,.72);
+  --glass-blur: saturate(180%) blur(24px);
+  --glass-edge: inset 0 0 0 .5px rgba(255,255,255,.6), inset 0 1px 0 rgba(255,255,255,.5);
+  --glass-shadow: 0 8px 24px rgba(0,0,0,.10), 0 1px 3px rgba(0,0,0,.08);
+  --font: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-rounded: ui-rounded, -apple-system, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;  --surface: #1C1C1E;  --surface-2: #2C2C2E;
+    --label: #FFFFFF;  --label-2: #AEAEB2;  --label-3: rgba(235,235,245,.30);
+    --separator: rgba(84,84,88,.65);  --fill: rgba(118,118,128,.24);
+    --tint: #FF9F0A;  --tint-text: #FF9F0A;  --on-tint: #000000;  --tint-soft: rgba(255,159,10,.20);
+    --green: #30D158;  --red: #FF453A;  --indigo: #5E5CE6;  --scrim: rgba(0,0,0,.55);
+    --glass-bg: rgba(30,30,32,.62);
+    --glass-edge: inset 0 0 0 .5px rgba(255,255,255,.12);
+  }
+}
+```
+
+The 11 text styles (DESIGN.md 2.2) become utility classes (`.t-large-title`, `.t-title1` … `.t-caption2`) in `src/styles/type.css`, sized in `rem`.
+
+## Steps
+
+### Step 1: Foundations
+- Add `tokens.css` and `type.css`; import them first. Remove the v1 tokens (`--ink`, `--muted`, `--canvas`, `--hairline`, `--tomato*`, `--butter`, `--herb`, `--field`, `--tint-active`) and every hard-coded color, font size and radius in `src/App.css`, mapping each to a v2 token or text style.
+- Dark mode via `prefers-color-scheme`; two `theme-color` metas (DESIGN.md 2.1).
+- Icons: add Lucide (`npm install lucide-react`), stroke 1.75. Replace every emoji used as an icon (DESIGN.md 2.7).
+- Accessibility basics: `:focus-visible` ring, `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more` (DESIGN.md 8).
+- Done when: the app still works on the old layout, but every screen uses only v2 tokens and text styles, in light and dark mode. `grep` finds no hex colors outside `tokens.css`.
+
+### Step 2: Building blocks
+Build the components in DESIGN.md section 3 as reusable React components under `src/ui/`, before any screen uses them:
+- Nav bar (large title that collapses, pushed bar, glass toolbar buttons, badges), tab bar, inset grouped list + row + recipe row, buttons (all kinds), search field, segmented control, filter chip + pull-down menu, sheet (detents, grabber, drag to dismiss, focus trap), form rows (text, multiline, picker, switch, stepper), alert, spinner, progress bar, step progress, toast, connection banner, skeleton rows, empty state, tag chips and badges, thumbnail and recipe hero.
+- Done when: a hidden dev route (for example `#/ui`) shows every component in light and dark mode at 393 px.
+
+### Step 3: Navigation shell
+- Tab bar with **Library**, **Discover**, **Classes** (DESIGN.md 3.1). Classes shows the pending/activity badge.
+- Each tab keeps its own stack and scroll position; tapping the active tab pops to root, then scrolls to top. Use real `<a href>` routes (update `src/lib/useRoute.ts`).
+- Push/pop transitions and edge-swipe back (DESIGN.md 2.8, 5.3). Tab bar hidden on pushed and full-screen screens.
+- Move the old entry points: **Add** tab → **+** sheet in the Library toolbar; **Favorites** tab → All | Favorites segment in Library; **Queue** → toolbar button with an active-jobs badge; **Account** → avatar button opening a sheet; **Classes** top-bar button → tab.
+- Update `public/appflow.html` (new tabs, sheets and entry points) and bump "Last reviewed".
+- Done when: every existing screen is reachable through the new navigation, back gestures work, and /appflow matches.
+
+### Step 4: Library
+- Per DESIGN.md 4.1: toolbar (Queue + Add capsule, Account avatar), large title, search field, All | Favorites segment, filter chips (Meal, Cuisine, Diet, Allergens) with pull-down menus, recipe list with count header, skeletons, the three empty states.
+- Backend (only what is missing): `meal_types`, `diet_tags`, `allergens` and `base_servings` in the extraction output, validated with empty fallbacks (never fail an extraction because of them); a one-off backfill from stored recipe text (no re-download); `GET /api/recipes?q=&meal=&cuisine=&diet=&allergen=` with AND filters. Check what already exists in `server/` first.
+- Done when: search, segment and filters combine correctly with real recipes; the heart toggles a favorite; signed-out Favorites shows the sign-in gate.
+
+### Step 5: Add recipe, manual entry and edit
+- Add sheet per DESIGN.md 4.5: From link | Paste text, Paste button, extractor status footnote, latest-job card, the outcome rules (DESIGN.md 6.1) including the "Link already tried" alert.
+- Manual entry / Edit sheet per DESIGN.md 4.6, with validation errors as red group footers.
+- `share_target` in the manifest opens the Add sheet with the link filled in.
+- Update `public/appflow.html` if any outcome changes.
+- Done when: every import outcome (new, already queued, already saved, already failed, manual entry) behaves as in 6.1, and queueing works with the extractor offline.
+
+### Step 6: Recipe detail and Cook mode
+- Recipe detail per DESIGN.md 4.2: hero, title block, tags + "+ Tag" sheet, Start cooking, your rating, ingredients with servings stepper and unit/amount sheets, nutrition card, steps, sources sheet, More menu, Delete (owner/admin) with alert.
+- Cook mode per DESIGN.md 4.3, with wake lock and swipe between steps.
+- Done when: changing servings scales every amount and kcal (per-portion nutrition stays fixed); rating, tags and favorite save.
+
+### Step 7: Queue
+- Per DESIGN.md 4.4: summary card, YOUR RECIPE card with step progress, IN THE QUEUE list ("You" chip, "Waiting for the recipe extractor" when it is offline), COULDN'T BE EXTRACTED (LAST 24 H) with Enter manually, empty state. Completed jobs are not listed; they show a toast instead.
+- Reuse the 2-second polling with back-off. `GET /api/queue` must return `is_mine` and shortened links only.
+- Pull-to-refresh.
+- Done when: a real extraction shows its stage moving and its position changing, and a finished job raises the "Recipe ready" toast.
+
+### Step 8: Account and its screens
+- Account sheet per DESIGN.md 4.7 (signed out gate, sign in / create account, signed in). History (4.8), Privacy (4.15), Admin reports (4.16), Delete account flow.
+- Done when: sign in, sign out, create account and delete account work from the sheet; admin-only rows show only for the admin.
+
+### Step 9: Discover, Classes and outside-the-tabs screens
+- Discover (4.9), Classes (4.10), Class detail with Cook-Alongs / Gallery / Families / Settings and Presentation (4.11), Notifications (4.12), Public recipe with the bottom banner (4.13), Join (4.14), Not found (4.17).
+- Behaviour follows `DESIGN/Recipetor classroom groups build instructions.md`.
+- Update `public/appflow.html`.
+- Done when: every route in the DESIGN.md 4 navigation map renders in v2 and /appflow matches.
+
+### Step 10: PWA shell
+- Per DESIGN.md 5: viewport and Apple meta tags, manifest (`standalone`, `portrait`, `--bg` colors, maskable icons, `share_target`), splash screens light/dark, `100dvh` and safe areas, tap highlight / touch-callout / overscroll rules, offline behaviour with disabled actions and the connection banner. Update the service worker cache for the new CSS and icons.
+- App icon: waits for the new mark (DESIGN.md 9).
+- Done when: installed on an iPhone, the app opens standalone with the right splash, status bar and icon, and works offline for recently opened recipes.
+
+### Step 11: QA pass
+- Contrast 4.5:1 in light and dark; 44 × 44 hit areas; visible keyboard focus; no horizontal scroll at 360 px; reduced motion/transparency/contrast; screen-reader labels on icon buttons; sheets and alerts trap focus and close with Esc.
+- `grep` check: no hex colors, px font sizes or radii outside the token files; no emoji icons.
+- Fix findings, then list anything that still differs from DESIGN.md.
+
+## Not designed yet (do not build until I send the design)
+
+iPad, desktop, foldable and landscape layouts; the new app icon; widgets and shortcuts. Open decisions are in DESIGN.md section 9 (accent color is proposed as orange; build with it unless I say otherwise).
