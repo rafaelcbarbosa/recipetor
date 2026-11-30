@@ -1892,3 +1892,24 @@ test("backfills allergen tags once for recipes saved before detection", () => {
     rmSync(join(databasePath, ".."), { recursive: true, force: true });
   }
 });
+
+test("recipe owners can save custom tags; others cannot", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const owner = await createVerifiedUser(baseUrl, "tagowner@example.com");
+    const other = await createVerifiedUser(baseUrl, "tagother@example.com");
+    const saved = store.saveImported("https://www.instagram.com/p/TAGS/", recipe, owner.user.id);
+    const patch = (token, customTags) =>
+      request(baseUrl, `/api/recipes/${saved.recipe.id}`, { method: "PATCH", token, body: { customTags } });
+
+    const ok = await patch(owner.token, [" Weeknight ", "weeknight", "Kid  friendly", 7]);
+    assert.equal(ok.status, 200);
+    assert.deepEqual((await ok.json()).recipe.customTags, ["Weeknight", "Kid friendly"]);
+    assert.equal((await patch(other.token, ["Nope"])).status, 403);
+    assert.equal((await patch(owner.token, "Weeknight")).status, 400);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});

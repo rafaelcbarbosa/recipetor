@@ -15,7 +15,7 @@ export function isModalOpen() {
 }
 
 /** Traps Tab inside `ref`, closes on Esc, locks page scroll and returns focus to the trigger on close. */
-function useModal(ref: RefObject<HTMLElement | null>, onEscape: () => void) {
+export function useModal(ref: RefObject<HTMLElement | null>, onEscape: () => void) {
   useEffect(() => {
     const token = {};
     modalStack.push(token);

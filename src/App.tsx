@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
-import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "./units";
 import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
 import { Icon } from "./ui/Icon";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
+import { RecipeDetail } from "./features/RecipeDetail";
 import {
   checkImportLink,
   emptyIngredient,
@@ -42,61 +42,14 @@ import { NotificationsScreen } from "./features/NotificationsScreen";
 import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
 import { CookModeOverlay, VisibilitySheet } from "./features/RecipeTools";
-
-type Nutrition = {
-  calories: number | null;
-  protein: number | null;
-  carbs: number | null;
-  fat: number | null;
-};
-
-type IngredientLine = {
-  amount: number | null;
-  unit: string;
-  name: string;
-  nutrition?: Nutrition | null;
-};
-
-type Recipe = {
-  id: string;
-  title: string;
-  description?: string;
-  category: string;
-  cuisine?: string;
-  mealTypes?: string[];
-  dietTags?: string[];
-  customTags?: string[];
-  prepTimeMinutes?: number | null;
-  basePortions?: number | null;
-  baseServings?: number | null;
-  time?: string;
-  emoji?: string;
-  color?: string;
-  imageUrl?: string | null;
-  ingredients?: IngredientLine[];
-  steps?: string[];
-  totals?: Nutrition | null;
-  nutritionPerPortion?: Nutrition | null;
-  source?: string;
-  sourceUrls?: string[];
-  sourcePosts?: string[];
-  sourceCount?: number;
-  ratingAvg?: number;
-  ratingCount?: number;
-  isFavorite?: boolean;
-  myRating?: number | null;
-  canDelete?: boolean;
-  canEdit?: boolean;
-  visibility?: "private" | "class" | "public";
-  classIds?: string[];
-  sourceUrl?: string | null;
-  sourceCredit?: string | null;
-  allergenTags?: string[];
-  stepJobs?: string[];
-  isExample?: boolean;
-};
-
-type HistoryEntry = Recipe & { action: string; createdAt: string };
+import {
+  pluralize,
+  recipeBaseServings,
+  recipeSubtitle,
+  shortenUrl,
+  type HistoryEntry,
+  type Recipe,
+} from "./lib/recipe";
 
 type QueueJob = {
   id: string;
@@ -136,8 +89,6 @@ type AuthMode = "login" | "register" | "verify" | "forgot-password" | "reset-pas
 type LibraryShow = "all" | "favorites";
 type DetailOrigin = "library" | "favorites" | "queue" | "history";
 type AddMode = "link" | "text";
-type IngredientSheetMode = "unit" | "quantity";
-type IngredientSheetState = { index: number; mode: IngredientSheetMode };
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
 
@@ -150,38 +101,6 @@ const QUEUE_POLL_MS = 2000;
 const QUEUE_POLL_MAX_MS = 15_000;
 const OFFLINE_MESSAGE =
   "Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few.";
-const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const kcalFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-
-function formatQuantity(value: number) {
-  return numberFormatter.format(Math.round(value * 100) / 100);
-}
-
-function formatKcal(value: number) {
-  return kcalFormatter.format(value);
-}
-
-function pluralize(count: number, singular: string, plural = `${singular}s`) {
-  return count === 1 ? singular : plural;
-}
-
-function shortenUrl(url: string) {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.replace(/^www\./, "");
-    const path = parsed.pathname.replace(/\/$/, "");
-    return `${host}${path}`;
-  } catch {
-    return url;
-  }
-}
-
-function recipeSubtitle(recipe: Recipe) {
-  const meal = recipe.mealTypes?.[0] ?? (recipe.category && recipe.category !== "Other" ? recipe.category : null);
-  const parts = [recipe.cuisine, meal, recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Recipe";
-}
-
 // Read once at load, before the router sees the URL: the OS opens /share with the shared text.
 const SHARED_LINK: string | null = (() => {
   if (typeof window === "undefined" || window.location.pathname !== "/share") return null;
@@ -218,10 +137,6 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
     stepJobs: (recipe.stepJobs ?? []).join("\n"),
     links: recipe.sourceUrls ?? [],
   };
-}
-
-function recipeBaseServings(recipe: Recipe) {
-  return recipe.baseServings ?? recipe.basePortions ?? 1;
 }
 
 function jobStageIndex(job: Pick<QueueJob, "status" | "stage">) {
@@ -416,14 +331,7 @@ function App() {
   const [showQueue, setShowQueue] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
-  const [showSources, setShowSources] = useState(false);
-  const [showTagSheet, setShowTagSheet] = useState(false);
-  const [tagDraft, setTagDraft] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [ingredientSheet, setIngredientSheet] = useState<IngredientSheetState | null>(null);
-  const [ingredientAmountDraft, setIngredientAmountDraft] = useState("");
-  const [ingredientUnitDraft, setIngredientUnitDraft] = useState("");
-  const [isSavingIngredient, setIsSavingIngredient] = useState(false);
 
   const [failureDialog, setFailureDialog] = useState<FailureDialogState | null>(null);
   const [manualSheet, setManualSheet] = useState<{
@@ -765,10 +673,7 @@ function App() {
   const overlayOpen = Boolean(
     showAccount ||
       authMode ||
-      showDeleteConfirm ||
-      showSources ||
-      showTagSheet ||
-      ingredientSheet,
+      showDeleteConfirm,
   );
   useEffect(() => {
     if (!overlayOpen) return;
@@ -782,10 +687,7 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || isModalOpen()) return;
-      if (ingredientSheet) setIngredientSheet(null);
-      else if (showTagSheet) setShowTagSheet(false);
-      else if (showSources) setShowSources(false);
-      else if (showDeleteConfirm) setShowDeleteConfirm(false);
+      if (showDeleteConfirm) setShowDeleteConfirm(false);
       else if (authMode) setAuthMode(null);
       else if (showAccount) setShowAccount(false);
       else if (route.name === "library" && (detail || showQueue || showHistory)) nav.back();
@@ -835,9 +737,6 @@ function App() {
   }
 
   function closeDetailSheets() {
-    setShowSources(false);
-    setShowTagSheet(false);
-    setIngredientSheet(null);
     setShowVisibility(false);
     setShowCookMode(false);
   }
@@ -848,9 +747,7 @@ function App() {
     setDetail(recipe);
     setDetailOrigin(origin);
     setServings(recipeBaseServings(recipe));
-    setShowSources(false);
-    setShowTagSheet(false);
-    setIngredientSheet(null);
+    closeDetailSheets();
     if (origin === "queue") setShowQueue(false);
     if (origin === "history") setShowHistory(false);
     void apiFetch("/api/events/recipe-view", {
@@ -945,13 +842,11 @@ function App() {
     }
   }
 
-  async function deleteRecipe(id: string) {
+  async function deleteRecipe(id: string): Promise<string | null> {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to delete recipes.");
-      return;
+      return "Sign in to delete recipes.";
     }
-    if (!window.confirm("Delete this recipe?")) return;
     try {
       const response = await apiFetch(`/api/recipes/${id}`, { method: "DELETE" });
       if (!response.ok) {
@@ -961,26 +856,51 @@ function App() {
       setRecipes((current) => current.filter((recipe) => recipe.id !== id));
       setFavorites((current) => current.filter((favoriteId) => favoriteId !== id));
       setHistory((current) => current.filter((entry) => entry.id !== id));
-      setDetail(null);
+      if (detail?.id === id) nav.back();
       setNotice("Recipe deleted.");
+      return null;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't delete the recipe.");
+      const message = error instanceof Error ? error.message : "Couldn't delete the recipe.";
+      setNotice(message);
+      return message;
     }
   }
 
-  function addTag() {
-    if (!detail) return;
-    const clean = tagDraft.trim().replace(/\s+/g, " ").slice(0, 40);
-    if (!clean) return;
-    setLocalTags((current) => {
-      const existing = current[detail.id] ?? [];
-      if ([...(detail.customTags ?? []), ...existing].some((tag) => tag.toLowerCase() === clean.toLowerCase())) {
-        return current;
+  /** Owners and the admin save tags to the recipe; anyone else keeps them on this device. */
+  async function addRecipeTag(recipe: Recipe, tag: string): Promise<string | null> {
+    if (!recipe.canEdit) {
+      setLocalTags((current) => ({ ...current, [recipe.id]: [...(current[recipe.id] ?? []), tag] }));
+      return null;
+    }
+    try {
+      const response = await apiFetch(`/api/recipes/${recipe.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ customTags: [...(recipe.customTags ?? []), tag] }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
+      if (!response.ok || !data.recipe) return data.error ?? "Couldn't save the tag.";
+      replaceRecipe(data.recipe);
+      return null;
+    } catch {
+      return "Couldn't save the tag. Check your connection.";
+    }
+  }
+
+  async function reportRecipe(recipe: Recipe, reason: string, details: string): Promise<string | null> {
+    try {
+      const response = await apiFetch(`/api/public/recipes/${recipe.id}/report`, {
+        method: "POST",
+        body: JSON.stringify({ reason, details }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        return data.error ?? "Couldn't send that report.";
       }
-      return { ...current, [detail.id]: [...existing, clean] };
-    });
-    setTagDraft("");
-    setShowTagSheet(false);
+      setNotice("Thanks. The site admin will review it.");
+      return null;
+    } catch {
+      return "Couldn't send that report. Check your connection.";
+    }
   }
 
   function replaceRecipe(updated: Recipe) {
@@ -988,61 +908,25 @@ function App() {
     setDetail((current) => (current && current.id === updated.id ? updated : current));
   }
 
-  function openIngredientSheet(index: number, mode: IngredientSheetMode) {
-    if (!detail) return;
-    const ingredient = detail.ingredients?.[index];
-    if (!ingredient) return;
+  async function saveIngredient(index: number, changes: { amount?: number | null; unit?: string }): Promise<string | null> {
+    if (!detail) return null;
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to edit ingredients.");
-      return;
+      return "Sign in to edit ingredients.";
     }
-    setNotice("");
-    if (mode === "quantity") {
-      setIngredientAmountDraft(ingredient.amount != null ? String(ingredient.amount) : "");
-      setIngredientUnitDraft(normalizeUnit(ingredient.unit || ""));
-    }
-    setIngredientSheet({ index, mode });
-  }
-
-  async function saveIngredient(index: number, changes: { amount?: number | null; unit?: string }) {
-    if (!detail) return;
-    if (!user) {
-      setAuthMode("login");
-      setNotice("Sign in to edit ingredients.");
-      return;
-    }
-    setIsSavingIngredient(true);
     try {
       const response = await apiFetch(`/api/recipes/${detail.id}/ingredients/${index}`, {
         method: "PATCH",
         body: JSON.stringify(changes),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) throw new Error(data.error ?? "Couldn't update the ingredient.");
+      if (!response.ok || !data.recipe) return data.error ?? "Couldn't update the ingredient.";
       replaceRecipe(data.recipe);
-      setIngredientSheet(null);
       setNotice("Ingredient updated.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't update the ingredient.");
-    } finally {
-      setIsSavingIngredient(false);
+      return null;
+    } catch {
+      return "Couldn't update the ingredient. Check your connection.";
     }
-  }
-
-  function saveIngredientQuantity() {
-    if (!ingredientSheet) return;
-    const raw = ingredientAmountDraft.trim();
-    const amount = raw === "" ? null : Number(raw);
-    if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
-      setNotice("Enter a valid amount.");
-      return;
-    }
-    if (amount == null && !ingredientUnitDraft) {
-      setNotice("Add an amount or a unit.");
-      return;
-    }
-    void saveIngredient(ingredientSheet.index, { amount, unit: ingredientUnitDraft });
   }
 
   async function retryFailedJob(jobId: string, url?: string) {
@@ -1610,49 +1494,10 @@ function App() {
     }
   }
 
-  const detailTotals = detail ? (detail.nutritionPerPortion ?? detail.totals ?? null) : null;
-  const detailSourceUrls = detail
-    ? detail.sourceUrls?.length
-      ? detail.sourceUrls
-      : detail.sourcePosts ?? []
-    : [];
   const detailBase = detail ? recipeBaseServings(detail) : 1;
   const detailServings = servings ?? detailBase;
   const detailScale = detailBase > 0 ? detailServings / detailBase : 1;
   const detailFavorite = detail ? recipeIsFavorite(detail) : false;
-  const detailMeal = detail
-    ? detail.mealTypes?.[0] ?? (detail.category && detail.category !== "Other" ? detail.category : "")
-    : "";
-  const detailCustomTags = detail ? localTags[detail.id] ?? [] : [];
-  const detailTags = detail
-    ? Array.from(
-        new Map(
-          [...(detail.dietTags ?? []), ...(detail.customTags ?? []), ...detailCustomTags].map((tag) => [
-            tag.toLowerCase(),
-            tag,
-          ]),
-        ).values(),
-      )
-    : [];
-  const detailMacros: Array<{ label: string; grams: number | null; kcalPerGram: number; color: string }> = detailTotals
-    ? [
-        { label: "Protein", grams: detailTotals.protein, kcalPerGram: 4, color: "protein" },
-        { label: "Carbs", grams: detailTotals.carbs, kcalPerGram: 4, color: "carbs" },
-        { label: "Fat", grams: detailTotals.fat, kcalPerGram: 9, color: "fat" },
-      ]
-    : [];
-  const detailKnownMacroKcal = detailMacros.reduce(
-    (total, macro) => total + (macro.grams != null ? macro.grams * macro.kcalPerGram : 0),
-    0,
-  );
-  const detailPercentBase =
-    detailTotals?.calories && detailTotals.calories > 0 ? detailTotals.calories : detailKnownMacroKcal;
-  const detailHasNutrition =
-    Boolean(detailTotals) &&
-    ((detailTotals?.calories ?? 0) > 0 || detailMacros.some((macro) => (macro.grams ?? 0) > 0));
-  const detailRating = detail?.myRating ?? 0;
-  const ingredientSheetIngredient =
-    detail && ingredientSheet ? detail.ingredients?.[ingredientSheet.index] ?? null : null;
   const chipFiltersSet =
     mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
   const filterActive = Boolean(query.trim()) || chipFiltersSet;
@@ -1745,235 +1590,27 @@ function App() {
     ) : null;
 
   const content = featureView ? featureView : detail ? (
-    <div className="screen detail">
-      <header className="detail-topbar">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
-          <Icon name="chevron-left" />
-        </button>
-        <div className="detail-actions">
-          {user && detail.canEdit && (
-            <button
-              type="button"
-              className="round-btn glass"
-              aria-label="Edit recipe"
-              onClick={() => openEditSheet(detail)}
-            >
-              <Icon name="pencil" />
-            </button>
-          )}
-          <button
-            type="button"
-            className={`round-btn glass heart-btn${detailFavorite ? " on" : ""}`}
-            aria-label={detailFavorite ? "Remove from favorites" : "Add to favorites"}
-            aria-pressed={detailFavorite}
-            onClick={() => void toggleFavorite(detail)}
-          >
-            <Icon name="heart" filled={detailFavorite} />
-          </button>
-          <button
-            type="button"
-            className="round-btn glass"
-            aria-label="Share recipe"
-            onClick={() => void shareRecipe(detail)}
-          >
-            <Icon name="share" />
-          </button>
-        </div>
-      </header>
-
-      <div className="hero">
-        {detail.imageUrl ? <img src={detail.imageUrl} alt="" /> : <Icon name="soup" size={56} />}
-      </div>
-
-      <div>
-        <h1 className="detail-title">{detail.title}</h1>
-        <p className="detail-meta">
-          {[
-            detail.prepTimeMinutes ? `${detail.prepTimeMinutes} min` : null,
-            `${detailBase} ${pluralize(detailBase, "serving")}`,
-            detail.ratingCount
-              ? `★ ${Number(detail.ratingAvg ?? 0).toFixed(1)} (${detail.ratingCount} ratings)`
-              : "No ratings yet",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-
-      <div className="detail-tools">
-        {detail.canEdit && (
-          <button type="button" className="tool-btn" onClick={() => setShowVisibility(true)}>
-            <Icon
-              name={detail.visibility === "public" ? "globe" : detail.visibility === "class" ? "users" : "lock"}
-              size={17}
-            />
-            {detail.visibility === "public" ? "Public" : detail.visibility === "class" ? "Class only" : "Private"}
-          </button>
-        )}
-        <button type="button" className="tool-btn" onClick={() => setShowCookMode(true)}>
-          <Icon name="chef-hat" size={17} />
-          Cook mode
-        </button>
-      </div>
-
-      <div className="tag-row">
-        {detailMeal && <span className="detail-tag meal">{detailMeal}</span>}
-        {detail.cuisine && <span className="detail-tag">{detail.cuisine}</span>}
-        {detailTags.map((tag) => (
-          <span className="detail-tag" key={tag}>
-            {tag}
-          </span>
-        ))}
-        <button type="button" className="add-tag" onClick={() => setShowTagSheet(true)}>
-          + Add tag
-        </button>
-      </div>
-
-      {(detail.allergenTags?.length ?? 0) > 0 && (
-        <div className="allergen-row" aria-label="Allergens">
-          <span className="allergen-label">Contains</span>
-          {detail.allergenTags?.map((tag) => (
-            <span key={tag} className="allergen-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="rating-row">
-        <span>Your rating</span>
-        <div className="stars" role="group" aria-label="Your rating">
-          {[1, 2, 3, 4, 5].map((rating) => (
-            <button
-              key={rating}
-              type="button"
-              className={`star-btn${detailRating >= rating ? " on" : ""}`}
-              aria-label={`${rating} ${pluralize(rating, "star")}`}
-              aria-pressed={detailRating === rating}
-              onClick={() => void rateRecipe(detail, rating)}
-            >
-              <Icon name="star" filled={detailRating >= rating} />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {detailSourceUrls.length > 0 && (
-        <button type="button" className="source-btn" onClick={() => setShowSources(true)}>
-          <span>
-            Found in {detailSourceUrls.length} Instagram {pluralize(detailSourceUrls.length, "post")}
-          </span>
-          <Icon name="chevron-right" />
-        </button>
-      )}
-
-      {detailHasNutrition && detailTotals && (
-        <section className="nutrition-card">
-          <div className="nutrition-head">
-            <h2>Per portion</h2>
-            <span className="kcal">
-              {detailTotals.calories != null ? `${formatKcal(detailTotals.calories)} kcal` : "—"}
-            </span>
-          </div>
-          {detailMacros.map((macro) => {
-            const macroKcal = macro.grams != null ? macro.grams * macro.kcalPerGram : null;
-            const percent =
-              macroKcal != null && detailPercentBase > 0 ? Math.round((macroKcal / detailPercentBase) * 100) : 0;
-            return (
-              <div className="macro" key={macro.label}>
-                <span>{macro.label}</span>
-                <div className="track">
-                  <div className={`fill ${macro.color}`} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
-                </div>
-                <span>{macro.grams != null ? `${formatQuantity(macro.grams)} g · ${percent}%` : "—"}</span>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      <section>
-        <div className="section-head">
-          <h2>Ingredients</h2>
-          <div className="stepper">
-            <button
-              type="button"
-              aria-label="Fewer servings"
-              onClick={() => setServings(Math.max(1, detailServings - 1))}
-            >
-              <Icon name="minus" size={17} />
-            </button>
-            <span>
-              {detailServings} {pluralize(detailServings, "serving")}
-            </span>
-            <button type="button" aria-label="More servings" onClick={() => setServings(detailServings + 1)}>
-              <Icon name="plus" size={17} />
-            </button>
-          </div>
-        </div>
-        <p className="helper">Amounts update with the number of servings.</p>
-        <div>
-          {(detail.ingredients ?? []).map((ingredient, index) => {
-            const amount = ingredient.amount != null ? ingredient.amount * detailScale : null;
-            const kcal = ingredient.nutrition?.calories != null ? ingredient.nutrition.calories * detailScale : null;
-            const amountText = [amount != null ? formatQuantity(amount) : null, ingredient.unit || null]
-              .filter(Boolean)
-              .join(" ");
-            const needsQuantity = ingredient.amount == null || !ingredient.unit;
-            const canChangeUnit = ingredient.amount != null && isConvertibleUnit(ingredient.unit);
-            const canAdjust = needsQuantity || canChangeUnit;
-            const missingLabels = [
-              ingredient.amount == null ? "amount" : null,
-              !ingredient.unit ? "unit" : null,
-            ].filter(Boolean);
-            const adjustLabel =
-              missingLabels.length === 2
-                ? `Add amount and unit for ${ingredient.name}`
-                : missingLabels.length === 1
-                  ? `Add ${missingLabels[0]} for ${ingredient.name}`
-                  : `Change unit for ${ingredient.name}`;
-            return (
-              <div className="ingredient-row" key={`${ingredient.name}-${index}`}>
-                {canAdjust ? (
-                  <button
-                    type="button"
-                    className={`ingredient-amount${amountText ? "" : " missing"}`}
-                    aria-label={adjustLabel}
-                    onClick={() => openIngredientSheet(index, needsQuantity ? "quantity" : "unit")}
-                  >
-                    <span>{amountText || "Add"}</span>
-                    <Icon name="chevrons-up-down" size={12} />
-                  </button>
-                ) : (
-                  <b>{amountText || "—"}</b>
-                )}
-                <span className="name">{ingredient.name}</span>
-                <span className={`kcal${kcal == null ? " missing" : ""}`}>
-                  {kcal != null ? `${formatKcal(kcal)} kcal` : "—"}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section id="recipe-steps">
-        <h2 className="section-title">Steps</h2>
-        {(detail.steps ?? []).map((step, index) => (
-          <div className="step" key={`${index}-${step}`}>
-            <span className="step-num">{index + 1}</span>
-            <span>{step}</span>
-          </div>
-        ))}
-      </section>
-
-      {detail.canDelete && (
-        <button type="button" className="delete-recipe" onClick={() => void deleteRecipe(detail.id)}>
-          Delete recipe
-        </button>
-      )}
-
-    </div>
+    <RecipeDetail
+      key={detail.id}
+      recipe={detail}
+      favorite={detailFavorite}
+      servings={detailServings}
+      extraTags={localTags[detail.id] ?? []}
+      signedIn={Boolean(user)}
+      onServingsChange={(value) => setServings(Math.max(1, value))}
+      onBack={() => nav.back()}
+      onToggleFavorite={() => void toggleFavorite(detail)}
+      onShare={() => void shareRecipe(detail)}
+      onEdit={() => openEditSheet(detail)}
+      onVisibility={() => setShowVisibility(true)}
+      onCook={() => setShowCookMode(true)}
+      onRate={(rating) => void rateRecipe(detail, rating)}
+      onAddTag={(tag) => addRecipeTag(detail, tag)}
+      onSaveIngredient={saveIngredient}
+      onDelete={() => deleteRecipe(detail.id)}
+      onReport={(reason, details) => reportRecipe(detail, reason, details)}
+      onNeedAuth={() => setAuthMode("login")}
+    />
   ) : showQueue ? (
     <div className="screen queue">
       <header className="topbar center">
@@ -2293,6 +1930,8 @@ function App() {
           ingredients={detail.ingredients ?? []}
           steps={detail.steps ?? []}
           stepJobs={detail.stepJobs ?? []}
+          scale={detailScale}
+          servings={detailServings}
           onClose={() => setShowCookMode(false)}
         />
       )}
@@ -2528,180 +2167,6 @@ function App() {
                   </button>
                 </div>
               </>
-            )}
-          </section>
-        </div>
-      )}
-
-      {showSources && detail && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowSources(false);
-          }}
-        >
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="sources-title">
-            <div className="sheet-head">
-              <h2 id="sources-title">Instagram posts</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowSources(false)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            <div className="source-list">
-              {detailSourceUrls.map((url, index) => (
-                <a className="source-link" key={url} href={url} target="_blank" rel="noreferrer">
-                  <span>
-                    Source {index + 1} · {shortenUrl(url)}
-                  </span>
-                  <Icon name="chevron-right" />
-                </a>
-              ))}
-            </div>
-            <button type="button" className="secondary-btn" onClick={() => setShowSources(false)}>
-              Done
-            </button>
-          </section>
-        </div>
-      )}
-
-      {showTagSheet && detail && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowTagSheet(false);
-          }}
-        >
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="tag-title">
-            <div className="sheet-head">
-              <h2 id="tag-title">Add a tag</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowTagSheet(false)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            <form
-              className="auth-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                addTag();
-              }}
-            >
-              <div className="field">
-                <label htmlFor="tag-name">Tag name</label>
-                <input
-                  id="tag-name"
-                  value={tagDraft}
-                  onChange={(event) => setTagDraft(event.target.value)}
-                  maxLength={40}
-                  autoFocus
-                />
-              </div>
-              <button type="submit" className="primary-btn">
-                Add tag
-              </button>
-              <button type="button" className="secondary-btn" onClick={() => setShowTagSheet(false)}>
-                Cancel
-              </button>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {ingredientSheet && ingredientSheetIngredient && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIngredientSheet(null);
-          }}
-        >
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="ingredient-title">
-            <div className="sheet-head">
-              <h2 id="ingredient-title">
-                {ingredientSheet.mode === "unit" ? "Change unit" : "Amount & unit"}
-              </h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setIngredientSheet(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            <p className="sheet-hint">{ingredientSheetIngredient.name}</p>
-
-            {ingredientSheet.mode === "unit" ? (
-              <>
-                <div className="unit-options">
-                  {compatibleUnits(ingredientSheetIngredient.unit).map((unit) => {
-                    const isCurrent = normalizeUnit(ingredientSheetIngredient.unit) === unit;
-                    return (
-                      <button
-                        key={unit}
-                        type="button"
-                        className={`unit-option${isCurrent ? " on" : ""}`}
-                        disabled={isSavingIngredient}
-                        onClick={() => void saveIngredient(ingredientSheet.index, { unit })}
-                      >
-                        <span>{unit}</span>
-                        {isCurrent && <Icon name="check" size={20} />}
-                      </button>
-                    );
-                  })}
-                </div>
-                <button type="button" className="secondary-btn" onClick={() => setIngredientSheet(null)}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <div className="auth-form">
-                <div className="field">
-                  <label htmlFor="ingredient-amount">Amount</label>
-                  <input
-                    id="ingredient-amount"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    value={ingredientAmountDraft}
-                    onChange={(event) => setIngredientAmountDraft(event.target.value)}
-                    placeholder="e.g. 200"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="ingredient-unit">Unit</label>
-                  <div className="select-wrap">
-                    <select
-                      id="ingredient-unit"
-                      value={ingredientUnitDraft}
-                      onChange={(event) => setIngredientUnitDraft(event.target.value)}
-                    >
-                      <option value="">No unit</option>
-                      {ingredientUnitDraft && !isKnownUnit(ingredientUnitDraft) && (
-                        <option value={ingredientUnitDraft}>{ingredientUnitDraft}</option>
-                      )}
-                      {UNIT_GROUPS.map((group) => (
-                        <optgroup key={group.label} label={group.label}>
-                          {group.units.map((unit) => (
-                            <option key={unit} value={unit}>
-                              {unit}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                    <Icon name="chevrons-up-down" size={16} />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="primary-btn"
-                  disabled={isSavingIngredient}
-                  onClick={saveIngredientQuantity}
-                >
-                  {isSavingIngredient ? "Saving…" : "Save"}
-                </button>
-                <button type="button" className="secondary-btn" onClick={() => setIngredientSheet(null)}>
-                  Cancel
-                </button>
-              </div>
             )}
           </section>
         </div>

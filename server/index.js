@@ -1031,6 +1031,7 @@ export function createServer({
             INVALID_PORTIONS: "Servings must be between 1 and 1000.",
             INVALID_STEPS: "Add 1-40 steps of up to 1500 characters each.",
             INVALID_IMAGE: "The image reference is invalid.",
+            INVALID_TAGS: "Tags must be a list of words.",
             FORBIDDEN: "Only the recipe's creator can edit it.",
             NO_CHANGES: "No changes were provided.",
           };

@@ -1741,6 +1741,20 @@ export function createRecipeStore(
       fields.push("allergen_tags_json = ?");
       params.push(JSON.stringify(tags));
     }
+    if (Object.hasOwn(changes, "customTags")) {
+      if (!Array.isArray(changes.customTags)) return { error: "INVALID_TAGS" };
+      const seen = new Set();
+      const tags = [];
+      for (const tag of changes.customTags) {
+        if (typeof tag !== "string") continue;
+        const clean = tag.trim().replace(/\s+/g, " ").slice(0, 40);
+        if (!clean || seen.has(clean.toLowerCase())) continue;
+        seen.add(clean.toLowerCase());
+        tags.push(clean);
+      }
+      fields.push("custom_tags_json = ?");
+      params.push(JSON.stringify(tags.slice(0, 10)));
+    }
     if (Object.hasOwn(changes, "stepJobs")) {
       if (!Array.isArray(changes.stepJobs)) return { error: "INVALID_STEP_JOBS" };
       const jobs = changes.stepJobs

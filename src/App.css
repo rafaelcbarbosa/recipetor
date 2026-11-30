@@ -3231,3 +3231,305 @@ button.queue-row {
   gap: 8px;
   padding-block: 12px;
 }
+
+/* ---------- Recipe detail (DESIGN.md 4.2) ---------- */
+.recipe-detail {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.recipe-nav:not(.is-scrolled) .ui-nav-title {
+  opacity: 0;
+}
+
+.recipe-nav-fav {
+  color: var(--tint);
+}
+
+/* The hero sits under the transparent nav bar. */
+.recipe-hero-wrap {
+  margin-top: calc(-44px - env(safe-area-inset-top));
+}
+
+.recipe-title-block {
+  padding: 20px 16px 0;
+}
+
+.recipe-title-block h1 {
+  margin: 0;
+  font-size: var(--fs-title1); line-height: var(--lh-title1); letter-spacing: var(--ls-title1);
+  font-weight: 700;
+}
+
+.recipe-title-block p {
+  margin: 4px 0 0;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.recipe-tags {
+  padding: 16px 16px 0;
+}
+
+.recipe-cook {
+  margin: 20px 16px 24px;
+}
+
+.ui-row.recipe-rating {
+  justify-content: space-between;
+  padding-block: 0;
+}
+
+.recipe-stars {
+  display: flex;
+  margin-right: -10px;
+}
+
+.recipe-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint);
+  cursor: pointer;
+}
+
+.recipe-star:active {
+  opacity: 0.6;
+}
+
+.recipe-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 16px 8px;
+}
+
+.recipe-heading h2 {
+  margin: 0;
+  font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3);
+  font-weight: 600;
+}
+
+.recipe-servings {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.ui-row.recipe-ingredient {
+  gap: 12px;
+}
+
+.recipe-amount {
+  flex: none;
+  width: 84px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.recipe-amount.is-button {
+  min-height: 44px;
+  margin-block: -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recipe-amount.is-missing {
+  color: var(--tint-text);
+  font-weight: 400;
+}
+
+.recipe-ingredient-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.recipe-ingredient-kcal {
+  flex: none;
+  color: var(--label-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.recipe-kcal {
+  font-family: var(--font-rounded);
+  font-size: var(--fs-title2); line-height: var(--lh-title2); letter-spacing: var(--ls-title2);
+  font-weight: 700;
+}
+
+.recipe-macros {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.recipe-macro {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.recipe-macro-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-capsule);
+  background: var(--fill);
+}
+
+.recipe-macro-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-capsule);
+}
+
+.recipe-macro-track > .is-protein { background: var(--green); }
+.recipe-macro-track > .is-carbs { background: var(--tint); }
+.recipe-macro-track > .is-fat { background: var(--indigo); }
+
+.recipe-macro-value {
+  min-width: 92px;
+  color: var(--label-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-allergens {
+  padding-top: 4px;
+}
+
+.recipe-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0 16px 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-steps > li {
+  display: flex;
+  gap: 12px;
+  font-size: var(--fs-callout); line-height: 1.45; letter-spacing: var(--ls-callout);
+}
+
+.recipe-step-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-capsule);
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  font-family: var(--font-rounded);
+  font-size: var(--fs-footnote); line-height: 1; letter-spacing: var(--ls-footnote);
+  font-weight: 700;
+}
+
+.recipe-step-job {
+  display: block;
+  margin-top: 4px;
+  color: var(--tint-text);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+a.ui-row.recipe-source {
+  color: var(--tint-text);
+  text-decoration: none;
+}
+
+.ui-check {
+  color: var(--tint-text);
+}
+
+/* ---------- Cook mode (DESIGN.md 4.3). Below v2 sheets (70) so its ingredient sheet shows on top. ---------- */
+.cook-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--label);
+}
+
+.cook-mode-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+}
+
+.cook-mode-bar h2 {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.cook-mode-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px;
+  touch-action: pan-y;
+}
+
+.cook-mode-title {
+  margin: 0 0 12px;
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.cook-mode-step {
+  margin: 0;
+  font-size: var(--fs-title1); line-height: var(--lh-title1); letter-spacing: var(--ls-title1);
+  font-weight: 600;
+}
+
+.cook-mode-job {
+  margin: 16px 0 0;
+  color: var(--tint-text);
+  font-size: var(--fs-callout); line-height: var(--lh-callout); letter-spacing: var(--ls-callout);
+}
+
+.cook-mode-foot {
+  display: grid;
+  gap: 16px;
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.cook-mode-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cook-mode-buttons .ui-btn {
+  height: 56px;
+}
+
+.cook-mode-done {
+  color: var(--label-2);
+  text-decoration: line-through;
+}
+
+.cook-mode-tick {
+  color: var(--label-3);
+}
