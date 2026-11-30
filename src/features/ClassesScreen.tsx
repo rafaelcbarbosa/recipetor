@@ -1,271 +1,267 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
-import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
-import { Icon } from "../ui/Icon";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  LargeTitleHeader,
+  Menu,
+  MultilineRow,
+  PullToRefresh,
+  Row,
+  Section,
+  Sheet,
+  SkeletonRows,
+  SwitchRow,
+  TextRow,
+  ToolbarButton,
+} from "../ui";
 
+/** Classes (DESIGN.md 4.10): tab root. Create and Join are medium sheets; Notifications is pushed. */
 export function ClassesScreen({
   token,
   onOpenClass,
   onJoin,
   onOpenNotifications,
-  onOpenReports,
-  onOpenPrivacy,
-  onBack,
   onNeedAuth,
 }: {
   token: string | null;
   onOpenClass: (classId: string) => void;
   onJoin: (code: string) => void;
   onOpenNotifications: () => void;
-  onOpenReports: () => void;
-  onOpenPrivacy: () => void;
+  onOpenReports?: () => void;
+  onOpenPrivacy?: () => void;
   onBack?: () => void;
   onNeedAuth?: () => void;
 }) {
-  const [classes, setClasses] = useState<ClassSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [classes, setClasses] = useState<ClassSummary[] | null>(null);
   const [error, setError] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const [showJoin, setShowJoin] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [joinMode, setJoinMode] = useState<"approve" | "open">("approve");
+  const [approve, setApprove] = useState(true);
   const [joinCode, setJoinCode] = useState("");
+  const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [unread, setUnread] = useState(0);
-  const [reportsCount, setReportsCount] = useState<number | null>(null);
 
-  function load() {
-    setLoading(true);
-    apiFetch<{ classes: ClassSummary[]; unread: number }>("/api/classes", { token })
-      .then((data) => {
-        setClasses(data.classes);
-        setUnread(data.unread);
-        setError("");
-      })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+  async function load() {
+    try {
+      const data = await apiFetch<{ classes: ClassSummary[]; unread: number }>("/api/classes", { token });
+      setClasses(data.classes);
+      setUnread(data.unread ?? 0);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load your classes.");
+      setClasses((current) => current ?? []);
+    }
   }
 
   useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    load();
-    apiFetch<{ reports: unknown[] }>("/api/admin/reports?status=open", { token })
-      .then((data) => setReportsCount(data.reports.length))
-      .catch(() => setReportsCount(null));
+    if (token) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  function openSheet(kind: "create" | "join") {
+    setFormError("");
+    setSheet(kind);
+  }
+
   async function createClass() {
+    if (busy) return;
     if (!name.trim()) {
-      setError("Give the class a name.");
+      setFormError("Give the class a name.");
       return;
     }
     setBusy(true);
-    setError("");
+    setFormError("");
     try {
       const data = await apiFetch<{ class: ClassSummary }>("/api/classes", {
         method: "POST",
         token,
-        body: JSON.stringify({ name, description, joinMode }),
+        body: JSON.stringify({ name: name.trim(), description: description.trim(), joinMode: approve ? "approve" : "open" }),
       });
-      setShowCreate(false);
+      setSheet(null);
       setName("");
       setDescription("");
       onOpenClass(data.class.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't create the class.");
+      setFormError(err instanceof Error ? err.message : "Couldn't create the class.");
     } finally {
       setBusy(false);
     }
   }
 
+  function joinWithCode() {
+    const code = joinCode.trim();
+    if (!code) {
+      setFormError("Enter the code your teacher shared.");
+      return;
+    }
+    setSheet(null);
+    setJoinCode("");
+    onJoin(code);
+  }
+
   if (!token) {
     return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title="Classes" onBack={onBack} />
-          <div className="signin-gate">
-            <span className="signin-gate-icon" aria-hidden="true">
-              <Icon name="users" size={28} />
-            </span>
-            <h2>Cook together</h2>
-            <p>Sign in to join a class, share a Cook-Along photo, and keep a class cookbook.</p>
-            {onNeedAuth && (
-              <button type="button" className="primary-btn" onClick={onNeedAuth}>
-                Sign in
-              </button>
-            )}
-          </div>
+      <div className="classes ui-root">
+        <LargeTitleHeader title="Classes" />
+        <div className="classes-gate">
+          <EmptyState
+            icon="users"
+            title="Cook together"
+            message="Join your kid's class or start one for your group."
+            actions={
+              onNeedAuth ? (
+                <Button block onClick={onNeedAuth}>
+                  Sign in
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="app feature-app">
-      <div className="screen">
-        <ScreenHeader
-          title="Classes"
-          onBack={onBack}
-          action={
-            <button type="button" className="round-btn bell-btn" aria-label="Notifications" onClick={onOpenNotifications}>
-              <Icon name="bell" size={20} />
-              {unread > 0 && <span className="badge-dot">{unread > 9 ? "9+" : unread}</span>}
-            </button>
+    <div className="classes ui-root">
+      <LargeTitleHeader
+        title="Classes"
+        trailing={
+          <>
+            <ToolbarButton icon="bell" label="Notifications" badge={unread} onClick={onOpenNotifications} />
+            <span ref={moreRef} className="ui-menu-anchor">
+              <ToolbarButton icon="ellipsis" label="More" onClick={() => setMenuOpen((open) => !open)} />
+            </span>
+          </>
+        }
+      />
+      {menuOpen && moreRef.current && (
+        <Menu
+          anchor={moreRef.current}
+          label="Classes"
+          items={[
+            { value: "create", label: "Create a class" },
+            { value: "join", label: "Join with a code" },
+          ]}
+          onSelect={(value) => {
+            setMenuOpen(false);
+            openSheet(value as "create" | "join");
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+      <PullToRefresh onRefresh={load} />
+
+      {error && <p className="ui-section-footer is-error classes-error" role="alert">{error}</p>}
+
+      {classes === null ? (
+        <div className="classes-loading">
+          <SkeletonRows count={3} />
+        </div>
+      ) : classes.length === 0 ? (
+        <EmptyState
+          icon="users"
+          title="No classes yet"
+          message="Create a class for your cooking group, or join one with the code your teacher shared."
+          actions={
+            <>
+              <Button block onClick={() => openSheet("join")}>
+                Join with a code
+              </Button>
+              <Button kind="tinted" block onClick={() => openSheet("create")}>
+                Create a class
+              </Button>
+            </>
           }
         />
-
-        <div className="feature-actions">
-          <button type="button" className="primary-btn" onClick={() => setShowCreate(true)}>
-            Create a class
-          </button>
-          <button type="button" className="secondary-btn" onClick={() => setShowJoin(true)}>
-            Join with a code
-          </button>
-        </div>
-
-        <ErrorNote>{error}</ErrorNote>
-        {loading ? (
-          <Loading label="Loading your classes…" />
-        ) : classes.length === 0 ? (
-          <EmptyNote
-            title="No classes yet"
-            body="Create a class for your cooking group, or join one with the code your teacher shared."
-          />
-        ) : (
-          <div className="group">
-            {classes.map((item) => (
-              <button
-                type="button"
+      ) : (
+        <Section>
+          {classes.map((item) => {
+            const pending = item.status === "pending";
+            const count = item.role === "admin" ? item.pendingApprovals : 0;
+            return (
+              <Row
                 key={item.id}
-                className="class-row"
-                onClick={() => (item.status === "pending" ? onJoin(item.joinCode ?? "") : onOpenClass(item.id))}
-              >
-                <span className="class-row-mark" aria-hidden="true">
-                  {item.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="class-row-text">
-                  <span className="class-row-title">{item.name}</span>
-                  <span className="class-row-sub">
-                    {item.status === "pending"
-                      ? "Waiting for approval"
-                      : `${item.memberCount} ${item.memberCount === 1 ? "family" : "families"} · ${
-                          item.openCookAlongs
-                        } open Cook-Along${item.openCookAlongs === 1 ? "" : "s"}`}
-                  </span>
-                </span>
-                {item.role === "admin" && item.pendingApprovals > 0 && (
-                  <span className="pill-count">{item.pendingApprovals} to review</span>
-                )}
-                <span aria-hidden="true" className="chev">
-                  <Icon name="chevron-right" size={20} />
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {reportsCount !== null && (
-          <button type="button" className="secondary-btn" onClick={onOpenReports}>
-            Review reported recipes{reportsCount > 0 ? ` (${reportsCount})` : ""}
-          </button>
-        )}
-
-        <button type="button" className="link-btn muted" onClick={onOpenPrivacy}>
-          Privacy & terms
-        </button>
-      </div>
-
-      {showCreate && (
-        <div className="sheet-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setShowCreate(false)}>
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="create-class-title">
-            <div className="sheet-head">
-              <h2 id="create-class-title">Create a class</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowCreate(false)}>
-                <Icon name="x" size={20} />
-              </button>
-            </div>
-            <label className="field">
-              <span>Class name</span>
-              <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Thursday cooking club" />
-            </label>
-            <label className="field">
-              <span>For families (optional)</span>
-              <textarea
-                value={description}
-                maxLength={300}
-                rows={3}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder="What this class is about"
+                headline
+                leading={<span className="class-tile" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</span>}
+                title={item.name}
+                subtitle={
+                  pending
+                    ? "Waiting for approval"
+                    : `${item.memberCount} ${item.memberCount === 1 ? "family" : "families"} · ${item.openCookAlongs} ${
+                        item.openCookAlongs === 1 ? "cook-along" : "cook-alongs"
+                      }`
+                }
+                trailing={count > 0 ? <span className="class-count"><Badge count={count} /></span> : undefined}
+                chevron
+                onClick={() => (pending ? onJoin(item.joinCode ?? "") : onOpenClass(item.id))}
               />
-            </label>
-            <fieldset className="field">
-              <legend>Joining</legend>
-              <label className="radio-row">
-                <input
-                  type="radio"
-                  name="joinMode"
-                  checked={joinMode === "approve"}
-                  onChange={() => setJoinMode("approve")}
-                />
-                <span>
-                  <strong>Review each request</strong>
-                  <span className="helper">Recommended. You approve families before they see anything.</span>
-                </span>
-              </label>
-              <label className="radio-row">
-                <input type="radio" name="joinMode" checked={joinMode === "open"} onChange={() => setJoinMode("open")} />
-                <span>
-                  <strong>Anyone with the code</strong>
-                  <span className="helper">Families join instantly with the class code.</span>
-                </span>
-              </label>
-            </fieldset>
-            <p className="helper">You become the class Admin. Parents add their child's name when they join.</p>
-            <button type="button" className="primary-btn" disabled={busy} onClick={() => void createClass()}>
-              {busy ? "Creating…" : "Create class"}
-            </button>
-          </section>
-        </div>
+            );
+          })}
+        </Section>
       )}
 
-      {showJoin && (
-        <div className="sheet-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setShowJoin(false)}>
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
-            <div className="sheet-head">
-              <h2 id="join-class-title">Join a class</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowJoin(false)}>
-                <Icon name="x" size={20} />
-              </button>
+      {sheet === "create" && (
+        <Sheet title="New Class" detent="large" grouped onClose={() => setSheet(null)} onConfirm={() => void createClass()} confirmLabel="Create" busy={busy}>
+          <Section footer={formError || "You become the class admin. Parents add their child's name when they join."} error={Boolean(formError)}>
+            <TextRow label="Name" value={name} onChange={setName} placeholder="Thursday cooking club" maxLength={80} enterKeyHint="next" error={Boolean(formError) && !name.trim()} />
+            <MultilineRow label="Description" value={description} onChange={setDescription} placeholder="What this class is about (optional)" maxLength={300} />
+          </Section>
+          <Section footer={approve ? "Recommended. You approve families before they see anything." : "Families join instantly with the class code."}>
+            <SwitchRow label="Approve new families" checked={approve} onChange={setApprove} />
+          </Section>
+          <div className="classes-sheet-action">
+            <Button block busy={busy} onClick={() => void createClass()}>
+              Create
+            </Button>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet === "join" && (
+        <Sheet title="Join a Class" detent="medium" grouped onClose={() => setSheet(null)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              joinWithCode();
+            }}
+            noValidate
+          >
+            <Section footer={formError || "Ask the class admin for the code, like ABCD-2345."} error={Boolean(formError)}>
+              <li className="ui-row-item">
+                <div className={`ui-field-row${formError ? " is-error" : ""}`}>
+                  <label className="ui-field-label" htmlFor="class-code">
+                    Code
+                  </label>
+                  <input
+                    id="class-code"
+                    value={joinCode}
+                    onChange={(event) => {
+                      setJoinCode(event.target.value.toUpperCase());
+                      setFormError("");
+                    }}
+                    placeholder="ABCD-2345"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    enterKeyHint="go"
+                  />
+                </div>
+              </li>
+            </Section>
+            <div className="classes-sheet-action">
+              <Button type="submit" block>
+                Join
+              </Button>
             </div>
-            <label className="field">
-              <span>Class code</span>
-              <input
-                value={joinCode}
-                onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-                placeholder="ABCD-2345"
-                autoCapitalize="characters"
-                autoComplete="off"
-              />
-            </label>
-            <button
-              type="button"
-              className="primary-btn"
-              disabled={!joinCode.trim()}
-              onClick={() => {
-                setShowJoin(false);
-                onJoin(joinCode.trim());
-              }}
-            >
-              Continue
-            </button>
-          </section>
-        </div>
+          </form>
+        </Sheet>
       )}
     </div>
   );
 }
+

@@ -2684,59 +2684,6 @@ button.queue-row {
   cursor: pointer;
 }
 
-.discover-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.discover-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 0 10px;
-  border: 1px solid var(--separator);
-  border-radius: var(--r-group);
-  background: var(--surface);
-  overflow: hidden;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-}
-
-.discover-card img,
-.discover-placeholder {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  display: grid;
-  place-items: center;
-  background: var(--fill);
-  font-size: var(--fs-large); line-height: var(--lh-large); letter-spacing: var(--ls-large);
-}
-
-.discover-title,
-.discover-meta,
-.discover-credit {
-  padding: 0 10px;
-}
-
-.discover-title {
-  font-weight: 600;
-  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
-  line-height: 1.3;
-}
-
-.discover-meta {
-  color: var(--label-2);
-  font-size: var(--fs-caption1); line-height: var(--lh-caption1); letter-spacing: var(--ls-caption1);
-}
-
-.discover-credit {
-  color: var(--label-2);
-  font-size: var(--fs-caption2); line-height: var(--lh-caption2); letter-spacing: var(--ls-caption2);
-}
-
 .public-hero {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -3747,4 +3694,502 @@ a.ui-row.recipe-source {
 
 .admin-reports-actions {
   margin: 0 16px 24px;
+}
+
+/* ---------- Tab roots and screens outside the tabs (design v2, step 9) ---------- */
+.discover,
+.classes,
+.class-detail,
+.notifications,
+.join,
+.not-found {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.discover-note {
+  margin: 4px 16px 0;
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.discover-note .ui-btn.text {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+.discover-error,
+.classes-error,
+.class-error,
+.notifications-error {
+  margin: 8px 16px 0;
+  padding: 0;
+}
+
+.discover-loading,
+.classes-loading,
+.class-loading,
+.notifications-loading,
+.join-loading,
+.public-recipe-loading {
+  margin: 16px 16px 0;
+}
+
+.discover-featured {
+  margin: 24px 0 32px;
+}
+
+.discover-featured .ui-section-header {
+  margin-inline: 16px;
+}
+
+.discover-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 0 16px 4px;
+  scroll-padding-inline: 16px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.discover-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.discover-card {
+  flex: none;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: 260px;
+  padding: 0 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-group);
+  background: var(--surface);
+  color: var(--label);
+  text-align: left;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.discover-card-image .ui-thumb {
+  width: 100%;
+  height: 160px;
+  border-radius: 0;
+}
+
+.discover-card-title {
+  display: -webkit-box;
+  margin: 8px 12px 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.discover-card-credit {
+  margin: 0 12px;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.discover > .ui-section {
+  margin-top: 16px;
+}
+
+.discover-more {
+  margin: -16px 16px 24px;
+}
+
+.classes-gate {
+  padding-top: 24px;
+}
+
+.class-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-field);
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  font-size: var(--fs-headline); line-height: 1;
+  font-weight: 700;
+}
+
+.class-count .ui-badge {
+  position: static;
+}
+
+.classes-sheet-action {
+  margin: -16px 16px 24px;
+}
+
+/* Class detail (DESIGN.md 4.11) */
+.class-subtitle {
+  margin: 0 16px;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.class-tabs {
+  padding: 12px 16px 20px;
+}
+
+.class-actions {
+  margin: 0 16px 24px;
+}
+
+.class-actions.is-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.class-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin: 0 16px 32px;
+  overflow: hidden;
+  border-radius: var(--r-media);
+}
+
+.class-gallery-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--label-3);
+  cursor: pointer;
+}
+
+.class-gallery-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.class-gallery-item.is-hidden img {
+  opacity: 0.35;
+}
+
+.cook-along-prompt {
+  display: grid;
+  gap: 4px;
+  margin: 0 16px 16px;
+  padding: 16px;
+  border-radius: var(--r-group);
+  background: var(--surface);
+}
+
+.cook-along-prompt p {
+  margin: 0;
+  font-size: var(--fs-callout); line-height: var(--lh-callout); letter-spacing: var(--ls-callout);
+}
+
+.cook-along-prompt span {
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.ui-row.class-post {
+  --sep-start: 88px;
+  align-items: flex-start;
+}
+
+.ui-row.class-post.is-hidden .ui-thumb {
+  opacity: 0.4;
+}
+
+.class-post-note {
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.class-post-recipe {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.class-post-actions {
+  display: grid;
+  justify-items: end;
+}
+
+.ui-row.class-photo-row {
+  gap: 16px;
+}
+
+.class-request-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.class-member-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.class-admin-chip {
+  padding: 2px 8px;
+  border-radius: var(--r-capsule);
+  background: var(--tint-soft);
+  color: var(--tint-text);
+  font-size: var(--fs-caption1); line-height: var(--lh-caption1); letter-spacing: var(--ls-caption1);
+  font-weight: 600;
+}
+
+.class-member-more {
+  background: none;
+}
+
+.class-code {
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+/* Presentation and gallery viewer: full screen, black (DESIGN.md 4.11) */
+.presentation-v2 {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  background: var(--media-bg);
+  color: var(--on-media);
+}
+
+.presentation-v2-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.presentation-v2-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  color: var(--on-media);
+}
+
+.presentation-v2-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.presentation-v2-caption {
+  display: grid;
+  gap: 2px;
+  padding: 12px 20px 0;
+}
+
+.presentation-v2-caption p {
+  margin: 0;
+}
+
+.presentation-v2-child {
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.presentation-v2-caption button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-media);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.presentation-v2-nav {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+/* Notifications (DESIGN.md 4.12) */
+.ui-row.notification-row-v2 {
+  position: relative;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ui-row.notification-row-v2:disabled {
+  cursor: default;
+}
+
+.notification-dot {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: var(--r-capsule);
+  background: var(--tint);
+}
+
+.notification-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notification-row-v2.is-unread .notification-title {
+  font-weight: 600;
+}
+
+.notification-time {
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+/* Join (DESIGN.md 4.14) */
+.join-card {
+  display: grid;
+  gap: 4px;
+  margin: 16px 16px 24px;
+  padding: 24px 20px;
+  border-radius: var(--r-group);
+  background: var(--surface);
+  text-align: center;
+}
+
+.join-card h2 {
+  margin: 0;
+  font-size: var(--fs-title2); line-height: var(--lh-title2); letter-spacing: var(--ls-title2);
+  font-weight: 700;
+}
+
+.join-card p {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.join-card .join-description {
+  margin-top: 8px;
+  color: var(--label);
+}
+
+.join-card .join-mode {
+  margin-top: 8px;
+}
+
+.join-actions {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0 16px 24px;
+}
+
+.join-actions > .ui-btn-stack {
+  width: 240px;
+}
+
+.join > .ui-section + .join-actions {
+  margin-top: -16px;
+}
+
+.join-note {
+  max-width: 280px;
+  margin: 0;
+  color: var(--label-2);
+  text-align: center;
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+/* Public recipe (DESIGN.md 4.13) */
+.recipe-credit,
+.recipe-description {
+  margin: 4px 0 0;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.recipe-credit a {
+  color: var(--tint-text);
+}
+
+.recipe-description {
+  margin-top: 12px;
+  color: var(--label);
+  font-size: var(--fs-callout); line-height: var(--lh-callout); letter-spacing: var(--ls-callout);
+}
+
+.public-privacy {
+  margin: 0 16px 96px;
+  text-align: center;
+}
+
+.public-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(env(safe-area-inset-bottom), 12px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--r-group);
+}
+
+.public-banner img {
+  flex: none;
+  border-radius: var(--r-tile);
+}
+
+.public-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.public-banner-title {
+  display: block;
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.public-banner-sub {
+  display: block;
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.not-found {
+  padding-top: calc(env(safe-area-inset-top) + 64px);
 }

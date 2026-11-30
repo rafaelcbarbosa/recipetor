@@ -151,10 +151,13 @@ export function Alert({
   message,
   actions,
   onDismiss,
+  children,
 }: {
   title: string;
   message?: string;
   actions: AlertAction[];
+  /** Optional content between the message and the buttons (e.g. one text field). */
+  children?: ReactNode;
   /** Esc: usually the Cancel action. */
   onDismiss: () => void;
 }) {
@@ -176,6 +179,7 @@ export function Alert({
       >
         <h2 id={titleId}>{title}</h2>
         {message && <p id={msgId}>{message}</p>}
+        {children}
         <div className={`ui-alert-actions${actions.length === 2 ? " is-pair" : ""}`}>
           {actions.map((a) => (
             <Button key={a.label} kind={a.kind ?? "gray"} block onClick={a.onClick}>

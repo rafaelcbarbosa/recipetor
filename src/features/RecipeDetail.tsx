@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AddTagChip,
   Alert,
@@ -61,6 +61,9 @@ export function RecipeDetail({
   onDelete,
   onReport,
   onNeedAuth,
+  readOnly = false,
+  credit,
+  footer,
 }: {
   recipe: Recipe;
   favorite: boolean;
@@ -81,6 +84,12 @@ export function RecipeDetail({
   onDelete: () => Promise<string | null>;
   onReport: (reason: string, details: string) => Promise<string | null>;
   onNeedAuth: () => void;
+  /** Someone else's public recipe (DESIGN.md 4.13): no rating, tags, ingredient edits or delete. */
+  readOnly?: boolean;
+  /** Line under the meta, e.g. "Shared by a family · Source". */
+  credit?: ReactNode;
+  /** Extra content at the end of the screen (the public page's banner). */
+  footer?: ReactNode;
 }) {
   const scrolled = useScrolledPast(240);
   const moreRef = useRef<HTMLSpanElement>(null);
@@ -242,6 +251,8 @@ export function RecipeDetail({
       <header className="recipe-title-block">
         <h1>{recipe.title}</h1>
         <p>{meta}</p>
+        {credit && <p className="recipe-credit">{credit}</p>}
+        {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
 
       <div className="ui-tags recipe-tags">
@@ -250,13 +261,15 @@ export function RecipeDetail({
         {tags.map((tag) => (
           <TagChip key={tag}>{tag}</TagChip>
         ))}
-        <AddTagChip
-          onClick={() => {
-            setTagDraft("");
-            setTagError("");
-            setTagSheet(true);
-          }}
-        />
+        {!readOnly && (
+          <AddTagChip
+            onClick={() => {
+              setTagDraft("");
+              setTagError("");
+              setTagSheet(true);
+            }}
+          />
+        )}
       </div>
 
       <div className="recipe-cook">
@@ -265,6 +278,7 @@ export function RecipeDetail({
         </Button>
       </div>
 
+      {!readOnly && (
       <Section>
         <li className="ui-row-item">
           <div className="ui-row recipe-rating">
@@ -286,6 +300,7 @@ export function RecipeDetail({
           </div>
         </li>
       </Section>
+      )}
 
       <div className="recipe-heading">
         <h2>Ingredients</h2>
@@ -309,7 +324,7 @@ export function RecipeDetail({
           return (
             <li className="ui-row-item" key={`${ingredient.name}-${index}`}>
               <div className="ui-row recipe-ingredient">
-                {needsQuantity || canChangeUnit ? (
+                {!readOnly && (needsQuantity || canChangeUnit) ? (
                   <button
                     type="button"
                     className={`recipe-amount is-button ui-press${amountText ? "" : " is-missing"}`}
@@ -404,11 +419,13 @@ export function RecipeDetail({
         </Section>
       )}
 
-      {recipe.canDelete && (
+      {recipe.canDelete && !readOnly && (
         <Section>
           <Row title="Delete recipe" destructive centered onClick={() => setConfirmDelete(true)} />
         </Section>
       )}
+
+      {footer}
 
       {tagSheet && (
         <Sheet title="Add Tag" detent="medium" grouped onClose={() => setTagSheet(false)} onConfirm={() => void addTag()} confirmLabel="Add tag" busy={busy}>

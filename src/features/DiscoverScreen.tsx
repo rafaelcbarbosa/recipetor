@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
-import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
-import { Icon } from "../ui/Icon";
+import { Button, EmptyState, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows, Thumb } from "../ui";
 
 type PublicSummary = Pick<
   PublicRecipe,
@@ -19,12 +18,16 @@ type PublicSummary = Pick<
   | "sourceCredit"
   | "sharedBy"
   | "updatedAt"
+  | "isFavorite"
 >;
 
+const meta = (recipe: PublicSummary) =>
+  [recipe.cuisine, recipe.mealTypes?.[0], recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null].filter(Boolean).join(" · ");
+
+/** Discover (DESIGN.md 4.9): public recipes from other families. Tapping one opens its read-only page. */
 export function DiscoverScreen({
   token,
   onOpenRecipe,
-  onBack,
   onNeedAuth,
 }: {
   token: string | null;
@@ -33,29 +36,29 @@ export function DiscoverScreen({
   onNeedAuth: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [recipes, setRecipes] = useState<PublicSummary[]>([]);
+  const [recipes, setRecipes] = useState<PublicSummary[] | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState<string | null>(null);
 
   async function load(nextPage: number, append: boolean) {
-    setLoading(true);
+    if (append) setLoadingMore(true);
     try {
       const data = await apiFetch<{ recipes: PublicSummary[]; hasMore: boolean; total: number }>(
         `/api/public/recipes?page=${nextPage}&q=${encodeURIComponent(query)}`,
         { token },
       );
-      setRecipes((current) => (append ? [...current, ...data.recipes] : data.recipes));
+      setRecipes((current) => (append && current ? [...current, ...data.recipes] : data.recipes));
       setHasMore(data.hasMore);
-      setTotal(data.total);
       setPage(nextPage);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load Discover.");
+      setRecipes((current) => current ?? []);
     } finally {
-      setLoading(false);
+      setLoadingMore(false);
     }
   }
 
@@ -63,76 +66,104 @@ export function DiscoverScreen({
     const timer = window.setTimeout(() => void load(1, false), query ? 250 : 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [query, token]);
+
+  async function toggleSave(recipe: PublicSummary) {
+    if (!token) {
+      onNeedAuth();
+      return;
+    }
+    const next = !recipe.isFavorite;
+    setSaving(recipe.id);
+    setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: next } : item)) ?? null);
+    try {
+      await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
+    } catch (err) {
+      setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: !next } : item)) ?? null);
+      setError(err instanceof Error ? err.message : "Couldn't save that recipe.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const searching = query.trim().length > 0;
+  const featured = !searching && recipes ? recipes.filter((recipe) => recipe.imageUrl).slice(0, 6) : [];
 
   return (
-    <div className="app feature-app">
-      <div className="screen">
-        <ScreenHeader
-          title="Discover"
-          subtitle="Class-only recipes stay private. Public recipes are shared by other families."
-          onBack={onBack}
-        />
+    <div className="discover ui-root">
+      <LargeTitleHeader title="Discover" />
+      <PullToRefresh onRefresh={() => load(1, false)} />
+      <SearchField value={query} onChange={setQuery} placeholder="Search shared recipes" label="Search shared recipes" />
 
-        {!token && (
-          <button type="button" className="feature-banner" onClick={onNeedAuth}>
-            Sign in to save recipes and report anything that looks wrong.
-          </button>
-        )}
+      {!token && (
+        <p className="discover-note">
+          <button type="button" className="ui-btn text ui-press" onClick={onNeedAuth}>
+            <span>Sign in</span>
+          </button>{" "}
+          to save recipes and report anything that looks wrong.
+        </p>
+      )}
+      {error && <p className="ui-section-footer is-error discover-error" role="alert">{error}</p>}
 
-        <div className="search">
-          <Icon name="search" size={17} />
-          <label className="sr-only" htmlFor="discover-search">
-            Search public recipes
-          </label>
-          <input
-            id="discover-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search public recipes"
-          />
+      {recipes === null ? (
+        <div className="discover-loading">
+          <SkeletonRows count={5} />
         </div>
-
-        <ErrorNote>{error}</ErrorNote>
-        {loading && recipes.length === 0 ? (
-          <Loading label="Looking for recipes…" />
-        ) : recipes.length === 0 ? (
-          <EmptyNote
-            title="Nothing here yet"
-            body={query ? "Try a different search." : "When families share a recipe publicly, it appears here."}
-          />
-        ) : (
-          <>
-            <p className="helper">{total} public {total === 1 ? "recipe" : "recipes"}</p>
-            <div className="discover-grid">
-              {recipes.map((recipe) => (
-                <button type="button" key={recipe.id} className="discover-card" onClick={() => onOpenRecipe(recipe.id)}>
-                  {recipe.imageUrl ? (
-                    <img src={recipe.imageUrl} alt="" loading="lazy" />
-                  ) : (
-                    <span className="discover-placeholder" aria-hidden="true">
-                      <Icon name="soup" size={48} />
+      ) : recipes.length === 0 ? (
+        <EmptyState
+          icon="compass"
+          title={searching ? `No results for “${query.trim()}”` : "Nothing here yet"}
+          message={searching ? "Try another word." : "When families share a recipe publicly, it appears here."}
+        />
+      ) : (
+        <>
+          {featured.length > 0 && (
+            <section className="discover-featured" aria-labelledby="discover-featured-title">
+              <h2 id="discover-featured-title" className="ui-section-header">
+                From other families
+              </h2>
+              <div className="discover-carousel">
+                {featured.map((recipe) => (
+                  <button key={recipe.id} type="button" className="discover-card ui-press" onClick={() => onOpenRecipe(recipe.id)}>
+                    <span className="discover-card-image">
+                      <Thumb src={recipe.imageUrl} size={260} />
                     </span>
-                  )}
-                  <span className="discover-title">{recipe.title}</span>
-                  <span className="discover-meta">
-                    {[recipe.cuisine, recipe.mealTypes?.[0], recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                  <span className="discover-credit">{recipe.sharedBy}</span>
-                </button>
-              ))}
+                    <span className="discover-card-title">{recipe.title}</span>
+                    <span className="discover-card-credit">{recipe.sharedBy || "Shared by a family"}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <Section header={searching ? "Results" : "New"}>
+            {recipes.map((recipe) => (
+              <RecipeRow
+                key={recipe.id}
+                title={recipe.title}
+                imageUrl={recipe.imageUrl}
+                meta={meta(recipe) || recipe.sharedBy}
+                rating={recipe.ratingAvg}
+                ratingCount={recipe.ratingCount}
+                onOpen={() => onOpenRecipe(recipe.id)}
+                trailing={
+                  <Button kind="tinted" small busy={saving === recipe.id} onClick={() => void toggleSave(recipe)}>
+                    {recipe.isFavorite ? "Saved" : "Save"}
+                  </Button>
+                }
+              />
+            ))}
+          </Section>
+
+          {hasMore && (
+            <div className="discover-more">
+              <Button kind="gray" block busy={loadingMore} onClick={() => void load(page + 1, true)}>
+                Load more
+              </Button>
             </div>
-            {hasMore && (
-              <button type="button" className="secondary-btn" disabled={loading} onClick={() => void load(page + 1, true)}>
-                {loading ? "Loading…" : "Load more"}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

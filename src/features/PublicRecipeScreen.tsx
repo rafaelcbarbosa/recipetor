@@ -1,40 +1,58 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
-import { ErrorNote, Loading, ScreenHeader } from "./ui";
-import { Icon } from "../ui/Icon";
+import type { Nutrition, Recipe } from "../lib/recipe";
+import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
+import { RecipeDetail } from "./RecipeDetail";
+import { CookModeOverlay } from "./RecipeTools";
 
-const REPORT_REASONS = [
-  ["inappropriate", "Inappropriate content"],
-  ["not-a-recipe", "Not a recipe"],
-  ["privacy", "Shares someone's private information"],
-  ["copyright", "Copyright"],
-  ["spam", "Spam"],
-  ["other", "Something else"],
-] as const;
+/** The public recipe in the shape the shared recipe screen uses; never editable here. */
+function asRecipe(recipe: PublicRecipe): Recipe {
+  return {
+    id: recipe.id,
+    title: recipe.title,
+    description: recipe.description,
+    category: recipe.category,
+    cuisine: recipe.cuisine,
+    mealTypes: recipe.mealTypes,
+    dietTags: recipe.dietTags,
+    allergenTags: recipe.allergenTags,
+    prepTimeMinutes: recipe.prepTimeMinutes,
+    baseServings: recipe.baseServings,
+    imageUrl: recipe.imageUrl,
+    ingredients: recipe.ingredients.map((item) => ({ ...item, nutrition: (item.nutrition as Nutrition | null | undefined) ?? null })),
+    steps: recipe.steps,
+    nutritionPerPortion: (recipe.nutritionPerPortion as Nutrition | null) ?? null,
+    ratingAvg: recipe.ratingAvg,
+    ratingCount: recipe.ratingCount,
+    sourceUrls: recipe.sourceUrl ? [recipe.sourceUrl] : [],
+    visibility: "public",
+    canEdit: false,
+    canDelete: false,
+    isFavorite: recipe.isFavorite,
+  };
+}
 
+/** Public recipe (DESIGN.md 4.13): `/r/:id`, the recipe detail layout without owner actions, plus a save banner. */
 export function PublicRecipeScreen({
   recipeId,
   token,
   onBack,
   onNeedAuth,
   onOpenPrivacy,
+  onNotice,
 }: {
   recipeId: string;
   token: string | null;
   onBack: () => void;
   onNeedAuth: () => void;
   onOpenPrivacy: () => void;
+  onNotice?: (message: string) => void;
 }) {
   const [recipe, setRecipe] = useState<PublicRecipe | null>(null);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [showReport, setShowReport] = useState(false);
-  const [reason, setReason] = useState<string>("inappropriate");
-  const [details, setDetails] = useState("");
-  const [reportSent, setReportSent] = useState(false);
-  const [notice, setNotice] = useState("");
   const [servings, setServings] = useState<number | null>(null);
-  const [stepIndex, setStepIndex] = useState(-1);
+  const [cooking, setCooking] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -42,9 +60,9 @@ export function PublicRecipeScreen({
       .then((data) => {
         setRecipe(data.recipe);
         setServings(data.recipe.baseServings ?? null);
-        setError("");
+        setFailed(false);
       })
-      .catch((err: Error) => setError(err.message))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [recipeId, token]);
 
@@ -58,211 +76,124 @@ export function PublicRecipeScreen({
     setRecipe({ ...recipe, isFavorite: next });
     try {
       await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
-      setNotice(next ? "Saved to your favorites." : "Removed from favorites.");
+      onNotice?.(next ? "Saved to your library." : "Removed from your library.");
     } catch (err) {
       setRecipe({ ...recipe, isFavorite: !next });
-      setNotice(err instanceof Error ? err.message : "Couldn't update your favorites.");
+      onNotice?.(err instanceof Error ? err.message : "Couldn't update your library.");
     }
   }
 
-  async function submitReport() {
-    if (!recipe) return;
+  async function report(reason: string, details: string): Promise<string | null> {
+    if (!recipe) return null;
     try {
-      await apiFetch(`/api/public/recipes/${recipe.id}/report`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({ reason, details }),
-      });
-      setReportSent(true);
-      setShowReport(false);
+      await apiFetch(`/api/public/recipes/${recipe.id}/report`, { method: "POST", token, body: JSON.stringify({ reason, details }) });
+      onNotice?.("Thanks. The site admin will review it.");
+      return null;
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't send that report.");
+      return err instanceof Error ? err.message : "Couldn't send that report.";
     }
   }
 
-  if (loading) {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title="Recipe" onBack={onBack} />
-          <Loading />
-        </div>
-      </div>
-    );
+  async function share() {
+    if (!recipe) return;
+    const url = `${window.location.origin}/r/${recipe.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: recipe.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        onNotice?.("Link copied.");
+      }
+    } catch {
+      // The share sheet was dismissed.
+    }
   }
 
-  if (!recipe) {
+  if (loading || failed || !recipe) {
     return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title="Recipe" onBack={onBack} />
-          <div className="empty-state">
-            <p className="empty-title">This recipe isn't available</p>
-            <p className="empty-body">It may have been made private, or the link is wrong.</p>
+      <div className="public-recipe ui-root">
+        <PushedNavBar title="Recipe" onBack={onBack} />
+        {loading ? (
+          <div className="public-recipe-loading">
+            <SkeletonRows count={4} />
           </div>
-        </div>
+        ) : (
+          <EmptyState icon="lock" title="This recipe isn't available" message="It may have been made private, or the link is wrong." />
+        )}
       </div>
     );
   }
 
-  const ratio =
-    recipe.baseServings && servings ? Math.max(0.1, servings / recipe.baseServings) : 1;
-  const scale = (value: number | null) =>
-    value == null ? "" : String(Math.round(value * ratio * 100) / 100);
+  const base = recipe.baseServings ?? 1;
+  const current = servings ?? base;
+  const credit = (
+    <>
+      {recipe.sharedBy || "Shared by a family"}
+      {recipe.sourceUrl && (
+        <>
+          {" · "}
+          <a href={recipe.sourceUrl} target="_blank" rel="noreferrer noopener">
+            {recipe.sourceCredit ? `Source: ${recipe.sourceCredit}` : "Original post"}
+          </a>
+        </>
+      )}
+    </>
+  );
 
   return (
-    <div className="app feature-app public-recipe">
-      <div className="screen">
-        <ScreenHeader title="Shared recipe" onBack={onBack} />
-        <ErrorNote>{error}</ErrorNote>
-        {recipe.imageUrl ? (
-          <img className="public-hero" src={recipe.imageUrl} alt={recipe.title} />
-        ) : (
-          <div className="public-hero placeholder" aria-hidden="true">
-            <Icon name="soup" size={48} />
-          </div>
-        )}
-        <h1 className="public-title">{recipe.title}</h1>
-        <p className="public-credit">
-          {recipe.sharedBy}
-          {recipe.sourceCredit ? (
-            <>
-              {" · "}
-              {recipe.sourceUrl ? (
-                <a href={recipe.sourceUrl} target="_blank" rel="noreferrer noopener">
-                  Source: {recipe.sourceCredit}
-                </a>
-              ) : (
-                `Source: ${recipe.sourceCredit}`
-              )}
-            </>
-          ) : recipe.sourceUrl ? (
-            <>
-              {" · "}
-              <a href={recipe.sourceUrl} target="_blank" rel="noreferrer noopener">
-                Original post
-              </a>
-            </>
-          ) : null}
-        </p>
-        {recipe.description && <p className="feature-lede">{recipe.description}</p>}
-
-        <div className="public-facts">
-          <span>{recipe.prepTimeMinutes} min</span>
-          {recipe.baseServings ? <span>Serves {servings ?? recipe.baseServings}</span> : null}
-          {recipe.cuisine && <span>{recipe.cuisine}</span>}
-        </div>
-
-        {(recipe.allergenTags?.length ?? 0) > 0 && (
-          <div className="allergen-row">
-            {recipe.allergenTags.map((tag) => (
-              <span key={tag} className="allergen-tag">
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="feature-actions">
-          <button type="button" className={`primary-btn${recipe.isFavorite ? " is-saved" : ""}`} onClick={() => void toggleFavorite()}>
-            <Icon name="heart" size={20} filled={recipe.isFavorite} /> {recipe.isFavorite ? "Saved" : "Save recipe"}
-          </button>
-          {recipe.baseServings ? (
-            <span className="servings-stepper">
-              <button type="button" className="round-btn" aria-label="Fewer servings" onClick={() => setServings((v) => Math.max(1, (v ?? 1) - 1))}>
-                <Icon name="minus" size={17} />
+    <>
+      <RecipeDetail
+        recipe={asRecipe(recipe)}
+        favorite={Boolean(recipe.isFavorite)}
+        servings={current}
+        extraTags={[]}
+        signedIn={Boolean(token)}
+        readOnly
+        credit={credit}
+        onServingsChange={(value) => setServings(Math.max(1, value))}
+        onBack={onBack}
+        onToggleFavorite={() => void toggleFavorite()}
+        onShare={() => void share()}
+        onEdit={() => undefined}
+        onVisibility={() => undefined}
+        onCook={() => setCooking(true)}
+        onRate={() => undefined}
+        onAddTag={async () => null}
+        onSaveIngredient={async () => null}
+        onDelete={async () => null}
+        onReport={report}
+        onNeedAuth={onNeedAuth}
+        footer={
+          <>
+            <p className="public-privacy">
+              <button type="button" className="ui-btn text ui-press" onClick={onOpenPrivacy}>
+                <span>What gets shared publicly?</span>
               </button>
-              <span>{servings ?? recipe.baseServings}</span>
-              <button type="button" className="round-btn" aria-label="More servings" onClick={() => setServings((v) => Math.min(50, (v ?? 1) + 1))}>
-                <Icon name="plus" size={17} />
-              </button>
-            </span>
-          ) : null}
-        </div>
-
-        <ErrorNote>{notice}</ErrorNote>
-
-        <section className="feature-card">
-          <h2>Ingredients</h2>
-          <ul className="check-list">
-            {recipe.ingredients.map((item, index) => (
-              <li key={index}>
-                <strong>{[scale(item.amount), item.unit].filter(Boolean).join(" ")}</strong> {item.name}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="feature-card">
-          <div className="feature-card-head">
-            <h2>Steps</h2>
-            <button type="button" className="link-btn" onClick={() => setStepIndex(stepIndex === -1 ? 0 : -1)}>
-              {stepIndex === -1 ? "Start cook mode" : "Exit cook mode"}
-            </button>
-          </div>
-          {stepIndex === -1 ? (
-            <ol className="cook-steps">
-              {recipe.steps.map((step, index) => (
-                <li key={index}>{step}</li>
-              ))}
-            </ol>
-          ) : (
-            <div className="cook-mode">
-              <p className="cook-step-count">
-                Step {stepIndex + 1} of {recipe.steps.length}
-              </p>
-              <p className="cook-step-text">{recipe.steps[stepIndex]}</p>
-              <div className="cook-mode-controls">
-                <button type="button" className="secondary-btn" disabled={stepIndex === 0} onClick={() => setStepIndex((v) => Math.max(0, v - 1))}>
-                  Back
-                </button>
-                <button
-                  type="button"
-                  className="primary-btn"
-                  disabled={stepIndex >= recipe.steps.length - 1}
-                  onClick={() => setStepIndex((v) => Math.min(recipe.steps.length - 1, v + 1))}
-                >
-                  Next
-                </button>
+            </p>
+            {!recipe.isFavorite && (
+              <div className="public-banner ui-glass" role="complementary" aria-label="Save to Recipetor">
+                <img src="/favicon.svg" alt="" width={36} height={36} />
+                <span className="public-banner-text">
+                  <span className="public-banner-title">Recipetor</span>
+                  <span className="public-banner-sub">Save it to your library</span>
+                </span>
+                <Button small onClick={() => void toggleFavorite()}>
+                  Save
+                </Button>
               </div>
-            </div>
-          )}
-        </section>
-
-        <button type="button" className="link-btn" onClick={() => (token ? setShowReport(true) : onNeedAuth())}>
-          Report this recipe
-        </button>
-        <button type="button" className="link-btn muted" onClick={onOpenPrivacy}>
-          What gets shared publicly?
-        </button>
-        {reportSent && <p className="helper">Thanks — the site admin will review it.</p>}
-      </div>
-
-      {showReport && (
-        <div className="sheet-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setShowReport(false)}>
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="report-title">
-            <div className="sheet-head">
-              <h2 id="report-title">Report recipe</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowReport(false)}>
-                <Icon name="x" size={20} />
-              </button>
-            </div>
-            {REPORT_REASONS.map(([value, label]) => (
-              <label key={value} className="radio-row">
-                <input type="radio" name="reportReason" checked={reason === value} onChange={() => setReason(value)} />
-                <span>{label}</span>
-              </label>
-            ))}
-            <label className="field">
-              <span>Details (optional)</span>
-              <textarea rows={3} maxLength={500} value={details} onChange={(event) => setDetails(event.target.value)} />
-            </label>
-            <button type="button" className="primary-btn" onClick={() => void submitReport()}>
-              Send report
-            </button>
-          </section>
-        </div>
+            )}
+          </>
+        }
+      />
+      {cooking && (
+        <CookModeOverlay
+          title={recipe.title}
+          ingredients={recipe.ingredients}
+          steps={recipe.steps}
+          scale={base > 0 ? current / base : 1}
+          servings={current}
+          onClose={() => setCooking(false)}
+        />
       )}
-    </div>
+    </>
   );
 }

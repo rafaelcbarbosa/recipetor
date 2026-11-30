@@ -1384,8 +1384,6 @@ function App() {
         onOpenClass={(id) => navigate(`/classes/${id}`)}
         onJoin={(code) => navigate(`/join/${code}`)}
         onOpenNotifications={() => navigate("/notifications")}
-        onOpenReports={() => navigate("/admin/reports")}
-        onOpenPrivacy={() => navigate("/privacy")}
         onNeedAuth={() => setAuthMode("login")}
       />
     ) : route.name === "class" ? (
@@ -1414,6 +1412,7 @@ function App() {
         onBack={() => nav.back()}
         onNeedAuth={() => setAuthMode("login")}
         onOpenPrivacy={() => navigate("/privacy")}
+        onNotice={setNotice}
       />
     ) : route.name === "notifications" ? (
       <NotificationsScreen
@@ -1430,16 +1429,13 @@ function App() {
     ) : route.name === "privacy" ? (
       <PrivacyScreen onBack={() => nav.back()} />
     ) : route.name === "notFound" ? (
-      <div className="app feature-app">
-        <div className="screen">
-          <div className="empty-state">
-            <p className="empty-title">Page not found</p>
-            <p className="empty-body">That link doesn't go anywhere.</p>
-          </div>
-          <button type="button" className="primary-btn" onClick={() => navigate("/")}>
-            Go home
-          </button>
-        </div>
+      <div className="not-found ui-root">
+        <EmptyStateV2
+          icon="compass"
+          title="Page not found"
+          message="This link doesn't go anywhere."
+          actions={<Button onClick={() => navigate("/")}>Go to Library</Button>}
+        />
       </div>
     ) : null;
 

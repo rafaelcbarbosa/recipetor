@@ -34,3 +34,4 @@ export {
 export { Alert, isModalOpen, Sheet, useModal, type AlertAction } from "./Overlay";
 export { RecipeHero, Thumb } from "./Media";
 export { PullToRefresh } from "./PullToRefresh";
+export { confirmAlert } from "./confirm";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
-import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Alert, Button, ButtonStack, EmptyState, PushedNavBar, Row, Section, SkeletonRows, TextRow } from "../ui";
 
 type Lookup = {
   id: string;
@@ -11,6 +11,7 @@ type Lookup = {
   archived: boolean;
 };
 
+/** Join (DESIGN.md 4.14): `/join/:code`, full screen outside the tabs. */
 export function JoinScreen({
   code,
   token,
@@ -25,15 +26,13 @@ export function JoinScreen({
   onBack: () => void;
 }) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
-  const [membership, setMembership] = useState<{ status: string; role: string; children?: Array<{ displayName: string }> } | null>(
-    null,
-  );
+  const [membership, setMembership] = useState<{ status: string; role: string } | null>(null);
   const [names, setNames] = useState<string[]>([""]);
   const [parentName, setParentName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [result, setResult] = useState<{ pending: boolean; class?: ClassSummary } | null>(null);
 
@@ -80,11 +79,9 @@ export function JoinScreen({
     setError("");
     try {
       if (parentName.trim()) {
-        await apiFetch("/api/auth/profile", {
-          method: "PATCH",
-          token,
-          body: JSON.stringify({ displayName: parentName.trim() }),
-        }).catch(() => undefined);
+        await apiFetch("/api/auth/profile", { method: "PATCH", token, body: JSON.stringify({ displayName: parentName.trim() }) }).catch(
+          () => undefined,
+        );
       }
       const data = await apiFetch<{ pending: boolean; class: ClassSummary }>("/api/classes/join", {
         method: "POST",
@@ -102,8 +99,6 @@ export function JoinScreen({
 
   async function cancelRequest() {
     if (!lookup) return;
-    if (!window.confirm("Cancel your request to join this class?")) return;
-    setCancelling(true);
     setError("");
     try {
       await apiFetch(`/api/classes/${lookup.id}/cancel-request`, { method: "POST", token });
@@ -112,170 +107,137 @@ export function JoinScreen({
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't cancel that request.");
-    } finally {
-      setCancelling(false);
     }
   }
 
+  let body;
   if (loading) {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title="Join a class" onBack={onBack} />
-          <Loading label="Looking up the class…" />
-        </div>
+    body = (
+      <div className="join-loading">
+        <SkeletonRows count={2} />
       </div>
     );
-  }
-
-  if (!lookup) {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title="Join a class" onBack={onBack} />
-          <ErrorNote>{error || "That class code doesn't work."}</ErrorNote>
-          <p className="helper">Ask your child's teacher for a new link or code.</p>
-        </div>
-      </div>
+  } else if (!lookup) {
+    body = <EmptyState icon="users" title="That code doesn’t work" message={error || "Ask your child's teacher for a new link or code."} />;
+  } else if (membership?.status === "approved") {
+    body = (
+      <EmptyState
+        icon="check-circle"
+        title={lookup.name}
+        message="You're already in this class."
+        actions={<Button onClick={() => onOpenClass(lookup.id)}>Open class</Button>}
+      />
     );
-  }
-
-  if (membership?.status === "approved") {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title={lookup.name} onBack={onBack} />
-          <p>You're already in this class.</p>
-          <button type="button" className="primary-btn" onClick={() => onOpenClass(lookup.id)}>
-            Open {lookup.name}
-          </button>
-        </div>
-      </div>
+  } else if (result?.pending || membership?.status === "pending") {
+    const children = names.map((name) => name.trim()).filter(Boolean);
+    body = (
+      <>
+        <EmptyState
+          icon="clock"
+          title="Waiting for approval"
+          message={`The admin of ${lookup.name} will let you in soon. You'll get an email when you're approved.`}
+          actions={
+            <>
+              <Button kind="gray" onClick={refresh}>
+                Check again
+              </Button>
+              <Button kind="text" destructive onClick={() => setConfirmCancel(true)}>
+                Cancel request
+              </Button>
+            </>
+          }
+        />
+        {(parentName.trim() || children.length > 0) && (
+          <Section header="Your request" footer={error || undefined} error={Boolean(error)}>
+            {parentName.trim() && <Row title="Your name" trailing={parentName.trim()} />}
+            {children.length > 0 && <Row title={children.length === 1 ? "Child" : "Children"} trailing={children.join(", ")} />}
+          </Section>
+        )}
+      </>
     );
-  }
-
-  if (result?.pending || membership?.status === "pending") {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title={lookup.name} onBack={onBack} />
-          <div className="pending-card">
-            <span className="pending-icon" aria-hidden="true">
-              ⏳
-            </span>
-            <h2>Waiting for approval</h2>
-            <p>
-              An admin of <strong>{lookup.name}</strong> will review your request. You'll get an email when
-              you're approved.
-            </p>
-            {(parentName.trim() || names.some((name) => name.trim())) && (
-              <dl className="pending-summary">
-                {parentName.trim() && (
-                  <>
-                    <dt>Your name</dt>
-                    <dd>{parentName.trim()}</dd>
-                  </>
-                )}
-                {names.some((name) => name.trim()) && (
-                  <>
-                    <dt>{names.filter((name) => name.trim()).length === 1 ? "Child" : "Children"}</dt>
-                    <dd>{names.map((name) => name.trim()).filter(Boolean).join(", ")}</dd>
-                  </>
-                )}
-              </dl>
-            )}
-            <ErrorNote>{error}</ErrorNote>
-            <button type="button" className="secondary-btn" onClick={refresh}>
-              Check again
-            </button>
-            <button type="button" className="link-btn danger" disabled={cancelling} onClick={() => void cancelRequest()}>
-              {cancelling ? "Cancelling…" : "Cancel request"}
-            </button>
+  } else if (!lookup.accepting) {
+    body = <EmptyState icon="lock" title="This class isn't taking new families" message="The admin may have paused joining or archived the class." />;
+  } else {
+    body = (
+      <>
+        <div className="join-card">
+          <h2>{lookup.name}</h2>
+          <p>You've been invited to join</p>
+          {lookup.description && <p className="join-description">{lookup.description}</p>}
+          <p className="join-mode">{lookup.joinMode === "open" ? "Anyone with this code can join." : "A class admin reviews each request."}</p>
+        </div>
+        {!token ? (
+          <div className="join-actions">
+            <ButtonStack>
+              <Button block onClick={onNeedAuth}>
+                Sign in to join
+              </Button>
+              <Button kind="tinted" block onClick={onNeedAuth}>
+                Create account
+              </Button>
+            </ButtonStack>
+            <p className="join-note">Parents hold the account. Your child's name is only visible to this class.</p>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!lookup.accepting) {
-    return (
-      <div className="app feature-app">
-        <div className="screen">
-          <ScreenHeader title={lookup.name} onBack={onBack} />
-          <EmptyNote
-            title="This class isn't taking new families"
-            body="The admin may have paused joining or archived the class."
-          />
-        </div>
-      </div>
+        ) : (
+          <>
+            <Section header="Who is joining?" footer={error || "Only this class sees your child's name. It never appears on public pages."} error={Boolean(error)}>
+              <TextRow label="Your name" value={parentName} onChange={setParentName} placeholder="e.g. Alex" maxLength={80} autoComplete="name" enterKeyHint="next" />
+              {names.map((name, index) => (
+                <TextRow
+                  key={index}
+                  label={`Child ${index + 1}`}
+                  value={name}
+                  onChange={(value) => setNames((current) => current.map((item, i) => (i === index ? value : item)))}
+                  placeholder="e.g. Mia"
+                  maxLength={60}
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  error={Boolean(error) && index === 0 && !name.trim()}
+                />
+              ))}
+              {names.length < 5 && (
+                <li className="ui-row-item">
+                  <div className="ui-row">
+                    <Button kind="text" icon="plus" onClick={() => setNames((current) => [...current, ""])}>
+                      Add another child
+                    </Button>
+                  </div>
+                </li>
+              )}
+            </Section>
+            <div className="join-actions">
+              <Button block busy={joining} onClick={() => void join()}>
+                {lookup.joinMode === "open" ? "Join class" : "Request to join"}
+              </Button>
+            </div>
+          </>
+        )}
+      </>
     );
   }
 
   return (
-    <div className="app feature-app">
-      <div className="screen">
-        <ScreenHeader
-          title={lookup.name}
-          subtitle={lookup.joinMode === "open" ? "Anyone with this code can join." : "A class admin reviews each request."}
-          onBack={onBack}
+    <div className="join ui-root">
+      <PushedNavBar title="Join a Class" onBack={onBack} />
+      {body}
+      {confirmCancel && (
+        <Alert
+          title="Cancel your request?"
+          message="You can ask to join again later with the same code."
+          onDismiss={() => setConfirmCancel(false)}
+          actions={[
+            { label: "Keep it", kind: "gray", onClick: () => setConfirmCancel(false) },
+            {
+              label: "Cancel request",
+              kind: "danger",
+              onClick: () => {
+                setConfirmCancel(false);
+                void cancelRequest();
+              },
+            },
+          ]}
         />
-        {lookup.description && <p className="feature-lede">{lookup.description}</p>}
-
-        {!token ? (
-          <>
-            <div className="signin-gate compact">
-              <h2>Sign in to join</h2>
-              <p>Parents hold the account. Your child's name is only visible to this class.</p>
-              <button type="button" className="primary-btn" onClick={onNeedAuth}>
-                Sign in or create an account
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="feature-card">
-            <h2>Who is joining?</h2>
-            <p className="helper">
-              Use your own name so the class admin knows who is asking, then add your child's first name or a
-              nickname. Only this class can see the child's name, and it never appears on public pages.
-            </p>
-            <label className="field">
-              <span>Your name</span>
-              <input
-                type="text"
-                value={parentName}
-                maxLength={80}
-                autoComplete="name"
-                onChange={(event) => setParentName(event.target.value)}
-                placeholder="e.g. Alex"
-              />
-            </label>
-            {names.map((name, index) => (
-              <label key={index} className="field">
-                <span>Child {index + 1}</span>
-                <input
-                  type="text"
-                  value={name}
-                  maxLength={60}
-                  autoComplete="off"
-                  onChange={(event) =>
-                    setNames((current) => current.map((value, i) => (i === index ? event.target.value : value)))
-                  }
-                  placeholder="e.g. Mia"
-                />
-              </label>
-            ))}
-            {names.length < 5 && (
-              <button type="button" className="link-btn" onClick={() => setNames((current) => [...current, ""])}>
-                + Add another child
-              </button>
-            )}
-            <ErrorNote>{error}</ErrorNote>
-            <button type="button" className="primary-btn" disabled={joining} onClick={() => void join()}>
-              {joining ? "Joining…" : lookup.joinMode === "open" ? "Join class" : "Request to join"}
-            </button>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

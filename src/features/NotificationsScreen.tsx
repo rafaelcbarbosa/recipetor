@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch, type Notification } from "../lib/api";
-import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
-import { Icon } from "../ui/Icon";
+import { groupByDay, timeAgo } from "../lib/time";
+import { Button, EmptyState, Icon, PullToRefresh, PushedNavBar, Section, SkeletonRows, type IconName } from "../ui";
 
 const LABELS: Record<string, string> = {
   join_request: "New request to join",
@@ -13,6 +13,21 @@ const LABELS: Record<string, string> = {
   class_created: "Class created",
 };
 
+function iconFor(type: string): IconName {
+  if (type === "join_request") return "user-plus";
+  if (type.includes("declined") || type.includes("removed")) return "mail";
+  return "check-circle";
+}
+
+function describe(item: Notification) {
+  const className = String(item.payload?.className ?? "");
+  const parent = typeof item.payload?.parentName === "string" ? item.payload.parentName : "";
+  const message = typeof item.payload?.message === "string" ? item.payload.message : "";
+  const label = LABELS[item.type] ?? "Class update";
+  return [label, className && `in ${className}`, parent && `· ${parent}`, message && `· ${message}`].filter(Boolean).join(" ");
+}
+
+/** Notifications (DESIGN.md 4.12): grouped by day, unread dot, Mark all read. */
 export function NotificationsScreen({
   token,
   onBack,
@@ -22,72 +37,82 @@ export function NotificationsScreen({
   onBack: () => void;
   onOpenClass: (classId: string) => void;
 }) {
-  const [items, setItems] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Notification[] | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    apiFetch<{ notifications: Notification[] }>("/api/notifications", { token })
-      .then((data) => setItems(data.notifications))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ notifications: Notification[] }>("/api/notifications", { token });
+      setItems(data.notifications);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load notifications.");
+      setItems((current) => current ?? []);
+    }
   }, [token]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function markAll() {
     try {
       await apiFetch("/api/notifications/read", { method: "POST", token, body: JSON.stringify({}) });
-      setItems((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })));
+      setItems((current) => current?.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })) ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't mark notifications read.");
     }
   }
 
+  const unread = items?.some((item) => !item.readAt) ?? false;
+
   return (
-    <div className="app feature-app">
-      <div className="screen">
-        <ScreenHeader
-          title="Notifications"
-          onBack={onBack}
-          action={
-            items.some((item) => !item.readAt) ? (
-              <button type="button" className="link-btn" onClick={() => void markAll()}>
-                Read all
-              </button>
-            ) : undefined
-          }
-        />
-        <ErrorNote>{error}</ErrorNote>
-        {loading ? (
-          <Loading />
-        ) : items.length === 0 ? (
-          <EmptyNote title="All caught up" body="Class requests and approvals show up here." />
-        ) : (
-          <div className="group">
-            {items.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className={`notification-row${item.readAt ? "" : " unread"}`}
-                onClick={() => item.classId && onOpenClass(item.classId)}
-              >
-                <span className="notification-icon" aria-hidden="true">
-                  <Icon name={item.type === "join_request" ? "user-plus" : item.type.includes("declined") ? "mail" : "check-circle"} size={20} />
-                </span>
-                <span className="class-row-text">
-                  <span className="class-row-title">{LABELS[item.type] ?? "Class update"}</span>
-                  <span className="class-row-sub">
-                    {String(item.payload?.className ?? "")}
-                    {(item.payload?.parentName as string) ? ` · ${item.payload.parentName}` : ""}
-                    {item.payload?.message ? ` · ${item.payload.message}` : ""}
+    <div className="notifications ui-root">
+      <PushedNavBar
+        title="Notifications"
+        onBack={onBack}
+        trailing={
+          unread ? (
+            <Button kind="text" main onClick={() => void markAll()}>
+              Mark all read
+            </Button>
+          ) : undefined
+        }
+      />
+      <PullToRefresh onRefresh={load} />
+      {error && <p className="ui-section-footer is-error notifications-error" role="alert">{error}</p>}
+      {items === null ? (
+        <div className="notifications-loading">
+          <SkeletonRows count={4} />
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState icon="bell" title="You're all caught up" message="Class requests and approvals show up here." />
+      ) : (
+        groupByDay(items, (item) => item.createdAt).map((group) => (
+          <Section key={group.label} header={group.label}>
+            {group.items.map((item) => (
+              <li className="ui-row-item" key={item.id}>
+                <button
+                  type="button"
+                  className={`ui-row ui-press has-leading notification-row-v2${item.readAt ? "" : " is-unread"}`}
+                  onClick={() => item.classId && onOpenClass(item.classId)}
+                  disabled={!item.classId}
+                >
+                  {!item.readAt && <span className="notification-dot" aria-label="Unread" />}
+                  <span className="ui-row-tile">
+                    <Icon name={iconFor(item.type)} size={20} />
                   </span>
-                  <span className="helper">{new Date(item.createdAt).toLocaleString()}</span>
-                </span>
-                {!item.readAt && <span className="unread-dot" aria-label="Unread" />}
-              </button>
+                  <span className="ui-row-text">
+                    <span className="notification-title">{describe(item)}</span>
+                    <span className="notification-time">{timeAgo(item.createdAt)}</span>
+                  </span>
+                  {item.classId && <Icon name="chevron-right" size={14} className="ui-row-chevron" />}
+                </button>
+              </li>
             ))}
-          </div>
-        )}
-      </div>
+          </Section>
+        ))
+      )}
     </div>
   );
 }
