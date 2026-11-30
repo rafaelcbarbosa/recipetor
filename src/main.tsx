@@ -4,9 +4,22 @@ import "./styles/tokens.css";
 import "./styles/type.css";
 import App from "./App";
 
+// Developer gallery of the v2 building blocks: open any page with #/ui (not linked from the app).
+const Gallery = React.lazy(() => import("./ui/Gallery"));
+const showGallery = window.location.hash === "#/ui";
+window.addEventListener("hashchange", () => {
+  if ((window.location.hash === "#/ui") !== showGallery) window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    {showGallery ? (
+      <React.Suspense fallback={null}>
+        <Gallery />
+      </React.Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );
 
