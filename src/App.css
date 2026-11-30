@@ -1483,14 +1483,6 @@ button.queue-row {
   font-weight: 600;
 }
 
-.account-email {
-  overflow: hidden;
-  color: var(--label) !important;
-  font-size: var(--fs-body) !important; line-height: var(--lh-body) !important; letter-spacing: var(--ls-body) !important;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .sheet-actions {
   display: flex;
