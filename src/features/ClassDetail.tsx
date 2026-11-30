@@ -11,6 +11,7 @@ import {
 } from "../lib/api";
 import { compressPhoto } from "../lib/photo";
 import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Icon } from "../ui/Icon";
 
 type Detail = {
   class: ClassSummary;
@@ -180,7 +181,7 @@ export function ClassDetailScreen({
           action={
             isAdmin ? (
               <button type="button" className="round-btn" aria-label="Class settings" onClick={() => setTab("settings")}>
-                ⚙
+                <Icon name="settings" size={20} />
               </button>
             ) : undefined
           }
@@ -377,7 +378,7 @@ function CookAlongTab({
                 </span>
               </span>
               <span aria-hidden="true" className="chev">
-                ›
+                <Icon name="chevron-right" size={20} />
               </span>
             </button>
           ))}
@@ -450,7 +451,7 @@ function CookAlongDetail({
             <p className="helper">{cookAlong.prompt || "Share what your family cooked."}</p>
           </div>
           <button type="button" className="round-btn" aria-label="Close" onClick={onClose}>
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </div>
         <ErrorNote>{error}</ErrorNote>
@@ -471,7 +472,7 @@ function CookAlongDetail({
                   <img src={post.photoUrl} alt={`${post.childName}'s dish`} loading="lazy" />
                 ) : (
                   <div className="post-placeholder" aria-hidden="true">
-                    🍽
+                    <Icon name="utensils" size={28} />
                   </div>
                 )}
                 <div className="post-body">
@@ -596,7 +597,7 @@ function PostSheet({
         <div className="sheet-head">
           <h2 id="post-title">Share a cook</h2>
           <button type="button" className="round-btn" aria-label="Close" onClick={onClose}>
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </div>
         <ErrorNote>{error}</ErrorNote>
@@ -666,7 +667,7 @@ function PostSheet({
             </button>
           ) : (
             <button type="button" className="photo-picker" onClick={() => fileRef.current?.click()}>
-              📷 Take or choose a photo
+              <Icon name="camera" size={20} /> Take or choose a photo
             </button>
           )}
         </div>
@@ -736,7 +737,7 @@ function CookAlongForm({
         <div className="sheet-head">
           <h2 id="cook-along-form-title">New Cook-Along</h2>
           <button type="button" className="round-btn" aria-label="Close" onClick={onClose}>
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </div>
         <ErrorNote>{error}</ErrorNote>
@@ -820,7 +821,7 @@ function GalleryTab({
               <img src={post.photoUrl} alt={`${post.childName}'s dish`} loading="lazy" />
             ) : (
               <div className="post-placeholder" aria-hidden="true">
-                🍽
+                <Icon name="utensils" size={28} />
               </div>
             )}
             <figcaption>
@@ -874,7 +875,7 @@ function PresentationMode({ posts, onClose }: { posts: ClassPost[]; onClose: () 
           <img src={post.photoUrl} alt={`${post.childName}'s dish`} />
         ) : (
           <div className="post-placeholder" aria-hidden="true">
-            🍽
+            <Icon name="utensils" size={28} />
           </div>
         )}
       </div>
@@ -885,7 +886,7 @@ function PresentationMode({ posts, onClose }: { posts: ClassPost[]; onClose: () 
       </div>
       <div className="presentation-controls">
         <button type="button" className="round-btn" aria-label="Previous" onClick={() => setIndex((v) => Math.max(0, v - 1))}>
-          ‹
+          <Icon name="chevron-left" size={20} />
         </button>
         <span>
           {index + 1} / {posts.length}
@@ -896,10 +897,10 @@ function PresentationMode({ posts, onClose }: { posts: ClassPost[]; onClose: () 
           aria-label="Next"
           onClick={() => setIndex((v) => Math.min(posts.length - 1, v + 1))}
         >
-          ›
+          <Icon name="chevron-right" size={20} />
         </button>
         <button type="button" className="round-btn" aria-label="Close" onClick={onClose}>
-          ✕
+          <Icon name="x" size={20} />
         </button>
       </div>
     </div>
@@ -935,7 +936,7 @@ function CookbookView({ classId, token, onClose }: { classId: string; token: str
     <div className="cookbook-overlay">
       <div className="cookbook-toolbar">
         <button type="button" className="round-btn" aria-label="Close cookbook" onClick={onClose}>
-          ✕
+          <Icon name="x" size={20} />
         </button>
         <button type="button" className="primary-btn" onClick={() => window.print()}>
           Print or save PDF

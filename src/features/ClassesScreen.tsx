@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
 import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Icon } from "../ui/Icon";
 
 export function ClassesScreen({
   token,
@@ -87,7 +88,7 @@ export function ClassesScreen({
           <ScreenHeader title="Classes" onBack={onBack} />
           <div className="signin-gate">
             <span className="signin-gate-icon" aria-hidden="true">
-              🍳
+              <Icon name="users" size={28} />
             </span>
             <h2>Cook together</h2>
             <p>Sign in to join a class, share a Cook-Along photo, and keep a class cookbook.</p>
@@ -105,7 +106,7 @@ export function ClassesScreen({
           onBack={onBack}
           action={
             <button type="button" className="round-btn bell-btn" aria-label="Notifications" onClick={onOpenNotifications}>
-              <span aria-hidden="true">🔔</span>
+              <Icon name="bell" size={20} />
               {unread > 0 && <span className="badge-dot">{unread > 9 ? "9+" : unread}</span>}
             </button>
           }
@@ -154,7 +155,7 @@ export function ClassesScreen({
                   <span className="pill-count">{item.pendingApprovals} to review</span>
                 )}
                 <span aria-hidden="true" className="chev">
-                  ›
+                  <Icon name="chevron-right" size={20} />
                 </span>
               </button>
             ))}
@@ -178,7 +179,7 @@ export function ClassesScreen({
             <div className="sheet-head">
               <h2 id="create-class-title">Create a class</h2>
               <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowCreate(false)}>
-                ✕
+                <Icon name="x" size={20} />
               </button>
             </div>
             <label className="field">
@@ -231,7 +232,7 @@ export function ClassesScreen({
             <div className="sheet-head">
               <h2 id="join-class-title">Join a class</h2>
               <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowJoin(false)}>
-                ✕
+                <Icon name="x" size={20} />
               </button>
             </div>
             <label className="field">

@@ -57,7 +57,9 @@ Semantic tokens only. Values follow Apple's system colors, using Apple's *increa
 | `--green` | `#248A3D` | `#30D158` | Success, "connected", protein bar |
 | `--red` | `#D70015` | `#FF453A` | Destructive actions, errors, badges |
 | `--indigo` | `#5856D6` | `#5E5CE6` | Fat bar |
-| `--scrim` | `rgba(0,0,0,.35)` | `rgba(0,0,0,.55)` | Dim behind sheets and alerts |
+| `--scrim` | `rgba(0,0,0,.35)` | `rgba(0,0,0,.55)` | Dim behind sheets and alerts, and behind labels laid over photos |
+| `--media-bg` | `#000000` | `#000000` | Full-screen photo viewer and Presentation mode |
+| `--on-media` | `#FFFFFF` | `#FFFFFF` | Text and icons on `--media-bg`, on photos, and on `--red` badges |
 
 The single accent is orange: it is food-friendly and it is an iOS system color. Never use `--tint` (`#FF9500`) for text on light backgrounds (it is 2.2:1).
 
@@ -114,7 +116,8 @@ Font stack: `-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, s
 | `--r-media` | 12 | Thumbnails and in-row images |
 | `--r-sheet` | 34 | Sheet top corners, alerts, menus (menus use 20) |
 | `--r-field` | 12 | Multiline text areas |
-| capsule | height / 2 | Buttons, chips, search field, segmented control, tab bar, steppers, progress bars |
+| `--r-menu` | 20 | Pull-down menus |
+| `--r-capsule` | 999 (height / 2) | Buttons, chips, search field, segmented control, tab bar, steppers, progress bars, circles |
 
 Nothing else: no 2, 9, 11, 14, 18 or 26 px radii. Where the browser supports it, use `corner-shape: squircle` for continuous (Apple-style) corners. It is an enhancement only.
 
@@ -136,7 +139,7 @@ Used only for things that float over content: nav bar on scroll, tab bar, toolba
 
 ### 2.7 Icons
 
-- SF Symbols may not be used on the web (Apple's license limits them to apps on Apple platforms). Use **Lucide** at stroke **1.75**, round caps and joins. It is the closest match to SF Symbols "regular".
+- SF Symbols may not be used on the web (Apple's license limits them to apps on Apple platforms). Use **Lucide** at stroke **1.75**, round caps and joins. It is the closest match to SF Symbols "regular". The paths are copied into `src/ui/Icon.tsx` (ISC license), so the server build needs no extra package; add new icons there.
 - Sizes: 17 (inline with text, e.g. search), 20 (toolbar buttons), 24 (tab bar, row leading icons), 28+ only in empty states.
 - Filled variants only for selected state: favorited heart, filled stars, selected tab icon.
 - **No emoji as icons.** Emoji are fine inside user content.

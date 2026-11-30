@@ -60,7 +60,7 @@ The 11 text styles (DESIGN.md 2.2) become utility classes (`.t-large-title`, `.t
 ### Step 1: Foundations
 - Add `tokens.css` and `type.css`; import them first. Remove the v1 tokens (`--ink`, `--muted`, `--canvas`, `--hairline`, `--tomato*`, `--butter`, `--herb`, `--field`, `--tint-active`) and every hard-coded color, font size and radius in `src/App.css`, mapping each to a v2 token or text style.
 - Dark mode via `prefers-color-scheme`; two `theme-color` metas (DESIGN.md 2.1).
-- Icons: add Lucide (`npm install lucide-react`), stroke 1.75. Replace every emoji used as an icon (DESIGN.md 2.7).
+- Icons: Lucide paths copied into `src/ui/Icon.tsx`, stroke 1.75 (the server's auto-pull does not run `npm install`, so no new packages). Replace every emoji used as an icon (DESIGN.md 2.7).
 - Accessibility basics: `:focus-visible` ring, `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more` (DESIGN.md 8).
 - Done when: the app still works on the old layout, but every screen uses only v2 tokens and text styles, in light and dark mode. `grep` finds no hex colors outside `tokens.css`.
 

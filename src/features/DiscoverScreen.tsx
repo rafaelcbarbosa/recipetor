@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
 import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Icon } from "../ui/Icon";
 
 type PublicSummary = Pick<
   PublicRecipe,
@@ -80,7 +81,7 @@ export function DiscoverScreen({
         )}
 
         <div className="search">
-          <span aria-hidden="true">🔍</span>
+          <Icon name="search" size={17} />
           <label className="sr-only" htmlFor="discover-search">
             Search public recipes
           </label>
@@ -111,7 +112,7 @@ export function DiscoverScreen({
                     <img src={recipe.imageUrl} alt="" loading="lazy" />
                   ) : (
                     <span className="discover-placeholder" aria-hidden="true">
-                      🥘
+                      <Icon name="soup" size={48} />
                     </span>
                   )}
                   <span className="discover-title">{recipe.title}</span>

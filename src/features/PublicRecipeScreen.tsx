@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
 import { ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Icon } from "../ui/Icon";
 
 const REPORT_REASONS = [
   ["inappropriate", "Inappropriate content"],
@@ -118,7 +119,7 @@ export function PublicRecipeScreen({
           <img className="public-hero" src={recipe.imageUrl} alt={recipe.title} />
         ) : (
           <div className="public-hero placeholder" aria-hidden="true">
-            🥘
+            <Icon name="soup" size={48} />
           </div>
         )}
         <h1 className="public-title">{recipe.title}</h1>
@@ -164,16 +165,16 @@ export function PublicRecipeScreen({
 
         <div className="feature-actions">
           <button type="button" className={`primary-btn${recipe.isFavorite ? " is-saved" : ""}`} onClick={() => void toggleFavorite()}>
-            {recipe.isFavorite ? "♥ Saved" : "♡ Save recipe"}
+            <Icon name="heart" size={20} filled={recipe.isFavorite} /> {recipe.isFavorite ? "Saved" : "Save recipe"}
           </button>
           {recipe.baseServings ? (
             <span className="servings-stepper">
               <button type="button" className="round-btn" aria-label="Fewer servings" onClick={() => setServings((v) => Math.max(1, (v ?? 1) - 1))}>
-                −
+                <Icon name="minus" size={17} />
               </button>
               <span>{servings ?? recipe.baseServings}</span>
               <button type="button" className="round-btn" aria-label="More servings" onClick={() => setServings((v) => Math.min(50, (v ?? 1) + 1))}>
-                +
+                <Icon name="plus" size={17} />
               </button>
             </span>
           ) : null}
@@ -243,7 +244,7 @@ export function PublicRecipeScreen({
             <div className="sheet-head">
               <h2 id="report-title">Report recipe</h2>
               <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowReport(false)}>
-                ✕
+                <Icon name="x" size={20} />
               </button>
             </div>
             {REPORT_REASONS.map(([value, label]) => (

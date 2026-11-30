@@ -1,0 +1,81 @@
+/* Design v2 tokens (DESIGN.md 2.1, 2.5, 2.6). The only place colors live. */
+:root {
+  color-scheme: light dark;
+
+  /* 2.1 Color */
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-2: #F2F2F7;
+  --label: #000000;
+  --label-2: #6C6C70;
+  --label-3: rgba(60, 60, 67, 0.30);
+  --separator: rgba(60, 60, 67, 0.29);
+  --fill: rgba(118, 118, 128, 0.12);
+  --tint: #FF9500;
+  --tint-text: #C93400;
+  --on-tint: #FFFFFF;
+  --tint-soft: rgba(255, 149, 0, 0.15);
+  --green: #248A3D;
+  --red: #D70015;
+  --indigo: #5856D6;
+  --scrim: rgba(0, 0, 0, 0.35);
+  --media-bg: #000000;
+  --on-media: #FFFFFF;
+
+  /* 2.5 Shape */
+  --r-group: 24px;
+  --r-media: 12px;
+  --r-sheet: 34px;
+  --r-field: 12px;
+  --r-menu: 20px;
+  --r-capsule: 999px;
+
+  /* 2.6 Materials */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-blur: saturate(180%) blur(24px);
+  --glass-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --hero-shade: linear-gradient(rgba(0, 0, 0, 0.35), transparent);
+
+  /* 2.2 Fonts */
+  --font: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-rounded: ui-rounded, -apple-system, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1C1C1E;
+    --surface-2: #2C2C2E;
+    --label: #FFFFFF;
+    --label-2: #AEAEB2;
+    --label-3: rgba(235, 235, 245, 0.30);
+    --separator: rgba(84, 84, 88, 0.65);
+    --fill: rgba(118, 118, 128, 0.24);
+    --tint: #FF9F0A;
+    --tint-text: #FF9F0A;
+    --on-tint: #000000;
+    --tint-soft: rgba(255, 159, 10, 0.20);
+    --green: #30D158;
+    --red: #FF453A;
+    --indigo: #5E5CE6;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --glass-bg: rgba(30, 30, 32, 0.62);
+    --glass-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Accessibility (DESIGN.md 2.6, 8) */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--surface);
+    --glass-blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --label-2: var(--label);
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type Notification } from "../lib/api";
 import { EmptyNote, ErrorNote, Loading, ScreenHeader } from "./ui";
+import { Icon } from "../ui/Icon";
 
 const LABELS: Record<string, string> = {
   join_request: "New request to join",
@@ -70,7 +71,7 @@ export function NotificationsScreen({
                 onClick={() => item.classId && onOpenClass(item.classId)}
               >
                 <span className="notification-icon" aria-hidden="true">
-                  {item.type === "join_request" ? "🙋" : item.type.includes("declined") ? "✉️" : "✅"}
+                  <Icon name={item.type === "join_request" ? "user-plus" : item.type.includes("declined") ? "mail" : "check-circle"} size={20} />
                 </span>
                 <span className="class-row-text">
                   <span className="class-row-title">{LABELS[item.type] ?? "Class update"}</span>

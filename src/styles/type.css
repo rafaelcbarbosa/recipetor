@@ -1,0 +1,35 @@
+/* Design v2 text styles (DESIGN.md 2.2). The only 11 text styles. 16 px root, sizes in rem. */
+:root {
+  --fs-large: 2.125rem;    --lh-large: 2.5625rem;   --ls-large: 0.37px;     /* Large Title 34/41 700 */
+  --fs-title1: 1.75rem;    --lh-title1: 2.125rem;   --ls-title1: 0.36px;    /* Title 1 28/34 700 */
+  --fs-title2: 1.375rem;   --lh-title2: 1.75rem;    --ls-title2: 0.35px;    /* Title 2 22/28 700 */
+  --fs-title3: 1.25rem;    --lh-title3: 1.5625rem;  --ls-title3: 0.38px;    /* Title 3 20/25 600 */
+  --fs-headline: 1.0625rem; --lh-headline: 1.375rem; --ls-headline: -0.43px; /* Headline 17/22 600 */
+  --fs-body: 1.0625rem;    --lh-body: 1.375rem;     --ls-body: -0.43px;     /* Body 17/22 400 */
+  --fs-callout: 1rem;      --lh-callout: 1.3125rem; --ls-callout: -0.31px;  /* Callout 16/21 400 */
+  --fs-subhead: 0.9375rem; --lh-subhead: 1.25rem;   --ls-subhead: -0.23px;  /* Subheadline 15/20 400 */
+  --fs-footnote: 0.8125rem; --lh-footnote: 1.125rem; --ls-footnote: -0.08px; /* Footnote 13/18 400 */
+  --fs-caption1: 0.75rem;  --lh-caption1: 1rem;     --ls-caption1: 0;       /* Caption 1 12/16 400 */
+  --fs-caption2: 0.6875rem; --lh-caption2: 0.8125rem; --ls-caption2: 0.07px; /* Caption 2 11/13 500 */
+  --fs-tab: 0.625rem;      --lh-tab: 0.75rem;       --ls-tab: 0.07px;       /* Tab-bar label 10/12 500 (3.1) */
+}
+
+body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  letter-spacing: var(--ls-body);
+}
+
+/* Utility classes for new components. */
+.t-large-title { font-size: var(--fs-large); line-height: var(--lh-large); letter-spacing: var(--ls-large); font-weight: 700; }
+.t-title1 { font-size: var(--fs-title1); line-height: var(--lh-title1); letter-spacing: var(--ls-title1); font-weight: 700; }
+.t-title2 { font-size: var(--fs-title2); line-height: var(--lh-title2); letter-spacing: var(--ls-title2); font-weight: 700; }
+.t-title3 { font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600; }
+.t-headline { font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline); font-weight: 600; }
+.t-body { font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body); font-weight: 400; }
+.t-callout { font-size: var(--fs-callout); line-height: var(--lh-callout); letter-spacing: var(--ls-callout); font-weight: 400; }
+.t-subhead { font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead); font-weight: 400; }
+.t-footnote { font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote); font-weight: 400; }
+.t-caption1 { font-size: var(--fs-caption1); line-height: var(--lh-caption1); letter-spacing: var(--ls-caption1); font-weight: 400; }
+.t-caption2 { font-size: var(--fs-caption2); line-height: var(--lh-caption2); letter-spacing: var(--ls-caption2); font-weight: 500; }
+.t-rounded { font-family: var(--font-rounded); font-variant-numeric: tabular-nums; }

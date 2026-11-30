@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../ui/Icon";
 
 export function ScreenHeader({
   title,
@@ -15,7 +16,7 @@ export function ScreenHeader({
     <header className="feature-head">
       {onBack ? (
         <button type="button" className="round-btn" aria-label="Back" onClick={onBack}>
-          <span aria-hidden="true">←</span>
+          <Icon name="chevron-left" size={20} />
         </button>
       ) : (
         <span className="feature-head-spacer" aria-hidden="true" />

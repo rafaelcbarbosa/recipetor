@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
 import { ErrorNote } from "./ui";
+import { Icon } from "../ui/Icon";
 
 export function VisibilitySheet({
   recipeId,
@@ -56,7 +57,7 @@ export function VisibilitySheet({
         <div className="sheet-head">
           <h2 id="visibility-title">Who can see this recipe?</h2>
           <button type="button" className="round-btn" aria-label="Close" onClick={onClose}>
-            ✕
+            <Icon name="x" size={20} />
           </button>
         </div>
         <p className="helper">Only you can change this. Class admins can hide a post but cannot publish your recipe.</p>
@@ -145,7 +146,7 @@ export function CookModeOverlay({
       <div className="cook-mode-top">
         <p>{title}</p>
         <button type="button" className="round-btn" aria-label="Exit cook mode" onClick={onClose}>
-          ✕
+          <Icon name="x" size={20} />
         </button>
       </div>
       <details className="cook-mode-ingredients">

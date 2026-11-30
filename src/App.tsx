@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import "./App.css";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "./units";
 import { useRoute } from "./lib/useRoute";
+import { Icon } from "./ui/Icon";
 import { ClassesScreen } from "./features/ClassesScreen";
 import { ClassDetailScreen } from "./features/ClassDetail";
 import { DiscoverScreen } from "./features/DiscoverScreen";
@@ -202,125 +203,6 @@ function importStageLabel(stage: string) {
     failed: "Extraction failed",
   };
   return labels[stage] ?? "Working";
-}
-
-function Icon({
-  name,
-  size = 24,
-  filled = false,
-  className,
-}: {
-  name: string;
-  size?: number;
-  filled?: boolean;
-  className?: string;
-}) {
-  const paths: Record<string, ReactNode> = {
-    search: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-4-4" />
-      </>
-    ),
-    user: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-      </>
-    ),
-    users: (
-      <>
-        <circle cx="9" cy="8" r="3.6" />
-        <path d="M2.5 20c0-3.4 3.3-5.2 6.5-5.2s6.5 1.8 6.5 5.2" />
-        <path d="M16 5.2a3.4 3.4 0 0 1 0 6.6M18 14.6c2.2.5 3.8 2 3.8 4.4" />
-      </>
-    ),
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    "chevron-right": <path d="M9 5l7 7-7 7" />,
-    "chevron-left": <path d="M15 5l-7 7 7 7" />,
-    "chevrons-up-down": <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />,
-    check: <path d="M5 12.5l4.5 4.5L20 6.5" />,
-    heart: (
-      <path
-        fill={filled ? "currentColor" : "none"}
-        d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.7A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"
-      />
-    ),
-    star: (
-      <path
-        fill={filled ? "currentColor" : "none"}
-        d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"
-      />
-    ),
-    share: <path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />,
-    list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
-    "check-circle": (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M8 12.5l3 3 5-6" />
-      </>
-    ),
-    "alert-circle": (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7.5v5M12 16h.01" />
-      </>
-    ),
-    loader: <path d="M12 3a9 9 0 1 0 9 9" />,
-    "plus-circle": (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v8M8 12h8" />
-      </>
-    ),
-    "book-open": (
-      <>
-        <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
-        <path d="M5 17a3 3 0 0 1 3-3h11" />
-      </>
-    ),
-    soup: (
-      <>
-        <path d="M4 11h16a8 8 0 0 1-16 0z" />
-        <path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3" />
-      </>
-    ),
-    x: <path d="M18 6 6 18M6 6l12 12" />,
-    pencil: (
-      <>
-        <path d="M12 20h9" />
-        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-      </>
-    ),
-    link: (
-      <>
-        <path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.71" />
-        <path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.71-1.71" />
-      </>
-    ),
-  };
-
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      {paths[name]}
-    </svg>
-  );
 }
 
 function TopBar({
@@ -2057,15 +1939,16 @@ function App() {
       <div className="detail-tools">
         {detail.canEdit && (
           <button type="button" className="tool-btn" onClick={() => setShowVisibility(true)}>
-            {detail.visibility === "public"
-              ? "🌍 Public"
-              : detail.visibility === "class"
-                ? "🏫 Class only"
-                : "🔒 Private"}
+            <Icon
+              name={detail.visibility === "public" ? "globe" : detail.visibility === "class" ? "users" : "lock"}
+              size={17}
+            />
+            {detail.visibility === "public" ? "Public" : detail.visibility === "class" ? "Class only" : "Private"}
           </button>
         )}
         <button type="button" className="tool-btn" onClick={() => setShowCookMode(true)}>
-          👩‍🍳 Cook mode
+          <Icon name="chef-hat" size={17} />
+          Cook mode
         </button>
       </div>
 
@@ -2154,13 +2037,13 @@ function App() {
               aria-label="Fewer servings"
               onClick={() => setServings(Math.max(1, detailServings - 1))}
             >
-              −
+              <Icon name="minus" size={17} />
             </button>
             <span>
               {detailServings} {pluralize(detailServings, "serving")}
             </span>
             <button type="button" aria-label="More servings" onClick={() => setServings(detailServings + 1)}>
-              +
+              <Icon name="plus" size={17} />
             </button>
           </div>
         </div>
@@ -2535,7 +2418,8 @@ function App() {
       />
 
       <button type="button" className="feature-banner" onClick={() => navigate("/discover")}>
-        🌍 Discover recipes shared by other families
+        <Icon name="compass" size={20} />
+        Discover recipes shared by other families
       </button>
 
       {tab === "favorites" && !user ? (
