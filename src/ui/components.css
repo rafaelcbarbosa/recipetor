@@ -59,7 +59,9 @@
 .ui-toolbar-btn.is-confirm { background: var(--tint-text); color: var(--on-tint); box-shadow: none; }
 .ui-toolbar-group { display: inline-flex; align-items: center; height: 44px; border-radius: var(--r-capsule); }
 .ui-toolbar-group > .ui-toolbar-btn { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.ui-toolbar-group > .ui-toolbar-btn + .ui-toolbar-btn { box-shadow: -0.5px 0 0 var(--separator); }
+.ui-toolbar-group > .ui-toolbar-btn + .ui-toolbar-btn::before {
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 0.5px; background: var(--separator);
+}
 .ui-avatar {
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border-radius: var(--r-capsule);
