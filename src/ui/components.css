@@ -491,3 +491,9 @@ html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in;
   html[data-nav]::view-transition-old(root) { animation: ui-fade-out 200ms ease both; }
   html[data-nav]::view-transition-new(root) { animation: ui-fade 200ms ease both; }
 }
+
+/* ---------- Pull to refresh (DESIGN.md 5.3) ---------- */
+.ui-pull {
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  color: var(--label-2); transition: height 200ms cubic-bezier(.32, .72, 0, 1);
+}

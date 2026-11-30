@@ -429,8 +429,9 @@ test("public queue reports positions and hides creators", async () => {
     const anonymousQueue = await (await request(baseUrl, "/api/recipes/import/queue")).json();
     assert.equal(anonymousQueue.jobs.length, 3);
     for (const job of anonymousQueue.jobs) {
-      assert.equal(typeof job.url, "string");
-      assert.match(job.url, /instagram\.com/);
+      // Only unowned jobs (anyone may retry them) keep their full link; others show the short link.
+      assert.equal(job.url, job.id === anonymousJob.id ? "https://www.instagram.com/p/CCC/" : null);
+      assert.equal(job.sourceText, null);
       assert.equal("createdBy" in job, false);
       assert.equal(job.isMine, false);
       assert.match(job.shortUrl, /instagram\.com/);
@@ -456,7 +457,8 @@ test("public queue reports positions and hides creators", async () => {
     const status = await (
       await request(baseUrl, `/api/recipes/import/status/${secondJob.id}`, { token: first.token })
     ).json();
-    assert.equal(typeof status.job.url, "string");
+    assert.equal(status.job.url, null);
+    assert.equal(mine.url, "https://www.instagram.com/p/AAA/");
     assert.equal(status.job.position, 2);
     assert.equal(status.job.isMine, false);
 

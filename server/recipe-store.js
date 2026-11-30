@@ -1086,13 +1086,17 @@ export function createRecipeStore(
   function toPublicJob(row, position, userId, watched = false) {
     const isCreator = Boolean(userId && row.created_by === userId);
     const isText = typeof row.url === "string" && row.url.startsWith(TEXT_JOB_PREFIX);
-    const textPreview = isText && row.source_text
+    const isMine = isCreator || watched;
+    // Others see only the short link (DESIGN.md 4.4). The full link is kept for unowned jobs,
+    // which anyone may retry or enter manually; pasted text stays with its owner and watchers.
+    const canRetry = !row.created_by || row.created_by === userId || watched;
+    const textPreview = isMine && isText && row.source_text
       ? row.source_text.replace(/\s+/g, " ").trim().slice(0, 60)
       : null;
     return {
       id: row.id,
-      url: row.url,
-      sourceText: row.source_text ?? null,
+      url: isMine || canRetry ? row.url : null,
+      sourceText: isMine ? (row.source_text ?? null) : null,
       kind: isText ? "text" : "link",
       textPreview,
       shortUrl: shortenUrl(row.url),
@@ -1102,8 +1106,8 @@ export function createRecipeStore(
       stageLabel: row.stage_label ?? null,
       thumbnailUrl: row.thumbnail_url ?? null,
       position: position ?? null,
-      isMine: isCreator || watched,
-      canRetry: !row.created_by || row.created_by === userId || watched,
+      isMine,
+      canRetry,
       recipeId: row.recipe_id ?? null,
       error: row.error_message ?? null,
       errorMessage: row.error_message ?? null,

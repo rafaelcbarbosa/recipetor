@@ -5,6 +5,7 @@ import { Icon } from "./ui/Icon";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
+import { QueueScreen } from "./features/QueueScreen";
 import {
   checkImportLink,
   emptyIngredient,
@@ -27,6 +28,8 @@ import {
   Section,
   SkeletonRows,
   LargeTitleHeader,
+  PullToRefresh,
+  Toast,
   Segmented,
   Sheet,
   TabBar,
@@ -50,27 +53,7 @@ import {
   type HistoryEntry,
   type Recipe,
 } from "./lib/recipe";
-
-type QueueJob = {
-  id: string;
-  url?: string;
-  kind?: "text" | "link";
-  textPreview?: string | null;
-  shortUrl: string;
-  status: string;
-  stage: string | null;
-  stageLabel?: string | null;
-  thumbnailUrl?: string | null;
-  progress: number;
-  position: number | null;
-  isMine: boolean;
-  canRetry?: boolean;
-  recipeId: string | null;
-  error?: string | null;
-  errorMessage?: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+import { type QueueJob } from "./lib/queue";
 
 type ImportJob = {
   id: string;
@@ -94,7 +77,6 @@ type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
 
 const MEAL_OPTIONS = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack"];
 const DIET_OPTIONS = ["Vegan", "Vegetarian", "Gluten-free", "Low-carb", "Dairy-free", "Pescatarian", "High-protein"];
-const STAGE_LABELS = ["Queued", "Fetching", "Extracting", "Saving"];
 const REQUEST_TIMEOUT_MS = 20_000;
 const RECIPE_TEXT_MAX_CHARS = 12_000;
 const QUEUE_POLL_MS = 2000;
@@ -137,41 +119,6 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
     stepJobs: (recipe.stepJobs ?? []).join("\n"),
     links: recipe.sourceUrls ?? [],
   };
-}
-
-function jobStageIndex(job: Pick<QueueJob, "status" | "stage">) {
-  if (job.status === "completed") return STAGE_LABELS.length;
-  switch (job.stage) {
-    case "queued":
-      return 0;
-    case "fetching":
-      return 1;
-    case "extracting":
-      return 2;
-    case "saving":
-      return 3;
-    default:
-      return 0;
-  }
-}
-
-function jobStatusLine(job: QueueJob) {
-  const textJob = job.kind === "text";
-  if (job.stageLabel) return job.stageLabel;
-  if (job.status === "pending") return "Waiting for your turn";
-  if (job.stage === "fetching") return textJob ? "Preparing text" : "Fetching from Instagram";
-  if (job.stage === "saving") return "Saving recipe";
-  return textJob ? "Normalizing recipe" : "Extracting recipe";
-}
-
-function jobRowSubtitle(job: QueueJob) {
-  const textJob = job.kind === "text";
-  const position = job.position ? ` · position ${job.position}` : "";
-  if (job.stageLabel) return `${job.stageLabel}${position}`;
-  if (job.status === "pending") return `Waiting${position}`;
-  if (job.stage === "fetching") return `${textJob ? "Preparing text" : "Fetching recipe"}${position}`;
-  if (job.stage === "saving") return `Saving recipe${position}`;
-  return `${textJob ? "Normalizing recipe" : "Extracting recipe"}${position}`;
 }
 
 function importStageLabel(stage: string) {
@@ -305,6 +252,8 @@ function App() {
   const [verifyEmail, setVerifyEmail] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [notice, setNotice] = useState("");
+  /** A recipe the current toast opens when tapped ("Recipe ready: …"). */
+  const [noticeRecipe, setNoticeRecipe] = useState<Recipe | null>(null);
   const [serverState, setServerState] = useState<ServerState>("checking");
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine);
 
@@ -635,7 +584,10 @@ function App() {
               : [{ ...known, action: "added", createdAt: job.updatedAt }, ...current],
           );
         }
-        if (isNewCompletion && job.isMine) setNotice(`Recipe ready: ${known.title}`);
+        if (isNewCompletion && job.isMine) {
+          setNotice(`Recipe ready: ${known.title}`);
+          setNoticeRecipe(known);
+        }
         continue;
       }
 
@@ -662,7 +614,10 @@ function App() {
                 : [{ ...recipe, action: "added", createdAt: job.updatedAt }, ...current],
             );
           }
-          if (isNewCompletion && job.isMine) setNotice(`Recipe ready: ${recipe.title}`);
+          if (isNewCompletion && job.isMine) {
+            setNotice(`Recipe ready: ${recipe.title}`);
+            setNoticeRecipe(recipe);
+          }
         } catch {
           handledCompletions.current.delete(job.id);
         }
@@ -727,6 +682,20 @@ function App() {
   function patchRecipe(id: string, patch: Partial<Recipe>) {
     setRecipes((current) => current.map((recipe) => (recipe.id === id ? { ...recipe, ...patch } : recipe)));
     setDetail((current) => (current && current.id === id ? { ...current, ...patch } : current));
+  }
+
+  async function refreshLibrary() {
+    try {
+      const response = await apiFetch("/api/recipes");
+      if (response.ok) {
+        const data = (await response.json()) as { recipes?: Recipe[] };
+        setRecipes(data.recipes ?? []);
+        setRecipesLoaded(true);
+      }
+    } catch {
+      // The connection banner explains a failed refresh.
+    }
+    await refreshQueue();
   }
 
   function openBacklog() {
@@ -1612,147 +1581,21 @@ function App() {
       onNeedAuth={() => setAuthMode("login")}
     />
   ) : showQueue ? (
-    <div className="screen queue">
-      <header className="topbar center">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
-          <Icon name="chevron-left" />
-        </button>
-        <h1>Queue</h1>
-        <span className="topbar-spacer" />
-      </header>
-
-      <div className="summary">
-        <span className="summary-icon">
-          <Icon name="list" size={28} />
-        </span>
-        <span>
-          <span className="summary-title">
-            {activeJobs.length} {pluralize(activeJobs.length, "recipe")} in the queue
-          </span>
-          <span className="summary-sub">Processed one at a time, in order.</span>
-        </span>
-      </div>
-
-      {ownJob && (
-        <section>
-          <h2 className="group-head">Your recipe</h2>
-          <div className="group queue-group">
-            <div className="queue-card-top">
-              <span className="queue-url">{ownJob.shortUrl}</span>
-              {ownJob.position != null && <span className="position-badge">#{ownJob.position}</span>}
-            </div>
-            <span className="queue-status">
-              {jobStatusLine(ownJob)}
-              {ownJob.progress != null ? ` · ${ownJob.progress}%` : ""}
-            </span>
-            <div className="progress-bars">
-              {STAGE_LABELS.map((label, index) => (
-                <span key={label} className={index <= jobStageIndex(ownJob) ? "done" : ""} />
-              ))}
-            </div>
-            <div className="progress-labels">
-              {STAGE_LABELS.map((label, index) => (
-                <span key={label} className={index === jobStageIndex(ownJob) ? "current" : ""}>
-                  {label}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section>
-        <h2 className="group-head">All recipes in the queue</h2>
-        <div className="group">
-          {activeJobs.length > 0 ? (
-            activeJobs.map((job) => (
-              <div className="queue-row" key={job.id}>
-                {job.status === "processing" ? (
-                  <Icon name="loader" className="queue-running spinner" />
-                ) : (
-                  <Icon name="clock" className="queue-waiting" />
-                )}
-                <span className="queue-row-text">
-                  <span className="queue-row-title">
-                    <span className="queue-url-text">{job.shortUrl}</span>
-                    {job.kind === "text" && job.textPreview && (
-                      <span className="queue-text-snippet">“{job.textPreview}”</span>
-                    )}
-                    {job.isMine && <span className="you-chip">You</span>}
-                  </span>
-                  <span className="queue-row-sub">{jobRowSubtitle(job)}</span>
-                </span>
-              </div>
-            ))
-          ) : (
-            <p className="empty-inline">Nothing waiting right now.</p>
-          )}
-        </div>
-      </section>
-
-      {failedJobs.length > 0 && (
-        <section>
-          <h2 className="group-head">Couldn’t be extracted</h2>
-          <div className="group">
-            {failedJobs.map((job) => (
-              <div className="queue-row failure-row" key={job.id}>
-                <span className="queue-lead">
-                  {job.thumbnailUrl ? (
-                    <img className="queue-thumb" src={job.thumbnailUrl} alt="" loading="lazy" />
-                  ) : (
-                    <Icon name="alert-circle" className="queue-failed" />
-                  )}
-                </span>
-                <span className="queue-row-text">
-                  <span className="queue-row-title">
-                    {job.url && job.kind !== "text" ? (
-                      <a
-                        className="queue-url-text queue-link"
-                        href={job.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {job.shortUrl}
-                      </a>
-                    ) : (
-                      <span className="queue-url-text">{job.shortUrl}</span>
-                    )}
-                    {job.isMine && <span className="you-chip">You</span>}
-                  </span>
-                  <span className="queue-row-sub">
-                    {job.kind === "text" ? "Couldn’t turn this text into a recipe" : "Couldn’t read this post"}
-                  </span>
-                </span>
-                {job.kind === "text" ? (
-                  job.canRetry && (
-                    <button
-                      type="button"
-                      className="retry-btn manual-entry-btn"
-                      onClick={() =>
-                        setFailureDialog({
-                          jobId: job.id,
-                          title: "Text already tried",
-                          message:
-                            job.errorMessage ?? "The AI could not turn this text into a recipe.",
-                        })
-                      }
-                    >
-                      Try again
-                    </button>
-                  )
-                ) : (
-                  job.canRetry && (
-                    <button type="button" className="retry-btn manual-entry-btn" onClick={() => openManualSheet(job)}>
-                      Enter manually
-                    </button>
-                  )
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
+    <QueueScreen
+      activeJobs={activeJobs}
+      failedJobs={failedJobs}
+      ownJob={ownJob}
+      onBack={() => nav.back()}
+      onRefresh={refreshQueue}
+      onEnterManually={openManualSheet}
+      onRetryText={(job) =>
+        setFailureDialog({
+          jobId: job.id,
+          title: "Text already tried",
+          message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
+        })
+      }
+    />
   ) : showHistory ? (
     <div className="screen sub">
       <header className="topbar center">
@@ -1797,6 +1640,7 @@ function App() {
         }
       />
 
+      <PullToRefresh onRefresh={refreshLibrary} />
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />
 
       <div className="library-show">
@@ -2432,8 +2276,27 @@ function App() {
 
 
       {notice && (
-        <div className="toast" role="status" aria-live="polite">
-          {notice}
+        <div className="ui-root">
+          <Toast
+            icon={/^(couldn|failed|lost|sign in|enter|that|the recipe finished)/i.test(notice) ? "alert-circle" : "check-circle"}
+            onClose={() => {
+              setNotice("");
+              setNoticeRecipe(null);
+            }}
+            onClick={
+              noticeRecipe && notice.startsWith("Recipe ready")
+                ? () => {
+                    const recipe = noticeRecipe;
+                    setNotice("");
+                    setNoticeRecipe(null);
+                    if (route.name !== "library") navigate(TAB_ROOTS.library);
+                    nav.transition("push", () => openRecipe(recipe, showQueue ? "queue" : "library"));
+                  }
+                : undefined
+            }
+          >
+            {notice}
+          </Toast>
         </div>
       )}
     </div>

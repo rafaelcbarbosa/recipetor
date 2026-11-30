@@ -3533,3 +3533,89 @@ a.ui-row.recipe-source {
 .cook-mode-tick {
   color: var(--label-3);
 }
+
+/* ---------- Queue (DESIGN.md 4.4) ---------- */
+.queue-screen {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.queue-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px 32px;
+  padding: 16px;
+  border-radius: var(--r-group);
+  background: var(--surface);
+}
+
+.queue-summary-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-capsule);
+  background: var(--tint-soft);
+  color: var(--tint);
+}
+
+.queue-summary-title {
+  display: block;
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.queue-summary-sub {
+  display: block;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.queue-own {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 16px;
+}
+
+.queue-own-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.queue-own-url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline);
+  font-weight: 600;
+}
+
+.queue-own-status {
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+.queue-lead.is-waiting {
+  color: var(--label-2);
+}
+
+.queue-lead.is-failed {
+  color: var(--red);
+}
+
+.queue-row-url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row-url.is-link {
+  color: var(--tint-text);
+  text-decoration: none;
+}
