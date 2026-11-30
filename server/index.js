@@ -8,6 +8,7 @@ import { createClassRouter } from "./class-routes.js";
 import { createPublicPageHandler } from "./public-page.js";
 import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, useHttpExtractor } from "./http-extractor.js";
 import { validateRecipeResult } from "./recipe-schema.js";
+import { filtersFromParams, matchesRecipe } from "../shared/recipe-filter.js";
 import { createScriptExtractor, isScriptAvailable } from "./script-extractor.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -725,7 +726,9 @@ export function createServer({
     }
     if (pathname === "/api/recipes" && request.method === "GET") {
       const userId = extractUserId(request);
-      return jsonResponse(response, 200, { recipes: store.list(userId, isAdminRequest(request)) });
+      const filters = filtersFromParams(url.searchParams);
+      const recipes = store.list(userId, isAdminRequest(request)).filter((recipe) => matchesRecipe(recipe, filters));
+      return jsonResponse(response, 200, { recipes });
     }
     const singleRecipeMatch = pathname.match(/^\/api\/recipes\/([^/]+)$/);
     if (singleRecipeMatch && request.method === "GET") {

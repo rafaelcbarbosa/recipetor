@@ -279,16 +279,20 @@ export function FilterChip({
   selected,
   onChange,
   multi = true,
+  format = (value) => value,
 }: {
   label: string;
   options: string[];
   selected: string[];
   onChange: (selected: string[]) => void;
   multi?: boolean;
+  /** How a value reads in the menu and on the chip (e.g. "No dairy" for an allergen). */
+  format?: (value: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
-  const shown = selected.length === 0 ? label : selected.length === 1 ? selected[0] : `${selected[0]} +${selected.length - 1}`;
+  const shown =
+    selected.length === 0 ? label : selected.length === 1 ? format(selected[0]) : `${format(selected[0])} +${selected.length - 1}`;
   return (
     <span className="ui-menu-anchor">
       <button
@@ -297,7 +301,7 @@ export function FilterChip({
         className={`ui-chip ui-press${selected.length ? " is-set" : ""}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={selected.length ? `${label}: ${selected.join(", ")}` : label}
+        aria-label={selected.length ? `${label}: ${selected.map(format).join(", ")}` : label}
         onClick={() => setOpen((v) => !v)}
       >
         {shown}
@@ -308,7 +312,7 @@ export function FilterChip({
           anchor={btn.current}
           label={label}
           multi={multi}
-          items={options.map((o) => ({ value: o, label: o, checked: selected.includes(o) }))}
+          items={options.map((o) => ({ value: o, label: format(o), checked: selected.includes(o) }))}
           onSelect={(v) =>
             onChange(
               selected.includes(v) ? selected.filter((s) => s !== v) : multi ? [...selected, v] : [v],

@@ -1,3 +1,4 @@
+import { normalizeAllergenTags } from "./allergens.js";
 const CATEGORIES = new Set(["Breakfast", "Lunch", "Dinner", "Dessert", "Snack", "Other"]);
 const MEAL_TYPES = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack"];
 const DIET_ALIASES = {
@@ -137,11 +138,12 @@ export function validateRecipeResult(value) {
   ) {
     throw new Error("The recipe extractor returned an invalid preparation time.");
   }
-  const basePortions = boundedNumber(value.basePortions, "basePortions", {
-    min: 1,
-    max: 1000,
-    allowNull: true,
-  });
+  // Optional facets never fail an extraction (UI-IMPLEMENTATION step 4): bad values become unknown.
+  const basePortions =
+    typeof value.basePortions === "number" && Number.isFinite(value.basePortions) && value.basePortions >= 1 && value.basePortions <= 1000
+      ? value.basePortions
+      : null;
+  const allergenTags = normalizeAllergenTags(value.allergenTags);
   if (!Array.isArray(value.ingredients) || value.ingredients.length < 1 || value.ingredients.length > 50) {
     throw new Error("The recipe extractor returned an invalid ingredient list.");
   }
@@ -191,6 +193,7 @@ export function validateRecipeResult(value) {
     mealTypes,
     dietTags,
     customTags,
+    allergenTags,
     prepTimeMinutes,
     basePortions,
     emoji: style.emoji,

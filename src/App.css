@@ -3060,18 +3060,33 @@ button.queue-row {
 }
 
 /* ---------- Navigation shell (design v2, step 3) ---------- */
+/* Library (DESIGN.md 4.1): v2 parts bring their own 16 px gutters. */
 .app .screen.library-root,
 .app.offline .screen.library-root {
+  gap: 0;
   padding-top: 0;
+  padding-inline: 0;
 }
 
-.library-root > .ui-nav,
-.library-root > .ui-large-title {
-  margin-inline: -16px;
+.library-show {
+  padding: 12px 16px 0;
 }
 
-.library-root > .ui-large-title {
-  margin-top: -12px;
+.library-root .ui-chip-row {
+  margin-top: 8px;
+}
+
+.library-list {
+  margin-top: 16px;
+}
+
+.library-skeleton {
+  margin: 0 16px;
+}
+
+.library-gate .ui-btn-stack {
+  width: 240px;
+  max-width: 100%;
 }
 
 .add-sheet-body {

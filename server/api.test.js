@@ -1831,3 +1831,64 @@ test("records anonymous accesses with device metadata and reports traffic", asyn
     cleanup();
   }
 });
+
+test("lists recipes with search and AND filters, and tags allergens on save", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+
+  try {
+    const make = (title, cuisine, dietTags, ingredientNames) => ({
+      ...recipe,
+      title,
+      cuisine,
+      dietTags,
+      ingredients: ingredientNames.map((name) => ({
+        amount: 1,
+        unit: "unit",
+        name,
+        nutrition: { calories: 10, protein: 1, carbs: 1, fat: 0 },
+      })),
+    });
+    const pasta = store.saveImported(
+      "https://www.instagram.com/p/FILTERPASTA/",
+      make("Filter pasta", "Italian", ["Vegetarian"], ["spaghetti", "parmesan"]),
+    );
+    store.saveImported(
+      "https://www.instagram.com/p/FILTERSALAD/",
+      make("Filter salad", "Greek", ["Vegan", "Vegetarian"], ["cucumber", "tahini"]),
+    );
+    assert.deepEqual(pasta.recipe.allergenTags, ["Dairy", "Gluten"]);
+
+    const titles = async (query) =>
+      (await (await request(baseUrl, `/api/recipes${query}`)).json()).recipes.map((item) => item.title).sort();
+    assert.deepEqual(await titles(""), ["Filter pasta", "Filter salad"]);
+    assert.deepEqual(await titles("?q=tahini"), ["Filter salad"]);
+    assert.deepEqual(await titles("?diet=Vegetarian"), ["Filter pasta", "Filter salad"]);
+    assert.deepEqual(await titles("?diet=Vegetarian&diet=Vegan"), ["Filter salad"]);
+    assert.deepEqual(await titles("?allergen=Dairy"), ["Filter salad"]);
+    assert.deepEqual(await titles("?cuisine=Italian,Greek&allergen=Sesame"), ["Filter pasta"]);
+    assert.deepEqual(await titles("?q=filter&meal=Dinner&cuisine=Greek"), ["Filter salad"]);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("backfills allergen tags once for recipes saved before detection", () => {
+  const { store, databasePath } = createTestStore();
+  const saved = store.saveImported("https://www.instagram.com/p/BACKFILL/", recipe);
+  store.close();
+
+  const db = new DatabaseSync(databasePath);
+  db.prepare("UPDATE recipes SET allergen_tags_json = '[]' WHERE id = ?").run(saved.recipe.id);
+  db.exec("DELETE FROM schema_migrations WHERE name = 'recipes_allergens_v1'");
+  db.close();
+
+  const reopened = createRecipeStore(databasePath, { generateCode: () => "123456", emailSender: async () => true });
+  try {
+    assert.deepEqual(reopened.getRecipe(saved.recipe.id).allergenTags, ["Gluten"]);
+  } finally {
+    reopened.close();
+    rmSync(join(databasePath, ".."), { recursive: true, force: true });
+  }
+});

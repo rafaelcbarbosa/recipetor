@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import nodemailer from "nodemailer";
 import { createClassStore, initClassSchema } from "./class-store.js";
 import { createPublicStore } from "./public-store.js";
+import { detectAllergens, resolveAllergens } from "./allergens.js";
 
 const FINISHED_JOB_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const COMPLETED_JOB_LIMIT = 10;
@@ -479,6 +480,35 @@ export function createRecipeStore(
   for (const row of backfillRows) {
     if (parseJsonArray(row.meal_types_json).length > 0 || row.category === "Other") continue;
     backfillMealTypes.run(JSON.stringify([row.category]), row.id);
+  }
+
+  // One-off: work out allergen tags for recipes saved before they were detected. Runs once, so a
+  // later hand edit that clears a recipe's allergens is never overwritten.
+  const allergenBackfill = db
+    .prepare("SELECT 1 FROM schema_migrations WHERE name = 'recipes_allergens_v1'")
+    .get();
+  if (!allergenBackfill) {
+    const rows = db.prepare("SELECT id, ingredients_json, allergen_tags_json FROM recipes").all();
+    const setAllergens = db.prepare("UPDATE recipes SET allergen_tags_json = ? WHERE id = ?");
+    let filled = 0;
+    for (const row of rows) {
+      if (parseJsonArray(row.allergen_tags_json).length > 0) continue;
+      let ingredients = [];
+      try {
+        ingredients = JSON.parse(row.ingredients_json);
+      } catch {
+        continue;
+      }
+      const tags = detectAllergens(ingredients);
+      if (!tags.length) continue;
+      setAllergens.run(JSON.stringify(tags), row.id);
+      filled += 1;
+    }
+    db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").run(
+      "recipes_allergens_v1",
+      new Date().toISOString(),
+    );
+    console.log(`Migration: allergen tags worked out for ${filled} recipes`);
   }
 
   // Extraction jobs table for background processing with progress tracking
@@ -1917,7 +1947,7 @@ export function createRecipeStore(
         visibility,
         url ?? null,
         enrichedRecipe.sourceCredit ?? null,
-        JSON.stringify(enrichedRecipe.allergenTags ?? []),
+        JSON.stringify(resolveAllergens(enrichedRecipe)),
         JSON.stringify(enrichedRecipe.stepJobs ?? []),
         now,
         now,

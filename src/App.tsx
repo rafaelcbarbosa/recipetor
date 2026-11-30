@@ -3,8 +3,17 @@ import "./App.css";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "./units";
 import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
 import { Icon } from "./ui/Icon";
+import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import {
   Avatar,
+  Button,
+  ChipRow,
+  EmptyState as EmptyStateV2,
+  FilterChip,
+  RecipeRow as RecipeRowV2,
+  SearchField,
+  Section,
+  SkeletonRows,
   LargeTitleHeader,
   Segmented,
   Sheet,
@@ -342,9 +351,11 @@ function App() {
   const [queueJobs, setQueueJobs] = useState<QueueJob[]>([]);
 
   const [query, setQuery] = useState("");
-  const [mealFilter, setMealFilter] = useState("");
-  const [cuisineFilter, setCuisineFilter] = useState("");
-  const [dietFilter, setDietFilter] = useState("");
+  const [mealFilters, setMealFilters] = useState<string[]>([]);
+  const [cuisineFilters, setCuisineFilters] = useState<string[]>([]);
+  const [dietFilters, setDietFilters] = useState<string[]>([]);
+  const [allergenFilters, setAllergenFilters] = useState<string[]>([]);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
 
   const [libraryShow, setLibraryShow] = useState<LibraryShow>("all");
   const [showAdd, setShowAdd] = useState(false);
@@ -574,11 +585,17 @@ function App() {
       try {
         const response = await apiFetch("/api/recipes");
         if (!response.ok) {
-          if (active && response.status < 500) setNotice("Saved recipes couldn't be loaded. Refresh to try again.");
+          if (active && response.status < 500) {
+            setNotice("Saved recipes couldn't be loaded. Refresh to try again.");
+            setRecipesLoaded(true);
+          }
           return;
         }
         const data = (await response.json()) as { recipes: Recipe[] };
-        if (active) setRecipes(data.recipes ?? []);
+        if (active) {
+          setRecipes(data.recipes ?? []);
+          setRecipesLoaded(true);
+        }
       } catch {
         // Keep the current library; the offline banner handles the connection.
         return;
@@ -777,33 +794,13 @@ function App() {
   );
 
   const visibleRecipes = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return recipes.filter((recipe) => {
-      const haystack = [
-        recipe.title,
-        recipe.description,
-        recipe.category,
-        recipe.cuisine,
-        ...(recipe.mealTypes ?? []),
-        ...(recipe.dietTags ?? []),
-        ...(recipe.customTags ?? []),
-        ...(recipe.ingredients ?? []).map((ingredient) => ingredient.name),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      const matchesQuery = !needle || haystack.includes(needle);
-      const matchesMeal =
-        !mealFilter ||
-        recipe.mealTypes?.includes(mealFilter) ||
-        recipe.category === mealFilter ||
-        (mealFilter === "Snack" && recipe.category === "Snacks");
-      const matchesCuisine = !cuisineFilter || recipe.cuisine === cuisineFilter;
-      const matchesDiet = !dietFilter || recipe.dietTags?.includes(dietFilter);
-      const matchesShow = libraryShow !== "favorites" || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
-      return matchesQuery && matchesMeal && matchesCuisine && matchesDiet && matchesShow;
-    });
-  }, [recipes, query, mealFilter, cuisineFilter, dietFilter, libraryShow, favoriteSet]);
+    const filters = { q: query, meals: mealFilters, cuisines: cuisineFilters, diets: dietFilters, allergens: allergenFilters };
+    return recipes.filter(
+      (recipe) =>
+        (libraryShow !== "favorites" || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite)) &&
+        matchesRecipe(recipe, filters),
+    );
+  }, [recipes, query, mealFilters, cuisineFilters, dietFilters, allergenFilters, libraryShow, favoriteSet]);
 
   function recipeIsFavorite(recipe: Recipe) {
     return favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
@@ -1805,15 +1802,15 @@ function App() {
   const detailRating = detail?.myRating ?? 0;
   const ingredientSheetIngredient =
     detail && ingredientSheet ? detail.ingredients?.[ingredientSheet.index] ?? null : null;
-  const filterActive = Boolean(query.trim() || mealFilter || cuisineFilter || dietFilter);
-  const emptyTitle =
-    libraryShow === "favorites" ? "No favorites yet" : filterActive ? "No recipes found" : "No recipes yet";
-  const emptyBody =
-    libraryShow === "favorites"
-      ? "Tap the heart on a recipe to keep it here."
-      : filterActive
-        ? "Try another search or filter."
-        : "Add a recipe from Instagram to get started.";
+  const chipFiltersSet =
+    mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
+  const filterActive = Boolean(query.trim()) || chipFiltersSet;
+  function clearLibraryFilters() {
+    setMealFilters([]);
+    setCuisineFilters([]);
+    setDietFilters([]);
+    setAllergenFilters([]);
+  }
 
   // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
   const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showQueue ? "queue" : showHistory ? "history" : "") : "";
@@ -2312,6 +2309,8 @@ function App() {
         }
       />
 
+      <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />
+
       <div className="library-show">
         <Segmented
           label="Show"
@@ -2325,95 +2324,79 @@ function App() {
       </div>
 
       {libraryShow === "favorites" && !user ? (
-        <div className="signin-gate">
-          <span className="signin-gate-icon">
-            <Icon name="heart" size={28} filled />
-          </span>
-          <h2>Sign in to see your favorites</h2>
-          <p>Your favorites and history sync across devices.</p>
-          <button type="button" className="primary-btn" onClick={() => setAuthMode("login")}>
-            Sign in
-          </button>
-          <button type="button" className="secondary-btn" onClick={() => setAuthMode("register")}>
-            Create account
-          </button>
+        <div className="library-gate">
+          <EmptyStateV2
+            icon="heart"
+            title="Sign in to see your favorites"
+            message="Your favorites and history sync across devices."
+            actions={
+              <>
+                <Button block onClick={() => setAuthMode("login")}>Sign in</Button>
+                <Button kind="tinted" block onClick={() => setAuthMode("register")}>Create account</Button>
+              </>
+            }
+          />
         </div>
       ) : (
         <>
-          <div className="search">
-        <Icon name="search" />
-        <label className="sr-only" htmlFor="recipe-search">
-          Search recipes or ingredients
-        </label>
-        <input
-          id="recipe-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search recipes or ingredients"
-        />
-      </div>
-
-      <div className="filters">
-        <label className={`filter-pill${mealFilter ? " active" : ""}`}>
-          <span>{mealFilter || "Meal"}</span>
-          <Icon name="chevrons-up-down" size={14} />
-          <select aria-label="Filter by meal" value={mealFilter} onChange={(event) => setMealFilter(event.target.value)}>
-            <option value="">Meal</option>
-            {MEAL_OPTIONS.map((meal) => (
-              <option key={meal} value={meal}>
-                {meal === "Snack" ? "Snacks" : meal}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`filter-pill${cuisineFilter ? " active" : ""}`}>
-          <span>{cuisineFilter || "Cuisine"}</span>
-          <Icon name="chevrons-up-down" size={14} />
-          <select
-            aria-label="Filter by cuisine"
-            value={cuisineFilter}
-            onChange={(event) => setCuisineFilter(event.target.value)}
-          >
-            <option value="">Cuisine</option>
-            {cuisineOptions.map((cuisine) => (
-              <option key={cuisine} value={cuisine}>
-                {cuisine}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`filter-pill${dietFilter ? " active" : ""}`}>
-          <span>{dietFilter || "Diet"}</span>
-          <Icon name="chevrons-up-down" size={14} />
-          <select aria-label="Filter by diet" value={dietFilter} onChange={(event) => setDietFilter(event.target.value)}>
-            <option value="">Diet</option>
-            {DIET_OPTIONS.map((diet) => (
-              <option key={diet} value={diet}>
-                {diet}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {visibleRecipes.length > 0 ? (
-        <div className="group">
-          {visibleRecipes.map((recipe) => (
-            <RecipeRow
-              key={recipe.id}
-              recipe={recipe}
-              favorite={recipeIsFavorite(recipe)}
-              onOpen={(selected) =>
-                nav.transition("push", () => openRecipe(selected, libraryShow === "favorites" ? "favorites" : "library"))
-              }
-              onToggleFavorite={(selected) => void toggleFavorite(selected)}
+          <ChipRow>
+            <FilterChip label="Meal" options={MEAL_OPTIONS} selected={mealFilters} onChange={setMealFilters} />
+            <FilterChip label="Cuisine" options={cuisineOptions} selected={cuisineFilters} onChange={setCuisineFilters} />
+            <FilterChip label="Diet" options={DIET_OPTIONS} selected={dietFilters} onChange={setDietFilters} />
+            <FilterChip
+              label="Allergens"
+              options={ALLERGENS}
+              selected={allergenFilters}
+              onChange={setAllergenFilters}
+              format={(allergen) => `No ${allergen.toLowerCase()}`}
             />
-          ))}
-        </div>
-      ) : (
-        <EmptyState title={emptyTitle} body={emptyBody} />
-      )}
+            {chipFiltersSet && (
+              <Button kind="text" onClick={clearLibraryFilters}>
+                Clear
+              </Button>
+            )}
+          </ChipRow>
+
+          <div className="library-list">
+            {!recipesLoaded ? (
+              <div className="library-skeleton">
+                <SkeletonRows count={6} />
+              </div>
+            ) : visibleRecipes.length > 0 ? (
+              <Section header={`${visibleRecipes.length} ${pluralize(visibleRecipes.length, "recipe")}`}>
+                {visibleRecipes.map((recipe) => (
+                  <RecipeRowV2
+                    key={recipe.id}
+                    title={recipe.title}
+                    imageUrl={recipe.imageUrl}
+                    meta={recipeSubtitle(recipe)}
+                    rating={recipe.ratingAvg ?? null}
+                    ratingCount={recipe.ratingCount ?? 0}
+                    favorite={recipeIsFavorite(recipe)}
+                    onOpen={() =>
+                      nav.transition("push", () => openRecipe(recipe, libraryShow === "favorites" ? "favorites" : "library"))
+                    }
+                    onToggleFavorite={() => void toggleFavorite(recipe)}
+                  />
+                ))}
+              </Section>
+            ) : filterActive ? (
+              <EmptyStateV2
+                icon="search"
+                title={query.trim() ? `No results for “${query.trim()}”` : "No results"}
+                message="Try another word or clear the filters."
+              />
+            ) : libraryShow === "favorites" ? (
+              <EmptyStateV2 icon="heart" title="No favorites yet" message="Tap the heart on a recipe to keep it here." />
+            ) : (
+              <EmptyStateV2
+                icon="soup"
+                title="No recipes yet"
+                message="Tap + to add one from an Instagram link."
+                actions={<Button onClick={() => setShowAdd(true)}>Add recipe</Button>}
+              />
+            )}
+          </div>
         </>
       )}
     </div>
