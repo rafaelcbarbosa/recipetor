@@ -2715,9 +2715,10 @@ function App() {
           actions={[
             { label: "Cancel", kind: "gray", onClick: cancelFailedRetry },
             user
-              ? { label: "Try again", onClick: () => void retryFailedJob(failureDialog.jobId, failureDialog.url) }
+              ? { label: "Try again", kind: "filled", onClick: () => void retryFailedJob(failureDialog.jobId, failureDialog.url) }
               : {
                   label: "Sign in to try again",
+                  kind: "filled",
                   onClick: () => {
                     setFailureDialog(null);
                     setShowAdd(false);

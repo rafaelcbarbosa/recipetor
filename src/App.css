@@ -3138,7 +3138,7 @@ button.queue-row {
   background: var(--red);
 }
 
-.add-sheet-job {
+.ui-row.add-sheet-job {
   display: grid;
   gap: 8px;
   padding: 12px 16px;
@@ -3173,7 +3173,7 @@ button.queue-row {
   text-decoration: none;
 }
 
-.recipe-form-photo {
+.ui-row.recipe-form-photo {
   gap: 16px;
 }
 
@@ -3226,7 +3226,7 @@ button.queue-row {
   padding-left: 80px;
 }
 
-.recipe-form-tags {
+.ui-row.recipe-form-tags {
   flex-wrap: wrap;
   gap: 8px;
   padding-block: 12px;
