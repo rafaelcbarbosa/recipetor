@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/type.css";
+import "./styles/shell.css";
 import App from "./App";
 
 // Developer gallery of the v2 building blocks: open any page with #/ui (not linked from the app).

@@ -21,6 +21,7 @@ import {
   isModalOpen,
   MultilineRow,
   ProgressBar,
+  ConnectionBanner,
   ChipRow,
   EmptyState as EmptyStateV2,
   FilterChip,
@@ -81,8 +82,6 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const RECIPE_TEXT_MAX_CHARS = 12_000;
 const QUEUE_POLL_MS = 2000;
 const QUEUE_POLL_MAX_MS = 15_000;
-const OFFLINE_MESSAGE =
-  "Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few.";
 // Read once at load, before the router sees the URL: the OS opens /share with the shared text.
 const SHARED_LINK: string | null = (() => {
   if (typeof window === "undefined" || window.location.pathname !== "/share") return null;
@@ -256,7 +255,7 @@ function App() {
           headers,
           signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-        setIsOffline(response.status >= 500);
+        setIsOffline(response.status >= 500 || response.headers.get("X-Recipetor-Cache") === "offline");
         return response;
       } catch (error) {
         setIsOffline(true);
@@ -1315,7 +1314,12 @@ function App() {
     }
   }
 
+  function clearOfflineRecipes() {
+    if (typeof window !== "undefined" && "caches" in window) void caches.delete("recipetor-recipes").catch(() => undefined);
+  }
+
   function handleLogout() {
+    clearOfflineRecipes();
     setToken(null);
     setUser(null);
     setRecipes((current) => current.map((recipe) => ({ ...recipe, isFavorite: false, myRating: null, canDelete: false })));
@@ -1341,6 +1345,7 @@ function App() {
       setFavorites([]);
       setHistory([]);
       setAuthMode(null);
+      clearOfflineRecipes();
       setNotice("Your account was deleted.");
       return null;
     } catch {
@@ -1598,11 +1603,8 @@ function App() {
   return (
     <div className={`app${isOffline ? " offline" : ""}`}>
       {isOffline && (
-        <div className="offline-banner" role="status" aria-live="polite">
-          <div className="offline-banner-card">
-            <span className="offline-spinner" aria-hidden="true" />
-            <span>{OFFLINE_MESSAGE}</span>
-          </div>
+        <div className="ui-root">
+          <ConnectionBanner />
         </div>
       )}
       <div ref={screenRef} className="ui-stack-screen">
@@ -1702,7 +1704,7 @@ function App() {
                   </li>
                 </Section>
                 <div className="add-sheet-action">
-                  <Button type="submit" block busy={isSubmitting}>
+                  <Button type="submit" block busy={isSubmitting} disabled={isOffline}>
                     Add to queue
                   </Button>
                 </div>
@@ -1729,7 +1731,7 @@ function App() {
                   />
                 </Section>
                 <div className="add-sheet-action">
-                  <Button type="submit" block busy={isSubmittingText} disabled={recipeText.trim().length === 0}>
+                  <Button type="submit" block busy={isSubmittingText} disabled={isOffline || recipeText.trim().length === 0}>
                     Create recipe
                   </Button>
                 </div>
@@ -1767,7 +1769,9 @@ function App() {
 
             <p className="add-sheet-status" role="status">
               <span className={`add-sheet-dot is-${serverState}`} aria-hidden="true" />
-              {serverState === "checking"
+              {isOffline
+                ? "You’re offline. Adding a recipe needs a connection."
+                : serverState === "checking"
                 ? "Checking the recipe extractor…"
                 : serverState === "ready"
                   ? "Recipe extractor connected"

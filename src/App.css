@@ -4204,3 +4204,8 @@ a.ui-row.recipe-source {
 .not-found {
   padding-top: calc(env(safe-area-inset-top) + 64px);
 }
+
+/* Offline (DESIGN.md 5.4): toasts sit below the connection banner. */
+.app.offline .ui-toast:not(.is-banner) {
+  top: calc(env(safe-area-inset-top) + 92px);
+}

@@ -1,5 +1,18 @@
 const CACHE_NAME = "recipetor-shell-__COMMIT_HASH__";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/recipetor.svg", "/commit-info.json"];
+const APP_SHELL = [
+  "/",
+  "/manifest.webmanifest",
+  "/recipetor.svg",
+  "/favicon.svg",
+  "/icons/apple-touch-icon.png",
+  "/commit-info.json",
+];
+// Recently loaded recipes and the library list, for offline use (DESIGN.md 5.4). Kept apart from the
+// shell so trimming it never evicts the app itself, kept across app updates, and cleared by the app
+// when someone signs out.
+const RECIPE_CACHE = "recipetor-recipes";
+const RECIPE_LIMIT = 25;
+const OFFLINE_HEADER = "X-Recipetor-Cache";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -29,33 +42,39 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Cook mode offline support: a single recipe response is cached network-first
-  // so an open recipe keeps working when the connection drops mid-cook. The
-  // network response is always preferred; the cache is only a fallback.
-  const singleRecipe = url.pathname.match(/^\/api\/recipes\/[^/]+$/);
-  if (singleRecipe) {
+  // The library list and single recipes: network-first, so the app always gets live data when it
+  // can. Offline, the last copy is served with OFFLINE_HEADER so the app still shows the connection
+  // banner instead of mistaking stale data for a live answer.
+  const recipeApi =
+    request.method === "GET" &&
+    url.origin === self.location.origin &&
+    (url.pathname === "/api/recipes" ||
+      (/^\/api\/recipes\/[^/]+$/.test(url.pathname) && url.pathname !== "/api/recipes/import"));
+  if (recipeApi) {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then(async (cache) => {
+            void caches.open(RECIPE_CACHE).then(async (cache) => {
+              await cache.delete(request);
               await cache.put(request, copy);
+              // Oldest first: keep the most recent RECIPE_LIMIT responses.
               const keys = await cache.keys();
-              // Keep a small rolling set of recently opened recipes.
-              if (keys.length > 12) {
-                for (const stale of keys.slice(0, keys.length - 12)) {
-                  await cache.delete(stale);
-                }
+              for (const stale of keys.slice(0, Math.max(0, keys.length - RECIPE_LIMIT))) {
+                await cache.delete(stale);
               }
             });
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          throw new Error("The requested resource is unavailable offline.");
+          const cache = await caches.open(RECIPE_CACHE);
+          const cached = await cache.match(request);
+          if (!cached) throw new Error("The requested resource is unavailable offline.");
+          const headers = new Headers(cached.headers);
+          headers.set(OFFLINE_HEADER, "offline");
+          return new Response(await cached.blob(), { status: cached.status, statusText: cached.statusText, headers });
         }),
     );
     return;

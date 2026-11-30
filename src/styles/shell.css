@@ -1,0 +1,39 @@
+/* PWA shell behaviour for a native feel (DESIGN.md 5.2). */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  /* The bars never bounce; Library, Queue and Notifications have their own pull-to-refresh. */
+  overscroll-behavior-y: none;
+}
+
+/* Controls and chrome: no long-press callout or text selection, no double-tap zoom.
+   Recipe text stays selectable; pinch zoom is never blocked. */
+button,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="menuitemcheckbox"],
+.ui-tabbar,
+.ui-nav,
+.ui-chip,
+.ui-segmented,
+.ui-toolbar-btn,
+.ui-sheet-head {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* 16 px or more stops iOS zooming into a field on focus. */
+input,
+textarea,
+select {
+  font-size: max(16px, 1em);
+}
