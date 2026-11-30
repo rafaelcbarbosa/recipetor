@@ -40,7 +40,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--tint-text);
   outline-offset: 2px;
 }
 
@@ -4208,4 +4208,21 @@ a.ui-row.recipe-source {
 /* Offline (DESIGN.md 5.4): toasts sit below the connection banner. */
 .app.offline .ui-toast:not(.is-banner) {
   top: calc(env(safe-area-inset-top) + 92px);
+}
+
+/* 44 px hit areas in the recipe form (DESIGN.md 8). */
+.recipe-form-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.recipe-form-icon {
+  position: relative;
+}
+
+.recipe-form-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0 -6px;
 }

@@ -210,7 +210,7 @@ The main container in the app. Recipe lists, queue, settings, forms, account and
 
 ### 3.5 Search field
 
-Capsule, height 36 (inside a 44 hit area), `--fill`, magnifying glass 17 `--label-2` at 10 px from the left, Body text, placeholder in `--label-3`. While focused, a **Cancel** text button slides in on the right. A clear (×) button appears when there is text. Placed directly under the Large Title, and it scrolls with it.
+Capsule, height 36 (inside a 44 hit area), `--fill`, magnifying glass 17 `--label-2` at 10 px from the left, Body text, placeholder in `--label-2` (see 8). While focused, a **Cancel** text button slides in on the right. A clear (×) button appears when there is text. Placed directly under the Large Title, and it scrolls with it.
 
 ### 3.6 Segmented control
 
@@ -235,7 +235,7 @@ Capsule, height 32, `--fill` background, padding 2. Segments are of equal width,
 
 iOS Settings style: fields live inside grouped rows, not as separate boxes.
 
-- **Text row:** label (Body) on the left, fixed width 110; input (Body, right part, no border, transparent, placeholder `--label-3`) filling the rest. For long values, put the label as a section header and give the input the full row.
+- **Text row:** label (Body) on the left, fixed width 110; input (Body, right part, no border, transparent, placeholder `--label-2`, see 8) filling the rest. For long values, put the label as a section header and give the input the full row.
 - **Multiline:** full-width row with a textarea, min-height 88, auto-growing.
 - **Picker row:** label left, current value right in `--label-2` + `chevrons-up-down` 13; tapping opens a menu (3.7).
 - **Switch row:** label left, iOS switch right (51 × 31, on = `--green`, knob white with shadow; built on `<input type="checkbox" role="switch">`).
@@ -500,11 +500,11 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 
 ## 8. Accessibility
 
-- Text contrast is at least 4.5:1 in light and dark mode (the token pairs in 2.1 meet this). `--label-3` and `--tint` are never used for text.
+- Text contrast is at least 4.5:1 in light and dark mode (the token pairs in 2.1 meet this). `--label-3` and `--tint` are never used for text, and that includes placeholders: they use `--label-2` (the `--label-3` placeholder failed 4.5:1 in the QA pass, 2026-11-30).
 - Real `<button>`, `<a>`, `<input>` + `<label>` (visually hidden labels are fine). No click handlers on `div` or `span`.
 - 44 × 44 minimum hit area on everything interactive.
 - Do not rely on color alone (macro bars also show grams and percentages; unread dots also bold the title).
-- Visible focus ring for keyboard users: 2 px `--tint` outline, offset 2, `:focus-visible` only.
+- Visible focus ring for keyboard users: 2 px `--tint-text` outline, offset 2, `:focus-visible` only (`--tint` is under 3:1 on light backgrounds).
 - Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and `prefers-contrast: more` (in which case `--label-2` becomes `--label` and separators become 1 px).
 - Sheets and alerts trap focus, close with Esc and return focus to their trigger. Toasts use `role="status"`.
 

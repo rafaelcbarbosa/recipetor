@@ -19,7 +19,7 @@
 :where(.ui-root) input,
 :where(.ui-root) textarea { font: inherit; color: inherit; }
 
-:where(.ui-root) :focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+:where(.ui-root) :focus-visible { outline: 2px solid var(--tint-text); outline-offset: 2px; }
 
 /* ---------- 3.2 Navigation bar ---------- */
 .ui-nav {
@@ -207,7 +207,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
   -webkit-appearance: none; appearance: none; outline: none;
 }
-.ui-search-field input::placeholder { color: var(--label-3); }
+.ui-search-field input::placeholder { color: var(--label-2); }
 .ui-search-field input::-webkit-search-cancel-button { display: none; }
 .ui-search-clear {
   position: absolute; right: 0; width: 36px; height: 36px; padding: 0; border: 0; background: none;
@@ -305,7 +305,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
   flex: 1; min-width: 0; padding: 12px 0; border: 0; background: none; color: var(--label); outline: none;
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
 }
-.ui-field-row input::placeholder, .ui-field-row textarea::placeholder { color: var(--label-3); }
+.ui-field-row input::placeholder, .ui-field-row textarea::placeholder { color: var(--label-2); }
 .ui-field-suffix { flex: none; color: var(--label-2); }
 .ui-field-row textarea { min-height: 88px; resize: none; field-sizing: content; }
 .ui-field-value { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--label-2); }
@@ -503,4 +503,15 @@ html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in;
   width: 100%; height: 36px; margin: 12px 0 0; padding: 0 12px; border: 0; border-radius: var(--r-field);
   background: var(--fill); color: var(--label); outline: none;
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+}
+
+/* 44 px hit areas for compact controls (DESIGN.md 8). */
+.ui-search-field input { height: 44px; margin-block: -4px; }
+.ui-tag.is-add { position: relative; }
+.ui-tag.is-add::after { content: ""; position: absolute; inset: -8px -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-pull { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .ui-row-item + .ui-row-item > .ui-field-row::before { height: 1px; }
 }

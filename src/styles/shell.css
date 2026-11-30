@@ -37,3 +37,9 @@ textarea,
 select {
   font-size: max(16px, 1em);
 }
+
+/* Placeholders must stay readable (4.5:1): --label-2, not --label-3 (DESIGN.md 8, QA 2026-11-30). */
+::placeholder {
+  color: var(--label-2);
+  opacity: 1;
+}
