@@ -703,7 +703,13 @@ export function createServer({
       const user = store.getUserById(userId);
       if (!user) return jsonResponse(response, 404, { error: "User not found." });
       return jsonResponse(response, 200, {
-        user: { id: user.id, email: user.email, displayName: user.displayName ?? null },
+        user: {
+          id: user.id,
+          email: user.email,
+          displayName: user.displayName ?? null,
+          // Lets the app show admin-only rows; every admin route still checks on its own.
+          isSiteAdmin: isAdminRequest(request),
+        },
       });
     }
     if (pathname === "/api/auth/profile" && request.method === "PATCH") {
@@ -720,6 +726,11 @@ export function createServer({
     if (pathname === "/api/auth/delete-account" && request.method === "DELETE") {
       const userId = extractUserId(request);
       if (!userId) return jsonResponse(response, 401, { error: "Not authenticated." });
+      // A session alone is not enough to delete an account: confirm the password (DESIGN.md 4.7).
+      const body = await readJson(request).catch(() => null);
+      if (!store.checkUserPassword(userId, body?.password)) {
+        return jsonResponse(response, 403, { error: "That password isn't right." });
+      }
       const deleted = store.deleteUser(userId);
       if (!deleted) return jsonResponse(response, 404, { error: "User not found." });
       return jsonResponse(response, 200, { message: "Account deleted successfully" });

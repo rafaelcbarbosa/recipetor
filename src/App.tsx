@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
 import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
-import { Icon } from "./ui/Icon";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
 import { QueueScreen } from "./features/QueueScreen";
+import { AccountSheet, type AccountView } from "./features/AccountSheet";
+import { HistoryScreen } from "./features/HistoryScreen";
 import {
   checkImportLink,
   emptyIngredient,
@@ -67,8 +68,7 @@ type ImportJob = {
   recipeId?: string | null;
 };
 
-type User = { id: string; email: string; displayName?: string | null };
-type AuthMode = "login" | "register" | "verify" | "forgot-password" | "reset-password" | null;
+type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean };
 type LibraryShow = "all" | "favorites";
 type DetailOrigin = "library" | "favorites" | "queue" | "history";
 type AddMode = "link" | "text";
@@ -160,70 +160,11 @@ function LibraryToolbar({
   );
 }
 
-function RecipeRow({
-  recipe,
-  favorite,
-  subtitle,
-  onOpen,
-  onToggleFavorite,
-}: {
-  recipe: Recipe;
-  favorite: boolean;
-  subtitle?: string;
-  onOpen: (recipe: Recipe) => void;
-  onToggleFavorite: (recipe: Recipe) => void;
-}) {
-  return (
-    <article className="recipe-row">
-      <button type="button" className="recipe-row-main" onClick={() => onOpen(recipe)}>
-        <span className="thumb">
-          {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={30} />}
-        </span>
-        <span className="recipe-row-text">
-          <span className="recipe-row-title">{recipe.title}</span>
-          <span className="recipe-row-sub">{subtitle ?? recipeSubtitle(recipe)}</span>
-          <span className="rating-line">
-            {recipe.ratingCount ? (
-              <>
-                <Icon name="star" size={14} filled />
-                <b>{Number(recipe.ratingAvg ?? 0).toFixed(1)}</b>
-                <span className="count">({recipe.ratingCount})</span>
-              </>
-            ) : (
-              <span className="count">No ratings yet</span>
-            )}
-            {recipe.dietTags?.[0] && <span className="tag-chip">{recipe.dietTags[0]}</span>}
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        className={`fav-btn${favorite ? " on" : ""}`}
-        aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
-        aria-pressed={favorite}
-        onClick={() => onToggleFavorite(recipe)}
-      >
-        <Icon name="heart" size={22} filled={favorite} />
-      </button>
-    </article>
-  );
-}
-
 const TAB_ITEMS: Array<{ id: TabId; label: string; icon: "book-open" | "compass" | "users" }> = [
   { id: "library", label: "Library", icon: "book-open" },
   { id: "discover", label: "Discover", icon: "compass" },
   { id: "classes", label: "Classes", icon: "users" },
 ];
-
-function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="empty">
-      <Icon name="soup" size={28} />
-      <h2>{title}</h2>
-      <p>{body}</p>
-    </div>
-  );
-}
 
 function App() {
   const nav = useNavigation({
@@ -248,7 +189,8 @@ function App() {
   const [showCookMode, setShowCookMode] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
   const [user, setUser] = useState<User | null>(null);
-  const [authMode, setAuthMode] = useState<AuthMode>(null);
+  /** The Account sheet's view, or null when it is closed (DESIGN.md 4.7). */
+  const [authMode, setAuthMode] = useState<AccountView | null>(null);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [notice, setNotice] = useState("");
@@ -279,8 +221,6 @@ function App() {
 
   const [showQueue, setShowQueue] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [showAccount, setShowAccount] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [failureDialog, setFailureDialog] = useState<FailureDialogState | null>(null);
   const [manualSheet, setManualSheet] = useState<{
@@ -439,7 +379,8 @@ function App() {
       if (token) {
         try {
           const response = await apiFetch("/api/auth/me");
-          if (response.status === 401) {
+          // 401: the session ended; 404: the account no longer exists.
+          if (response.status === 401 || response.status === 404) {
             if (active) {
               setToken(null);
               setUser(null);
@@ -625,27 +566,10 @@ function App() {
     }
   }, [queueJobs, apiFetch]);
 
-  const overlayOpen = Boolean(
-    showAccount ||
-      authMode ||
-      showDeleteConfirm,
-  );
-  useEffect(() => {
-    if (!overlayOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [overlayOpen]);
-
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || isModalOpen()) return;
-      if (showDeleteConfirm) setShowDeleteConfirm(false);
-      else if (authMode) setAuthMode(null);
-      else if (showAccount) setShowAccount(false);
-      else if (route.name === "library" && (detail || showQueue || showHistory)) nav.back();
+      if (route.name === "library" && (detail || showQueue || showHistory)) nav.back();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -1281,153 +1205,113 @@ function App() {
     }
   }
 
-  async function handleAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const email = formData.get("email")?.toString().trim().toLowerCase();
-    const password = formData.get("password")?.toString();
-    const displayName = formData.get("displayName")?.toString().trim() ?? "";
-    const code = formData.get("code")?.toString().trim();
-    const newPassword = formData.get("newPassword")?.toString();
+  async function postAuth(path: string, body: Record<string, unknown>) {
+    const response = await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+    const data = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      token?: string;
+      user?: User;
+      requiresVerification?: boolean;
+      email?: string;
+      message?: string;
+    };
+    return { response, data };
+  }
 
-    if (authMode === "verify") {
-      if (!verifyEmail || !code) {
-        setNotice("Email and verification code are required.");
-        return;
-      }
-      setNotice("Verifying email…");
-      try {
-        const response = await apiFetch("/api/auth/verify-email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: verifyEmail, code }),
-        });
-        const data = (await response.json()) as { error?: string };
-        if (!response.ok) throw new Error(data.error ?? "Verification failed.");
-        setNotice("Email verified! You can now sign in.");
-        setAuthMode("login");
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Verification failed. Try again.");
-      }
-      return;
-    }
-
-    if (authMode === "reset-password") {
-      if (!resetEmail || !code || !newPassword) {
-        setNotice("Email, code, and new password are required.");
-        return;
-      }
-      if (newPassword.length < 6) {
-        setNotice("Password must be at least 6 characters.");
-        return;
-      }
-      setNotice("Resetting password…");
-      try {
-        const response = await apiFetch("/api/auth/reset-password", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: resetEmail, code, newPassword }),
-        });
-        const data = (await response.json()) as { error?: string };
-        if (!response.ok) throw new Error(data.error ?? "Password reset failed.");
-        setNotice("Password reset successfully! You can now sign in.");
-        setAuthMode("login");
-        setResetEmail("");
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Password reset failed. Try again.");
-      }
-      return;
-    }
-
-    if (!email || !password) {
-      setNotice("Email and password are required.");
-      return;
-    }
-    const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
-    setNotice(authMode === "register" ? "Creating account…" : "Signing in…");
+  async function signIn(email: string, password: string, welcome = "Welcome back!"): Promise<string | null> {
     try {
-      const response = await apiFetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, displayName: authMode === "register" ? displayName : undefined }),
-      });
-      const data = (await response.json()) as {
-        error?: string;
-        token?: string;
-        user?: User;
-        requiresVerification?: boolean;
-        email?: string;
-        message?: string;
-      };
+      const { response, data } = await postAuth("/api/auth/login", { email, password });
       if (!response.ok) {
         if (data.requiresVerification && data.email) {
           setVerifyEmail(data.email);
           setAuthMode("verify");
-          setNotice(data.message ?? "Please check your email for a verification code.");
-          return;
+          return null;
         }
-        throw new Error(data.error ?? "Authentication failed.");
+        return data.error ?? "That email and password don’t match.";
       }
-      if (!data.token || !data.user) throw new Error("Authentication failed.");
+      if (!data.token || !data.user) return "Sign in failed. Try again.";
       setToken(data.token);
       setUser(data.user);
       setAuthMode(null);
-      setNotice(authMode === "register" ? "Account created! Welcome to Recipetor." : "Welcome back!");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Authentication failed. Try again.");
+      setNotice(welcome);
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
     }
   }
 
-  async function handleResendVerification() {
-    if (!verifyEmail) return;
-    setNotice("Sending new code…");
+  async function register(email: string, password: string, displayName: string): Promise<string | null> {
     try {
-      const response = await apiFetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: verifyEmail }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Failed to resend code.");
-      setNotice("New verification code sent!");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Failed to resend code. Try again.");
+      const { response, data } = await postAuth("/api/auth/register", { email, password, displayName });
+      if (response.ok && data.token && data.user) {
+        setToken(data.token);
+        setUser(data.user);
+        setAuthMode(null);
+        setNotice("Account created. Welcome to Recipetor!");
+        return null;
+      }
+      if (data.requiresVerification || response.ok) {
+        setVerifyEmail(data.email ?? email);
+        setAuthMode("verify");
+        return null;
+      }
+      return data.error ?? "Couldn’t create the account.";
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
     }
   }
 
-  async function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!resetEmail) return;
-    setNotice("Sending reset code…");
+  async function verifyCode(code: string): Promise<string | null> {
     try {
-      const response = await apiFetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: resetEmail }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Failed to send reset code.");
+      const { response, data } = await postAuth("/api/auth/verify-email", { email: verifyEmail, code });
+      if (!response.ok) return data.error ?? "That code didn’t work.";
+      setAuthMode("login");
+      setNotice("Email verified. You can sign in now.");
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
+    }
+  }
+
+  async function resendVerification(): Promise<string | null> {
+    try {
+      const { response, data } = await postAuth("/api/auth/resend-verification", { email: verifyEmail });
+      return response.ok ? null : (data.error ?? "Couldn’t send a new code.");
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
+    }
+  }
+
+  async function sendResetCode(email: string): Promise<string | null> {
+    try {
+      const { response, data } = await postAuth("/api/auth/forgot-password", { email });
+      if (!response.ok) return data.error ?? "Couldn’t send the code.";
+      setResetEmail(email);
       setAuthMode("reset-password");
-      setNotice("Reset code sent! Check your email.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Failed to send reset code. Try again.");
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
     }
   }
 
-  async function handleResendResetCode() {
-    if (!resetEmail) return;
-    setNotice("Sending new reset code…");
+  async function resetPassword(code: string, newPassword: string): Promise<string | null> {
     try {
-      const response = await apiFetch("/api/auth/resend-password-reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: resetEmail }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Failed to resend code.");
-      setNotice("New reset code sent!");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Failed to resend code. Try again.");
+      const { response, data } = await postAuth("/api/auth/reset-password", { email: resetEmail, code, newPassword });
+      if (!response.ok) return data.error ?? "That code didn’t work.";
+      setAuthMode("login");
+      setNotice("Password changed. Sign in with the new one.");
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
+    }
+  }
+
+  async function resendResetCode(): Promise<string | null> {
+    try {
+      const { response, data } = await postAuth("/api/auth/resend-password-reset", { email: resetEmail });
+      return response.ok ? null : (data.error ?? "Couldn’t send a new code.");
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
     }
   }
 
@@ -1440,26 +1324,27 @@ function App() {
     setNotice("Signed out.");
   }
 
-  async function handleDeleteAccount() {
-    if (!token) return;
+  async function deleteAccount(password: string): Promise<string | null> {
+    if (!token) return "Sign in first.";
     try {
       const response = await apiFetch("/api/auth/delete-account", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ password }),
       });
       if (!response.ok) {
-        const data = (await response.json()) as { error?: string };
-        throw new Error(data.error ?? "Failed to delete account.");
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        return data.error ?? "Couldn’t delete the account.";
       }
       setToken(null);
       setUser(null);
       setRecipes([]);
       setFavorites([]);
       setHistory([]);
-      setShowDeleteConfirm(false);
-      setNotice("Account deleted successfully.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Failed to delete account.");
+      setAuthMode(null);
+      setNotice("Your account was deleted.");
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
     }
   }
 
@@ -1485,7 +1370,7 @@ function App() {
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    pushed && !overlayOpen && !showAdd && !showCookMode && !showVisibility,
+    pushed && !authMode && !showAdd && !showCookMode && !showVisibility,
     () => nav.back({ animate: false }),
     screenRef,
   );
@@ -1597,34 +1482,14 @@ function App() {
       }
     />
   ) : showHistory ? (
-    <div className="screen sub">
-      <header className="topbar center">
-        <button type="button" className="round-btn glass" aria-label="Back" onClick={() => nav.back()}>
-          <Icon name="chevron-left" />
-        </button>
-        <h1>History</h1>
-        <span className="topbar-spacer" />
-      </header>
-      {history.length > 0 ? (
-        <div className="group">
-          {history.map((entry) => {
-            const recipe = recipes.find((item) => item.id === entry.id) ?? entry;
-            return (
-              <RecipeRow
-                key={`${entry.id}-${entry.createdAt}`}
-                recipe={recipe}
-                favorite={recipeIsFavorite(recipe)}
-                subtitle={`${entry.action === "updated" ? "Updated" : "Added"} · ${new Date(entry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-                onOpen={(selected) => nav.transition("push", () => openRecipe(selected, "history"))}
-                onToggleFavorite={(selected) => void toggleFavorite(selected)}
-              />
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState title="No history yet" body="Recipes you add will appear here." />
-      )}
-    </div>
+    <HistoryScreen
+      entries={history}
+      resolve={(entry) => recipes.find((item) => item.id === entry.id) ?? entry}
+      isFavorite={recipeIsFavorite}
+      onBack={() => nav.back()}
+      onOpen={(recipe) => nav.transition("push", () => openRecipe(recipe, "history"))}
+      onToggleFavorite={(recipe) => void toggleFavorite(recipe)}
+    />
   ) : (
     <div className="screen library-root ui-root">
       <LargeTitleHeader
@@ -1634,7 +1499,7 @@ function App() {
             queueCount={activeJobs.length}
             onQueue={() => nav.transition("push", openBacklog)}
             onAdd={() => setShowAdd(true)}
-            onAccount={() => setShowAccount(true)}
+            onAccount={() => setAuthMode("home")}
             accountName={user ? user.displayName || user.email : null}
           />
         }
@@ -1931,89 +1796,49 @@ function App() {
           </div>
         </Sheet>
       )}
-      {showAccount && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowAccount(false);
+      {authMode && (
+        <AccountSheet
+          key={user ? "in" : "out"}
+          user={user}
+          view={authMode}
+          verifyEmail={verifyEmail}
+          resetEmail={resetEmail}
+          onView={setAuthMode}
+          onClose={() => setAuthMode(null)}
+          onSignIn={(email, password) => signIn(email, password)}
+          onRegister={register}
+          onVerify={verifyCode}
+          onResendVerification={resendVerification}
+          onForgot={sendResetCode}
+          onReset={resetPassword}
+          onResendReset={resendResetCode}
+          onOpenHistory={() =>
+            nav.transition("push", () => {
+              setAuthMode(null);
+              if (route.name !== "library") navigate(TAB_ROOTS.library);
+              setDetail(null);
+              setShowQueue(false);
+              setShowHistory(true);
+            })
+          }
+          onOpenNotifications={() => {
+            setAuthMode(null);
+            navigate("/notifications");
           }}
-        >
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="account-title">
-            <div className="sheet-head">
-              <h2 id="account-title">Account</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setShowAccount(false)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            {user ? (
-              <>
-                <p className="account-email">{user.email}</p>
-                <div className="sheet-actions">
-                  <button
-                    type="button"
-                    className="sheet-action"
-                    onClick={() =>
-                      nav.transition("push", () => {
-                        setShowAccount(false);
-                        setShowHistory(true);
-                      })
-                    }
-                  >
-                    <span>History</span>
-                    <Icon name="chevron-right" />
-                  </button>
-                  <button
-                    type="button"
-                    className="sheet-action"
-                    onClick={() => {
-                      setShowAccount(false);
-                      handleLogout();
-                    }}
-                  >
-                    <span>Sign out</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="sheet-action danger"
-                    onClick={() => {
-                      setShowAccount(false);
-                      setShowDeleteConfirm(true);
-                    }}
-                  >
-                    <span>Delete account</span>
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p>Your recipes, favorites, and history sync across devices.</p>
-                <div className="sheet-actions">
-                  <button
-                    type="button"
-                    className="primary-btn"
-                    onClick={() => {
-                      setShowAccount(false);
-                      setAuthMode("login");
-                    }}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => {
-                      setShowAccount(false);
-                      setAuthMode("register");
-                    }}
-                  >
-                    Create account
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-        </div>
+          onOpenPrivacy={() => {
+            setAuthMode(null);
+            navigate("/privacy");
+          }}
+          onOpenAdminReports={() => {
+            setAuthMode(null);
+            navigate("/admin/reports");
+          }}
+          onSignOut={() => {
+            setAuthMode(null);
+            handleLogout();
+          }}
+          onDeleteAccount={deleteAccount}
+        />
       )}
 
       {failureDialog && (
@@ -2063,217 +1888,6 @@ function App() {
           onClose={() => setManualSheet(null)}
         />
       )}
-
-      {showDeleteConfirm && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowDeleteConfirm(false);
-          }}
-        >
-          <section className="sheet" role="alertdialog" aria-modal="true" aria-labelledby="delete-title">
-            <h2 id="delete-title">Delete account</h2>
-            <p>
-              This permanently deletes your account. Your recipes stay in the shared library but are no longer linked to
-              you. Your favorites and history are removed. This cannot be undone.
-            </p>
-            <div className="sheet-actions">
-              <button type="button" className="primary-btn" onClick={() => void handleDeleteAccount()}>
-                Delete my account
-              </button>
-              <button type="button" className="secondary-btn" onClick={() => setShowDeleteConfirm(false)}>
-                Cancel
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {authMode && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setAuthMode(null);
-          }}
-        >
-          <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-            <div className="sheet-head">
-              <h2 id="auth-title">
-                {authMode === "register"
-                  ? "Create account"
-                  : authMode === "verify"
-                    ? "Verify your email"
-                    : authMode === "forgot-password"
-                      ? "Forgot password"
-                      : authMode === "reset-password"
-                        ? "Reset password"
-                        : "Sign in"}
-              </h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setAuthMode(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-
-            {authMode === "forgot-password" ? (
-              <form className="auth-form" onSubmit={handleForgotPassword}>
-                <p className="sheet-hint">Enter your email to receive a 6-digit reset code.</p>
-                <div className="field">
-                  <label htmlFor="reset-email">Email</label>
-                  <input
-                    id="reset-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    placeholder="you@example.com"
-                    value={resetEmail}
-                    onChange={(event) => setResetEmail(event.target.value.toLowerCase())}
-                  />
-                </div>
-                <button type="submit" className="primary-btn">
-                  Send reset code
-                </button>
-                <button type="button" className="link-btn" onClick={() => setAuthMode("login")}>
-                  Back to sign in
-                </button>
-              </form>
-            ) : authMode === "verify" ? (
-              <form className="auth-form" onSubmit={handleAuth}>
-                <p className="sheet-hint">
-                  A 6-digit code was sent to <strong>{verifyEmail}</strong>.
-                </p>
-                <div className="field">
-                  <label htmlFor="auth-code">Verification code</label>
-                  <input
-                    id="auth-code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    required
-                    placeholder="123456"
-                    maxLength={6}
-                  />
-                </div>
-                <button type="submit" className="primary-btn">
-                  Verify
-                </button>
-                <button type="button" className="link-btn" onClick={() => void handleResendVerification()}>
-                  Resend code
-                </button>
-                <button type="button" className="link-btn" onClick={() => setAuthMode(null)}>
-                  Cancel
-                </button>
-              </form>
-            ) : authMode === "reset-password" ? (
-              <form className="auth-form" onSubmit={handleAuth}>
-                <p className="sheet-hint">
-                  Enter the 6-digit code sent to <strong>{resetEmail}</strong>.
-                </p>
-                <div className="field">
-                  <label htmlFor="reset-code">Reset code</label>
-                  <input
-                    id="reset-code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    required
-                    placeholder="123456"
-                    maxLength={6}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="new-password">New password</label>
-                  <input
-                    id="new-password"
-                    name="newPassword"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    placeholder="••••••••"
-                    minLength={6}
-                  />
-                </div>
-                <button type="submit" className="primary-btn">
-                  Reset password
-                </button>
-                <button type="button" className="link-btn" onClick={() => void handleResendResetCode()}>
-                  Resend code
-                </button>
-                <button type="button" className="link-btn" onClick={() => setAuthMode("login")}>
-                  Cancel
-                </button>
-              </form>
-            ) : (
-              <form className="auth-form" onSubmit={handleAuth}>
-                {authMode === "register" && (
-                  <div className="field">
-                    <label htmlFor="auth-name">Your name (optional)</label>
-                    <input
-                      id="auth-name"
-                      name="displayName"
-                      type="text"
-                      autoComplete="name"
-                      placeholder="Alex"
-                      maxLength={80}
-                    />
-                  </div>
-                )}
-                <div className="field">
-                  <label htmlFor="auth-email">Email</label>
-                  <input
-                    id="auth-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    placeholder="you@example.com"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="auth-password">Password</label>
-                  <input
-                    id="auth-password"
-                    name="password"
-                    type="password"
-                    autoComplete={authMode === "register" ? "new-password" : "current-password"}
-                    required
-                    placeholder="••••••••"
-                  />
-                </div>
-                <button type="submit" className="primary-btn">
-                  {authMode === "register" ? "Create account" : "Sign in"}
-                </button>
-                {authMode === "login" && (
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => {
-                      setResetEmail("");
-                      setAuthMode("forgot-password");
-                    }}
-                  >
-                    Forgot password?
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => setAuthMode(authMode === "register" ? "login" : "register")}
-                >
-                  {authMode === "register" ? "Already have an account? Sign in" : "Don’t have an account? Create one"}
-                </button>
-              </form>
-            )}
-          </section>
-        </div>
-      )}
-
 
       {notice && (
         <div className="ui-root">

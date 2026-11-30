@@ -770,6 +770,13 @@ export function createRecipeStore(
     return getUserById(id);
   }
 
+  /** Confirms a signed-in user's password before a destructive account action. */
+  function checkUserPassword(userId, password) {
+    const row = userById.get(userId);
+    if (!row || typeof password !== "string" || !password) return false;
+    return verifyPassword(password, row.salt, row.password_hash);
+  }
+
   function deleteUser(userId) {
     const stmt = db.prepare("DELETE FROM users WHERE id = ?");
     const result = stmt.run(userId);
@@ -2257,6 +2264,7 @@ export function createRecipeStore(
     updateUserDisplayName,
     verifyUser,
     deleteUser,
+    checkUserPassword,
     verifyEmailCode,
     resendVerificationCode,
     // Password reset

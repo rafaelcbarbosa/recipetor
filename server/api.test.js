@@ -1915,3 +1915,36 @@ test("recipe owners can save custom tags; others cannot", async () => {
     cleanup();
   }
 });
+
+test("deleting an account needs the account password", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const account = await createVerifiedUser(baseUrl, "leaving@example.com");
+    const remove = (body) =>
+      request(baseUrl, "/api/auth/delete-account", { method: "DELETE", token: account.token, body });
+    assert.equal((await remove(undefined)).status, 403);
+    assert.equal((await remove({ password: "wrong-one" })).status, 403);
+    assert.equal((await request(baseUrl, "/api/auth/me", { token: account.token })).status, 200);
+    assert.equal((await remove({ password: "secret1" })).status, 200);
+    assert.notEqual((await request(baseUrl, "/api/auth/me", { token: account.token })).status, 200);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("the session tells the app whether the user is the site admin", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
+    const member = await createVerifiedUser(baseUrl, "member@example.com");
+    const me = async (token) => (await (await request(baseUrl, "/api/auth/me", { token })).json()).user;
+    assert.equal((await me(admin.token)).isSiteAdmin, true);
+    assert.equal((await me(member.token)).isSiteAdmin, false);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
