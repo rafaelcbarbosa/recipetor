@@ -31,5 +31,5 @@ export {
   Toast,
   YouChip,
 } from "./Feedback";
-export { Alert, Sheet, type AlertAction } from "./Overlay";
+export { Alert, isModalOpen, Sheet, type AlertAction } from "./Overlay";
 export { RecipeHero, Thumb } from "./Media";

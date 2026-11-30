@@ -304,6 +304,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
 }
 .ui-field-row input::placeholder, .ui-field-row textarea::placeholder { color: var(--label-3); }
+.ui-field-suffix { flex: none; color: var(--label-2); }
 .ui-field-row textarea { min-height: 88px; resize: none; field-sizing: content; }
 .ui-field-value { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--label-2); }
 .ui-picker-btn {

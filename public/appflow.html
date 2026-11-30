@@ -140,7 +140,7 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
+            <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar and toolbar in <code>src/ui/Nav.tsx</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
@@ -234,17 +234,17 @@
         { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
 
         // Add a recipe
-        { id: "addTab", x: 320, y: 104, w: 150, h: 56, kind: "sheet", text: "+ (Library toolbar): Add sheet" },
+        { id: "addTab", x: 320, y: 104, w: 150, h: 56, kind: "sheet", text: "Add sheet: + or share to app" },
         { id: "pasteLink", x: 534, y: 24, w: 150, h: 56, text: "Paste an Instagram link" },
         { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Paste recipe text 🔒" },
         { id: "seen", x: 748, y: 82, w: 150, h: 100, kind: "decision", text: "Seen before?" },
         { id: "isNew", x: 962, y: 24, w: 150, h: 56, text: "New or queued: join the queue" },
         { id: "isSaved", x: 962, y: 104, w: 150, h: 56, text: "Already saved: opens it, adds ♥" },
-        { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Try again?”" },
+        { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Link already tried”" },
         { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue (Library toolbar): position & progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
         { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
-        { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually" },
+        { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually 🔒" },
 
         // Find & cook
         { id: "search", x: 320, y: 348, w: 150, h: 56, text: "All | Favorites 🔒: search & filter" },

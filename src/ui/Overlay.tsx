@@ -1,19 +1,31 @@
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ToolbarButton } from "./Nav";
+import { Spinner } from "./Feedback";
 import { Button } from "./Controls";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
+// Open modals, newest last. Only the top one answers Esc and traps Tab (an alert over a sheet).
+const modalStack: object[] = [];
+
+/** True while any v2 sheet or alert is open (lets older global key handlers stand back). */
+export function isModalOpen() {
+  return modalStack.length > 0;
+}
+
 /** Traps Tab inside `ref`, closes on Esc, locks page scroll and returns focus to the trigger on close. */
 function useModal(ref: RefObject<HTMLElement | null>, onEscape: () => void) {
   useEffect(() => {
+    const token = {};
+    modalStack.push(token);
     const trigger = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== token) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onEscape();
@@ -34,6 +46,7 @@ function useModal(ref: RefObject<HTMLElement | null>, onEscape: () => void) {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      modalStack.splice(modalStack.indexOf(token), 1);
       document.body.style.overflow = overflow;
       trigger?.focus?.();
     };
@@ -52,6 +65,7 @@ export function Sheet({
   onClose,
   onConfirm,
   confirmLabel = "Done",
+  busy = false,
   footer,
   children,
 }: {
@@ -63,6 +77,8 @@ export function Sheet({
   onClose: () => void;
   onConfirm?: () => void;
   confirmLabel?: string;
+  /** Saving: the confirm button shows a spinner and ignores taps. */
+  busy?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -87,8 +103,9 @@ export function Sheet({
     const velocity = dy / Math.max(1, performance.now() - drag.current.t);
     drag.current = null;
     const height = ref.current?.offsetHeight ?? 1;
+    // Snap back even when closing: a sheet with unsaved edits stays open behind its alert.
+    setDragY(0);
     if (dy > height * 0.35 || velocity > 0.8) closeRef.current();
-    else setDragY(0);
   };
 
   return createPortal(
@@ -106,7 +123,13 @@ export function Sheet({
           <span className="ui-grabber" aria-hidden="true" />
           <ToolbarButton icon="x" label="Close" onClick={() => closeRef.current()} />
           <h2 id={titleId}>{title}</h2>
-          {onConfirm ? <ToolbarButton confirm label={confirmLabel} onClick={onConfirm} /> : <span />}
+          {onConfirm ? (
+            <ToolbarButton confirm label={busy ? `${confirmLabel}, saving` : confirmLabel} onClick={busy ? undefined : onConfirm}>
+              {busy ? <Spinner size={20} /> : undefined}
+            </ToolbarButton>
+          ) : (
+            <span />
+          )}
         </div>
         <div className="ui-sheet-body">{children}</div>
         {footer && <div className="ui-sheet-foot">{footer}</div>}

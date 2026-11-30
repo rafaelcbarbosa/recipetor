@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  checkImportLink,
+  emptyIngredient,
+  parseInstagramLink,
+  sharedLinkFrom,
+  validateRecipeForm,
+  type RecipeFormValues,
+} from "./recipeForm.ts";
+
+const base = (): RecipeFormValues => ({
+  title: "Soup",
+  category: "Dinner",
+  cuisine: "",
+  servings: null,
+  prep: "",
+  description: "",
+  steps: "Boil\n\nServe",
+  ingredients: [{ amount: "2", unit: "cup", name: "water", kcal: "" }, emptyIngredient()],
+  allergens: [],
+  stepJobs: "",
+  links: [],
+});
+
+test("a valid manual recipe becomes a payload", () => {
+  const { errors, payload } = validateRecipeForm({ ...base(), prep: "20", servings: 4 }, "manual");
+  assert.deepEqual(errors, {});
+  assert.equal(payload?.prepTimeMinutes, 20);
+  assert.equal(payload?.basePortions, 4);
+  assert.deepEqual(payload?.steps, ["Boil", "Serve"]);
+  assert.deepEqual(payload?.stepJobs, ["", ""]);
+  assert.equal(payload?.ingredients.length, 1);
+  assert.equal(payload?.ingredients[0].amount, 2);
+});
+
+test("each problem is reported under its own group, all at once", () => {
+  const { errors, payload } = validateRecipeForm(
+    { ...base(), title: " ", steps: " \n ", ingredients: [emptyIngredient()] },
+    "manual",
+  );
+  assert.equal(payload, null);
+  assert.deepEqual(Object.keys(errors).sort(), ["details", "ingredients", "steps"]);
+});
+
+test("numbers are checked", () => {
+  assert.match(validateRecipeForm({ ...base(), prep: "0" }, "manual").errors.details ?? "", /Prep time/);
+  assert.match(validateRecipeForm({ ...base(), prep: "12.5" }, "manual").errors.details ?? "", /whole number/);
+  assert.match(validateRecipeForm({ ...base(), servings: 2000 }, "manual").errors.details ?? "", /Servings/);
+  const badAmount = { ...base(), ingredients: [{ amount: "two", unit: "", name: "eggs", kcal: "" }] };
+  assert.match(validateRecipeForm(badAmount, "manual").errors.ingredients ?? "", /Amounts/);
+  const commaAmount = { ...base(), ingredients: [{ amount: "0,5", unit: "kg", name: "flour", kcal: "" }] };
+  assert.equal(validateRecipeForm(commaAmount, "manual").payload?.ingredients[0].amount, 0.5);
+});
+
+test("edit ignores ingredients and pads kid jobs to the steps", () => {
+  const { errors, payload } = validateRecipeForm(
+    { ...base(), ingredients: [], stepJobs: "Stir", allergens: ["Dairy", " "], links: ["https://www.instagram.com/p/A/"] },
+    "edit",
+  );
+  assert.deepEqual(errors, {});
+  assert.deepEqual(payload?.stepJobs, ["Stir", ""]);
+  assert.deepEqual(payload?.allergenTags, ["Dairy"]);
+  assert.deepEqual(payload?.sourceUrls, ["https://www.instagram.com/p/A/"]);
+});
+
+test("import links must be Instagram posts or reels", () => {
+  assert.deepEqual(checkImportLink("https://www.instagram.com/reel/ABC_1/?igsh=x"), {
+    url: "https://www.instagram.com/reel/ABC_1/?igsh=x",
+  });
+  assert.deepEqual(checkImportLink("instagram.com/p/XYZ"), { url: "https://www.instagram.com/p/XYZ" });
+  assert.ok("error" in checkImportLink(""));
+  assert.ok("error" in checkImportLink("https://www.instagram.com/someone/"));
+  assert.ok("error" in checkImportLink("https://example.com/p/XYZ"));
+  assert.ok("error" in parseInstagramLink("https://example.com/p/XYZ"));
+  assert.deepEqual(parseInstagramLink("www.instagram.com/p/Q"), { url: "https://www.instagram.com/p/Q" });
+});
+
+test("shared text yields the Instagram link inside it", () => {
+  const params = new URLSearchParams({ text: "Look at this https://www.instagram.com/reel/R1/?igsh=abc so good" });
+  assert.equal(sharedLinkFrom(params), "https://www.instagram.com/reel/R1/?igsh=abc");
+  assert.equal(sharedLinkFrom(new URLSearchParams({ url: "https://example.com/x" })), "https://example.com/x");
+  assert.equal(sharedLinkFrom(new URLSearchParams()), "");
+});

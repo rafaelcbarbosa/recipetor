@@ -342,11 +342,14 @@ export function TextRow({
   enterKeyHint,
   error = false,
   maxLength,
+  suffix,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "email" | "password" | "url" | "tel" | "number";
+  /** Unit shown after the value, e.g. "min". */
+  suffix?: string;
   placeholder?: string;
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   autoComplete?: string;
@@ -373,6 +376,7 @@ export function TextRow({
           aria-invalid={error || undefined}
           onChange={(e) => onChange(e.target.value)}
         />
+        {suffix && <span className="ui-field-suffix">{suffix}</span>}
       </div>
     </li>
   );

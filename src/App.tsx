@@ -1,12 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "./units";
 import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
 import { Icon } from "./ui/Icon";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
+import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import {
+  checkImportLink,
+  emptyIngredient,
+  sharedLinkFrom,
+  type RecipeFormPayload,
+  type RecipeFormValues,
+} from "./lib/recipeForm";
+import {
+  Alert,
   Avatar,
   Button,
+  isModalOpen,
+  MultilineRow,
+  ProgressBar,
   ChipRow,
   EmptyState as EmptyStateV2,
   FilterChip,
@@ -127,11 +139,9 @@ type AddMode = "link" | "text";
 type IngredientSheetMode = "unit" | "quantity";
 type IngredientSheetState = { index: number; mode: IngredientSheetMode };
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
-type ManualIngredient = { amount: string; unit: string; name: string; kcal: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
 
 const MEAL_OPTIONS = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack"];
-const MANUAL_CATEGORIES = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack", "Other"];
 const DIET_OPTIONS = ["Vegan", "Vegetarian", "Gluten-free", "Low-carb", "Dairy-free", "Pescatarian", "High-protein"];
 const STAGE_LABELS = ["Queued", "Fetching", "Extracting", "Saving"];
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -170,6 +180,44 @@ function recipeSubtitle(recipe: Recipe) {
   const meal = recipe.mealTypes?.[0] ?? (recipe.category && recipe.category !== "Other" ? recipe.category : null);
   const parts = [recipe.cuisine, meal, recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Recipe";
+}
+
+// Read once at load, before the router sees the URL: the OS opens /share with the shared text.
+const SHARED_LINK: string | null = (() => {
+  if (typeof window === "undefined" || window.location.pathname !== "/share") return null;
+  const link = sharedLinkFrom(new URLSearchParams(window.location.search));
+  window.history.replaceState(null, "", "/");
+  return link;
+})();
+
+const MANUAL_FORM_INITIAL: RecipeFormValues = {
+  title: "",
+  category: "Dinner",
+  cuisine: "",
+  servings: null,
+  prep: "",
+  description: "",
+  steps: "",
+  ingredients: [emptyIngredient()],
+  allergens: [],
+  stepJobs: "",
+  links: [],
+};
+
+function editFormInitial(recipe: Recipe): RecipeFormValues {
+  return {
+    title: recipe.title,
+    category: recipe.category,
+    cuisine: recipe.cuisine ?? "",
+    servings: recipe.basePortions ?? null,
+    prep: recipe.prepTimeMinutes != null ? String(recipe.prepTimeMinutes) : "",
+    description: recipe.description ?? "",
+    steps: (recipe.steps ?? []).join("\n"),
+    ingredients: [],
+    allergens: recipe.allergenTags ?? [],
+    stepJobs: (recipe.stepJobs ?? []).join("\n"),
+    links: recipe.sourceUrls ?? [],
+  };
 }
 
 function recipeBaseServings(recipe: Recipe) {
@@ -358,7 +406,8 @@ function App() {
   const [recipesLoaded, setRecipesLoaded] = useState(false);
 
   const [libraryShow, setLibraryShow] = useState<LibraryShow>("all");
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(SHARED_LINK !== null);
+  const [addError, setAddError] = useState("");
   const [detail, setDetail] = useState<Recipe | null>(null);
   const [detailOrigin, setDetailOrigin] = useState<DetailOrigin>("library");
   const [servings, setServings] = useState<number | null>(null);
@@ -382,38 +431,12 @@ function App() {
     url: string;
     thumbnailUrl: string | null;
   } | null>(null);
-  const [manualTitle, setManualTitle] = useState("");
-  const [manualCategory, setManualCategory] = useState("Dinner");
-  const [manualCuisine, setManualCuisine] = useState("");
-  const [manualServings, setManualServings] = useState("");
-  const [manualPrep, setManualPrep] = useState("");
-  const [manualDescription, setManualDescription] = useState("");
-  const [manualSteps, setManualSteps] = useState("");
-  const [manualIngredients, setManualIngredients] = useState<ManualIngredient[]>([
-    { amount: "", unit: "g", name: "", kcal: "" },
-  ]);
-  const [isSavingManual, setIsSavingManual] = useState(false);
 
-  const [instagramLink, setInstagramLink] = useState("");
+  const [instagramLink, setInstagramLink] = useState(SHARED_LINK ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [importJob, setImportJob] = useState<ImportJob | null>(null);
 
   const [editSheet, setEditSheet] = useState<Recipe | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editCategory, setEditCategory] = useState("Dinner");
-  const [editCuisine, setEditCuisine] = useState("");
-  const [editServings, setEditServings] = useState("");
-  const [editPrep, setEditPrep] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editSteps, setEditSteps] = useState("");
-  const [editAllergens, setEditAllergens] = useState("");
-  const [editStepJobs, setEditStepJobs] = useState("");
-  const [editLinks, setEditLinks] = useState<string[]>([]);
-  const [editNewLink, setEditNewLink] = useState("");
-  const [editImageFile, setEditImageFile] = useState<File | null>(null);
-  const [editImagePreview, setEditImagePreview] = useState<string | null>(null);
-  const [editImageRemoved, setEditImageRemoved] = useState(false);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const [addMode, setAddMode] = useState<AddMode>("link");
   const [recipeText, setRecipeText] = useState("");
@@ -745,10 +768,7 @@ function App() {
       showDeleteConfirm ||
       showSources ||
       showTagSheet ||
-      ingredientSheet ||
-      failureDialog ||
-      manualSheet ||
-      editSheet,
+      ingredientSheet,
   );
   useEffect(() => {
     if (!overlayOpen) return;
@@ -761,12 +781,8 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      if (showAdd) setShowAdd(false);
-      else if (manualSheet) setManualSheet(null);
-      else if (editSheet) setEditSheet(null);
-      else if (failureDialog) setFailureDialog(null);
-      else if (ingredientSheet) setIngredientSheet(null);
+      if (event.key !== "Escape" || isModalOpen()) return;
+      if (ingredientSheet) setIngredientSheet(null);
       else if (showTagSheet) setShowTagSheet(false);
       else if (showSources) setShowSources(false);
       else if (showDeleteConfirm) setShowDeleteConfirm(false);
@@ -1058,8 +1074,9 @@ function App() {
       setFailureDialog(null);
       setImportJob(data.job);
       setInstagramLink("");
+      setRecipeText("");
       setNotice("Retry queued.");
-      void refreshQueue();
+      openBacklog();
       void pollJobStatus(data.job.id);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Couldn't retry this import.");
@@ -1078,121 +1095,37 @@ function App() {
       url: job.url ?? "",
       thumbnailUrl: job.thumbnailUrl ?? null,
     });
-    setManualTitle("");
-    setManualCategory("Dinner");
-    setManualCuisine("");
-    setManualServings("");
-    setManualPrep("");
-    setManualDescription("");
-    setManualSteps("");
-    setManualIngredients([{ amount: "", unit: "g", name: "", kcal: "" }]);
   }
 
-  function updateManualIngredient(index: number, patch: Partial<ManualIngredient>) {
-    setManualIngredients((current) =>
-      current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)),
-    );
-  }
-
-  function addManualIngredient() {
-    setManualIngredients((current) => [...current, { amount: "", unit: "g", name: "", kcal: "" }]);
-  }
-
-  function removeManualIngredient(index: number) {
-    setManualIngredients((current) =>
-      current.length <= 1 ? current : current.filter((_, itemIndex) => itemIndex !== index),
-    );
-  }
-
-  async function saveManualRecipe() {
-    if (!manualSheet) return;
+  async function saveManualRecipe(payload: RecipeFormPayload): Promise<string | null> {
+    if (!manualSheet) return null;
     if (!user) {
       setAuthMode("login");
-      return;
+      return "Sign in to save this recipe.";
     }
-    const title = manualTitle.trim();
-    const ingredients = manualIngredients
-      .filter((item) => item.name.trim())
-      .map((item) => {
-        const amount = item.amount.trim() === "" ? null : Number(item.amount);
-        const calories = item.kcal.trim() === "" ? null : Number(item.kcal);
-        return {
-          amount,
-          unit: item.unit.trim(),
-          name: item.name.trim(),
-          nutrition: { calories, protein: null, carbs: null, fat: null },
-        };
-      });
-    const steps = manualSteps
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    if (!title) {
-      setNotice("Add a recipe title.");
-      return;
-    }
-    if (ingredients.length === 0) {
-      setNotice("Add at least one ingredient.");
-      return;
-    }
-    if (steps.length === 0) {
-      setNotice("Add at least one step.");
-      return;
-    }
-    if (
-      ingredients.some(
-        (item) => item.amount != null && (!Number.isFinite(item.amount) || item.amount < 0),
-      )
-    ) {
-      setNotice("Enter valid ingredient amounts.");
-      return;
-    }
-    if (
-      ingredients.some(
-        (item) =>
-          item.nutrition.calories != null &&
-          (!Number.isFinite(item.nutrition.calories) || item.nutrition.calories < 0),
-      )
-    ) {
-      setNotice("Enter valid ingredient calories.");
-      return;
-    }
-    const prep = manualPrep.trim() === "" ? null : Number(manualPrep);
-    if (prep != null && (!Number.isInteger(prep) || prep < 1 || prep > 1440)) {
-      setNotice("Prep time must be 1-1440 minutes.");
-      return;
-    }
-    const servings = manualServings.trim() === "" ? null : Number(manualServings);
-    if (servings != null && (!Number.isFinite(servings) || servings < 1 || servings > 1000)) {
-      setNotice("Servings must be between 1 and 1000.");
-      return;
-    }
-
-    setIsSavingManual(true);
     try {
       const response = await apiFetch("/api/recipes/manual", {
         method: "POST",
         body: JSON.stringify({
           jobId: manualSheet.jobId,
           recipe: {
-            title,
-            description: manualDescription.trim().slice(0, 500),
-            category: manualCategory,
-            cuisine: manualCuisine.trim().slice(0, 50),
+            title: payload.title,
+            description: payload.description,
+            category: payload.category,
+            cuisine: payload.cuisine,
             mealTypes: [],
             dietTags: [],
             customTags: [],
-            prepTimeMinutes: prep,
-            basePortions: servings,
-            ingredients,
-            instructions: steps,
+            prepTimeMinutes: payload.prepTimeMinutes,
+            basePortions: payload.basePortions,
+            ingredients: payload.ingredients,
+            instructions: payload.steps,
             totals: null,
           },
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) throw new Error(data.error ?? "Couldn't save the recipe.");
+      if (!response.ok || !data.recipe) return data.error ?? "Couldn't save the recipe.";
       const recipe = data.recipe;
       setManualSheet(null);
       knownRecipes.current.set(recipe.id, recipe);
@@ -1207,10 +1140,9 @@ function App() {
       openRecipe(recipe, "library");
       setNotice("Recipe added.");
       void refreshQueue();
+      return null;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't save the recipe.");
-    } finally {
-      setIsSavingManual(false);
+      return error instanceof Error ? error.message : "Couldn't save the recipe.";
     }
   }
 
@@ -1222,56 +1154,6 @@ function App() {
     }
     setNotice("");
     setEditSheet(recipe);
-    setEditTitle(recipe.title);
-    setEditCategory(recipe.category);
-    setEditCuisine(recipe.cuisine ?? "");
-    setEditServings(recipe.basePortions != null ? String(recipe.basePortions) : "");
-    setEditPrep(recipe.prepTimeMinutes != null ? String(recipe.prepTimeMinutes) : "");
-    setEditDescription(recipe.description ?? "");
-    setEditSteps((recipe.steps ?? []).join("\n"));
-    setEditAllergens((recipe.allergenTags ?? []).join(", "));
-    setEditStepJobs((recipe.stepJobs ?? []).join("\n"));
-    setEditLinks(recipe.sourceUrls ?? []);
-    setEditNewLink("");
-    setEditImageFile(null);
-    setEditImagePreview(null);
-    setEditImageRemoved(false);
-  }
-
-  function onEditImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setEditImageFile(file);
-    setEditImagePreview(URL.createObjectURL(file));
-    setEditImageRemoved(false);
-  }
-
-  function addEditLink() {
-    const value = editNewLink.trim();
-    if (!value) return;
-    let parsed: URL;
-    try {
-      parsed = new URL(value.startsWith("http") ? value : `https://${value}`);
-    } catch {
-      setNotice("Enter a valid Instagram link.");
-      return;
-    }
-    if (!["instagram.com", "www.instagram.com", "m.instagram.com"].includes(parsed.hostname.toLowerCase())) {
-      setNotice("Enter an Instagram post or reel link.");
-      return;
-    }
-    if (editLinks.includes(parsed.href)) {
-      setNotice("That link is already attached.");
-      return;
-    }
-    setNotice("");
-    setEditLinks((current) => [...current, parsed.href]);
-    setEditNewLink("");
-  }
-
-  function removeEditLink(link: string) {
-    setEditLinks((current) => current.filter((item) => item !== link));
-    setNotice("");
   }
 
   async function downscaleImage(file: File): Promise<Blob> {
@@ -1288,97 +1170,77 @@ function App() {
     return blob ?? file;
   }
 
-  async function saveEditRecipe() {
-    if (!editSheet) return;
-    const title = editTitle.trim();
-    if (!title) {
-      setNotice("Add a recipe title.");
-      return;
-    }
-    const steps = editSteps
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (steps.length === 0) {
-      setNotice("Add at least one step.");
-      return;
-    }
-    const prep = editPrep.trim() === "" ? null : Number(editPrep);
-    if (prep != null && (!Number.isInteger(prep) || prep < 1 || prep > 1440)) {
-      setNotice("Prep time must be 1-1440 minutes.");
-      return;
-    }
-    const servings = editServings.trim() === "" ? null : Number(editServings);
-    if (servings != null && (!Number.isInteger(servings) || servings < 1 || servings > 1000)) {
-      setNotice("Servings must be between 1 and 1000.");
-      return;
-    }
-
-    setIsSavingEdit(true);
-    const allergenTags = editAllergens
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean)
-      .slice(0, 12);
-    const stepJobs = editStepJobs
-      .split("\n")
-      .map((job) => job.trim())
-      .slice(0, steps.length);
-    while (stepJobs.length < steps.length) stepJobs.push("");
+  async function saveEditRecipe(payload: RecipeFormPayload, image: RecipeImageChange): Promise<string | null> {
+    if (!editSheet) return null;
     try {
       const response = await apiFetch(`/api/recipes/${editSheet.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          title,
-          description: editDescription.trim().slice(0, 500),
-          category: editCategory,
-          cuisine: editCuisine.trim().slice(0, 50),
-          prepTimeMinutes: prep,
-          basePortions: servings,
-          steps,
-          allergenTags,
-          stepJobs,
-          sourceUrls: editLinks,
-          ...(editImageRemoved ? { imageUrl: null } : {}),
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          cuisine: payload.cuisine,
+          prepTimeMinutes: payload.prepTimeMinutes,
+          basePortions: payload.basePortions,
+          steps: payload.steps,
+          allergenTags: payload.allergenTags,
+          stepJobs: payload.stepJobs,
+          sourceUrls: payload.sourceUrls,
+          ...(image.removed ? { imageUrl: null } : {}),
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) throw new Error(data.error ?? "Couldn't update the recipe.");
+      if (!response.ok || !data.recipe) return data.error ?? "Couldn't update the recipe.";
       let recipe = data.recipe;
 
-      if (editImageFile) {
-        const blob = await downscaleImage(editImageFile);
+      if (image.file) {
+        const blob = await downscaleImage(image.file);
         const imageResponse = await apiFetch(`/api/recipes/${editSheet.id}/image`, {
           method: "POST",
           headers: { "Content-Type": blob.type },
           body: blob,
         });
-        const imageData = (await imageResponse.json().catch(() => ({}))) as {
-          recipe?: Recipe;
-          error?: string;
-        };
-        if (!imageResponse.ok || !imageData.recipe) {
-          throw new Error(imageData.error ?? "Couldn't upload the image.");
-        }
+        const imageData = (await imageResponse.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
+        if (!imageResponse.ok || !imageData.recipe) return imageData.error ?? "Saved, but the photo couldn't be uploaded.";
         recipe = imageData.recipe;
       }
 
       knownRecipes.current.set(recipe.id, recipe);
       setRecipes((current) => current.map((item) => (item.id === recipe.id ? recipe : item)));
-      setHistory((current) => current.map((entry) => (entry.id === recipe.id ? { ...recipe, action: entry.action, createdAt: entry.createdAt } : entry)));
+      setHistory((current) =>
+        current.map((entry) => (entry.id === recipe.id ? { ...recipe, action: entry.action, createdAt: entry.createdAt } : entry)),
+      );
       setDetail(recipe);
       setEditSheet(null);
       setNotice("Recipe updated.");
+      return null;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't update the recipe.");
-    } finally {
-      setIsSavingEdit(false);
+      return error instanceof Error ? error.message : "Couldn't update the recipe.";
     }
   }
 
   function switchAddMode(mode: AddMode) {
     setAddMode(mode);
-    setNotice("");
+    setAddError("");
+  }
+
+  const canPaste = typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function";
+  async function pasteLink() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const link = sharedLinkFrom(new URLSearchParams({ text })) || text.trim();
+      setInstagramLink(link);
+      setAddError("");
+    } catch {
+      setAddError("Couldn't read the clipboard. Long-press the field and choose Paste.");
+    }
+  }
+
+  function cancelFailedRetry() {
+    setFailureDialog(null);
+    setInstagramLink("");
+    setRecipeText("");
+    setNotice("Request cancelled.");
   }
 
   async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
@@ -1389,11 +1251,11 @@ function App() {
     }
     const text = recipeText.trim();
     if (!text) {
-      setNotice("Paste a recipe first.");
+      setAddError("Paste a recipe first.");
       return;
     }
+    setAddError("");
     setIsSubmittingText(true);
-    setNotice("Adding to the backlog…");
     try {
       const response = await apiFetch("/api/recipes/import/text", {
         method: "POST",
@@ -1432,14 +1294,14 @@ function App() {
       if (result.job) {
         setImportJob(result.job);
         setRecipeText("");
-        setNotice("Added to the backlog. You can paste another recipe while it processes.");
+        setNotice("Added to the queue.");
         openBacklog();
         void pollJobStatus(result.job.id);
         return;
       }
       throw new Error(result.error ?? "Unexpected server response.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't queue that recipe. Try again.");
+      setAddError(error instanceof Error ? error.message : "Couldn't queue that recipe. Try again.");
     } finally {
       setIsSubmittingText(false);
     }
@@ -1474,24 +1336,14 @@ function App() {
 
   async function handleImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    let url: URL;
-    try {
-      url = new URL(instagramLink.trim());
-    } catch {
-      setNotice("Enter a complete Instagram link to continue.");
+    const checked = checkImportLink(instagramLink);
+    if ("error" in checked) {
+      setAddError(checked.error);
       return;
     }
-    if (
-      url.protocol !== "https:" ||
-      !["instagram.com", "www.instagram.com"].includes(url.hostname) ||
-      !/^\/(?:p|reels?|tv)\/[A-Za-z0-9_-]+\/?$/i.test(url.pathname)
-    ) {
-      setNotice("That doesn't look like an Instagram link. Check the URL and try again.");
-      return;
-    }
-
+    const url = new URL(checked.url);
+    setAddError("");
     setIsSubmitting(true);
-    setNotice("Adding to the backlog…");
     try {
       const response = await apiFetch("/api/recipes/import", {
         method: "POST",
@@ -1537,14 +1389,14 @@ function App() {
       if (result.job) {
         setImportJob(result.job);
         setInstagramLink("");
-        setNotice("Added to the backlog. You can add another link while it processes.");
+        setNotice("Added to the queue.");
         openBacklog();
         void pollJobStatus(result.job.id);
         return;
       }
       throw new Error("Unexpected server response.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Recipe import failed. Try again.");
+      setAddError(error instanceof Error ? error.message : "Recipe import failed. Try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -1569,7 +1421,6 @@ function App() {
         setImportJob((current) => (current?.id === job.id ? null : current));
         return;
       }
-      setNotice(importStageLabel(job.stage));
       window.setTimeout(() => void pollJobStatus(jobId), 2000);
     } catch {
       setNotice("Lost connection to the import job. Please try again.");
@@ -2462,122 +2313,137 @@ function App() {
         </div>
       )}
       {showAdd && (
-        <Sheet title="Add Recipe" detent="large" onClose={() => setShowAdd(false)}>
-          <div className="add-sheet-body">
-            <div className="add-modes" role="group" aria-label="How to add a recipe">
-              <button
-                type="button"
-                className={addMode === "link" ? "on" : ""}
-                aria-pressed={addMode === "link"}
-                onClick={() => switchAddMode("link")}
-              >
-                From link
-              </button>
-              <button
-                type="button"
-                className={addMode === "text" ? "on" : ""}
-                aria-pressed={addMode === "text"}
-                onClick={() => switchAddMode("text")}
-              >
-                Paste text
-              </button>
+        <Sheet title="Add Recipe" detent="large" grouped onClose={() => setShowAdd(false)}>
+          <div className="add-sheet">
+            <div className="add-sheet-mode">
+              <Segmented
+                label="How to add a recipe"
+                value={addMode}
+                onChange={switchAddMode}
+                options={[
+                  { value: "link", label: "From link" },
+                  { value: "text", label: "Paste text" },
+                ]}
+              />
             </div>
+
             {addMode === "link" ? (
-              <section className="add-card">
-                <p>Paste a public Instagram post or reel link. We’ll turn it into a recipe you can cook.</p>
-                <form className="import-form" onSubmit={handleImport}>
-                  <label className="sr-only" htmlFor="instagram-link">
-                    Instagram recipe link
-                  </label>
-                  <input
-                    id="instagram-link"
-                    type="url"
-                    value={instagramLink}
-                    onChange={(event) => {
-                      setInstagramLink(event.target.value);
-                      setNotice("");
-                    }}
-                    placeholder="Paste link"
-                    autoComplete="url"
-                  />
-                  <button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Checking…" : "Add to backlog"}
-                  </button>
-                </form>
-                <p className="helper">Recipes are processed one at a time. You can add another link while the backlog runs.</p>
-              </section>
-            ) : (
-              <section className="add-card">
-                <p>Paste a recipe from anywhere. AI checks it and tidies it into ingredients and steps.</p>
-                {user ? (
-                  <>
-                    <form className="text-form" onSubmit={handleTextSubmit}>
-                      <label className="sr-only" htmlFor="recipe-text">
-                        Recipe text
-                      </label>
-                      <textarea
-                        id="recipe-text"
-                        value={recipeText}
-                        maxLength={RECIPE_TEXT_MAX_CHARS}
+              <form onSubmit={handleImport} noValidate>
+                <Section
+                  footer={addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
+                  error={Boolean(addError)}
+                >
+                  <li className="ui-row-item">
+                    <div className={`ui-field-row add-link-row${addError ? " is-error" : ""}`}>
+                      <input
+                        type="url"
+                        inputMode="url"
+                        autoComplete="url"
+                        enterKeyHint="go"
+                        aria-label="Instagram link"
+                        aria-invalid={Boolean(addError) || undefined}
+                        placeholder="Paste an Instagram link"
+                        value={instagramLink}
                         onChange={(event) => {
-                          setRecipeText(event.target.value);
-                          setNotice("");
+                          setInstagramLink(event.target.value);
+                          setAddError("");
                         }}
-                        placeholder={"Ingredients\n- 2 cups flour\n- 1 tsp salt\n\nSteps\n1. Mix everything\n2. Knead well"}
-                        rows={7}
-                        disabled={isSubmittingText}
                       />
-                      <div className="text-form-footer">
-                        <span className="text-count">
-                          {recipeText.length.toLocaleString()} / {RECIPE_TEXT_MAX_CHARS.toLocaleString()}
-                        </span>
-                        <button type="submit" disabled={isSubmittingText || recipeText.trim().length === 0}>
-                          {isSubmittingText ? "Checking…" : "Add to backlog"}
-                        </button>
-                      </div>
-                    </form>
-                    <p className="helper">
-                      AI normalizes it into ingredients and steps — it won’t add anything you didn’t paste. It joins the backlog like a link and you’ll be notified when it’s ready.
-                    </p>
-                  </>
-                ) : (
-                  <div className="text-signin">
-                    <p>Sign in to add a recipe from pasted text.</p>
-                    <div className="text-signin-actions">
-                      <button type="button" className="primary-btn" onClick={() => { setShowAdd(false); setAuthMode("login"); }}>
-                        Sign in
-                      </button>
-                      <button type="button" className="secondary-btn" onClick={() => { setShowAdd(false); setAuthMode("register"); }}>
-                        Create account
-                      </button>
+                      {canPaste && (
+                        <Button kind="gray" small onClick={() => void pasteLink()}>
+                          Paste
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                )}
-              </section>
+                  </li>
+                </Section>
+                <div className="add-sheet-action">
+                  <Button type="submit" block busy={isSubmitting}>
+                    Add to queue
+                  </Button>
+                </div>
+              </form>
+            ) : user ? (
+              <form onSubmit={handleTextSubmit} noValidate>
+                <Section
+                  footer={
+                    addError ||
+                    `AI tidies it into ingredients and steps and won’t add anything you didn’t paste. ${recipeText.length.toLocaleString()} / ${RECIPE_TEXT_MAX_CHARS.toLocaleString()}`
+                  }
+                  error={Boolean(addError)}
+                >
+                  <MultilineRow
+                    label="Recipe text"
+                    value={recipeText}
+                    onChange={(value) => {
+                      setRecipeText(value);
+                      setAddError("");
+                    }}
+                    placeholder="Paste the recipe text"
+                    minHeight={200}
+                    maxLength={RECIPE_TEXT_MAX_CHARS}
+                  />
+                </Section>
+                <div className="add-sheet-action">
+                  <Button type="submit" block busy={isSubmittingText} disabled={recipeText.trim().length === 0}>
+                    Create recipe
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <EmptyStateV2
+                icon="lock"
+                title="Sign in to paste a recipe"
+                message="Adding a recipe from pasted text needs an account."
+                actions={
+                  <>
+                    <Button
+                      block
+                      onClick={() => {
+                        setShowAdd(false);
+                        setAuthMode("login");
+                      }}
+                    >
+                      Sign in
+                    </Button>
+                    <Button
+                      kind="tinted"
+                      block
+                      onClick={() => {
+                        setShowAdd(false);
+                        setAuthMode("register");
+                      }}
+                    >
+                      Create account
+                    </Button>
+                  </>
+                }
+              />
             )}
-            <div className={`server-status server-${serverState}`}>
-              <span className="dot" />
+
+            <p className="add-sheet-status" role="status">
+              <span className={`add-sheet-dot is-${serverState}`} aria-hidden="true" />
               {serverState === "checking"
-                ? "Checking recipe server…"
+                ? "Checking the recipe extractor…"
                 : serverState === "ready"
                   ? "Recipe extractor connected"
                   : serverState === "extractor-missing"
-                    ? "Recipe extractor is offline. Links wait in the queue until it’s back."
-                    : "Recipe server unavailable"}
-            </div>
+                    ? "Extractor offline. Links wait in the queue until it’s back."
+                    : "Recipe server unavailable. Try again in a moment."}
+            </p>
+
             {importJob && (
-              <div className="progress" role="status" aria-live="polite">
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${Math.min(100, Math.max(0, importJob.progress))}%` }}
-                  />
-                </div>
-                <div className="progress-meta">
-                  <span>{importJob.stageLabel || importStageLabel(importJob.stage)}</span>
-                  <span>{importJob.progress}%</span>
-                </div>
-              </div>
+              <Section footer="You can add another link while this one runs.">
+                <li className="ui-row-item">
+                  <div className="ui-row add-sheet-job" role="status" aria-live="polite">
+                    <div className="add-sheet-job-line">
+                      <span>{importJob.stageLabel || importStageLabel(importJob.stage)}</span>
+                      <span>{Math.round(importJob.progress)}%</span>
+                    </div>
+                    <ProgressBar value={importJob.progress} label="Latest recipe" />
+                  </div>
+                </li>
+              </Section>
             )}
           </div>
         </Sheet>
@@ -2842,452 +2708,50 @@ function App() {
       )}
 
       {failureDialog && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setFailureDialog(null);
-          }}
-        >
-          <section className="sheet" role="alertdialog" aria-modal="true" aria-labelledby="failure-title">
-            <div className="sheet-head">
-              <h2 id="failure-title">{failureDialog.title ?? "Link already tried"}</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setFailureDialog(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            <p>{failureDialog.message}</p>
-            <div className="sheet-actions">
-              {user ? (
-                <button
-                  type="button"
-                  className="primary-btn"
-                  onClick={() => void retryFailedJob(failureDialog.jobId, failureDialog.url)}
-                >
-                  Try again
-                </button>
-              ) : (
-                <button type="button" className="primary-btn" onClick={() => setAuthMode("login")}>
-                  Sign in to try again
-                </button>
-              )}
-              <button
-                type="button"
-                className="secondary-btn"
-                onClick={() => {
-                  setFailureDialog(null);
-                  setInstagramLink("");
-                  setNotice("Request cancelled.");
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </section>
-        </div>
+        <Alert
+          title={failureDialog.title ?? "Link already tried"}
+          message={failureDialog.message}
+          onDismiss={cancelFailedRetry}
+          actions={[
+            { label: "Cancel", kind: "gray", onClick: cancelFailedRetry },
+            user
+              ? { label: "Try again", onClick: () => void retryFailedJob(failureDialog.jobId, failureDialog.url) }
+              : {
+                  label: "Sign in to try again",
+                  onClick: () => {
+                    setFailureDialog(null);
+                    setShowAdd(false);
+                    setAuthMode("login");
+                  },
+                },
+          ]}
+        />
       )}
 
       {editSheet && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSavingEdit) setEditSheet(null);
-          }}
-        >
-          <section className="sheet manual-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-            <div className="sheet-head">
-              <h2 id="edit-title">Edit recipe</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setEditSheet(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-
-            <div className="field">
-              <label htmlFor="edit-title-input">Title</label>
-              <input
-                id="edit-title-input"
-                value={editTitle}
-                onChange={(event) => setEditTitle(event.target.value)}
-                maxLength={150}
-              />
-            </div>
-            <div className="manual-grid">
-              <div className="field">
-                <label htmlFor="edit-category">Category</label>
-                <div className="select-wrap">
-                  <select
-                    id="edit-category"
-                    value={editCategory}
-                    onChange={(event) => setEditCategory(event.target.value)}
-                  >
-                    {MANUAL_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="chevrons-up-down" size={16} />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="edit-cuisine">Cuisine</label>
-                <input
-                  id="edit-cuisine"
-                  value={editCuisine}
-                  onChange={(event) => setEditCuisine(event.target.value)}
-                  maxLength={50}
-                  placeholder="e.g. Italian"
-                />
-              </div>
-            </div>
-            <div className="manual-grid">
-              <div className="field">
-                <label htmlFor="edit-servings">Servings</label>
-                <input
-                  id="edit-servings"
-                  type="number"
-                  min="1"
-                  max="1000"
-                  step="1"
-                  value={editServings}
-                  onChange={(event) => setEditServings(event.target.value)}
-                  placeholder="4"
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="edit-prep">Prep minutes</label>
-                <input
-                  id="edit-prep"
-                  type="number"
-                  min="1"
-                  max="1440"
-                  step="1"
-                  value={editPrep}
-                  onChange={(event) => setEditPrep(event.target.value)}
-                  placeholder="30"
-                />
-              </div>
-            </div>
-            <div className="field">
-              <label htmlFor="edit-description">Description</label>
-              <textarea
-                id="edit-description"
-                rows={2}
-                maxLength={500}
-                value={editDescription}
-                onChange={(event) => setEditDescription(event.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-steps">Steps (one per line)</label>
-              <textarea
-                id="edit-steps"
-                rows={6}
-                value={editSteps}
-                onChange={(event) => setEditSteps(event.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-allergens">Allergen tags (optional)</label>
-              <input
-                id="edit-allergens"
-                value={editAllergens}
-                onChange={(event) => setEditAllergens(event.target.value)}
-                placeholder="nuts, dairy, gluten, eggs"
-                maxLength={200}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-step-jobs">Kid jobs (optional, one per step)</label>
-              <textarea
-                id="edit-step-jobs"
-                rows={3}
-                value={editStepJobs}
-                onChange={(event) => setEditStepJobs(event.target.value)}
-                placeholder={"Stir the sauce\nSprinkle the cheese"}
-              />
-            </div>
-
-            <h3 className="manual-heading">Image</h3>
-            <div className="edit-image">
-              {editImagePreview || (!editImageRemoved && editSheet.imageUrl) ? (
-                <img src={editImagePreview ?? editSheet.imageUrl ?? undefined} alt="" />
-              ) : (
-                <span className="edit-image-empty">
-                  <Icon name="soup" size={24} />
-                </span>
-              )}
-              <div className="edit-image-actions">
-                <label className="secondary-btn edit-upload-btn">
-                  Choose photo
-                  <input type="file" accept="image/*" className="sr-only" onChange={onEditImageChange} />
-                </label>
-                {(editSheet.imageUrl || editImagePreview) && !editImageRemoved && (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => {
-                      setEditImageFile(null);
-                      setEditImagePreview(null);
-                      setEditImageRemoved(true);
-                    }}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <h3 className="manual-heading">Instagram links</h3>
-            {editLinks.length === 0 && <p className="sheet-hint">No source links yet.</p>}
-            {editLinks.map((link) => (
-              <div className="edit-link-row" key={link}>
-                <a href={link} target="_blank" rel="noreferrer">
-                  {link}
-                </a>
-                <button
-                  type="button"
-                  className="round-btn"
-                  aria-label={`Remove ${link}`}
-                  onClick={() => removeEditLink(link)}
-                >
-                  <Icon name="x" size={16} />
-                </button>
-              </div>
-            ))}
-            <div className="edit-link-add">
-              <input
-                placeholder="Add Instagram link"
-                value={editNewLink}
-                onChange={(event) => setEditNewLink(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addEditLink();
-                  }
-                }}
-              />
-              <button type="button" className="secondary-btn" onClick={addEditLink}>
-                Add
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="primary-btn"
-              disabled={isSavingEdit}
-              onClick={() => void saveEditRecipe()}
-            >
-              {isSavingEdit ? "Saving…" : "Save changes"}
-            </button>
-            <button type="button" className="secondary-btn" onClick={() => setEditSheet(null)}>
-              Cancel
-            </button>
-          </section>
-        </div>
+        <RecipeFormSheet
+          mode="edit"
+          initial={editFormInitial(editSheet)}
+          imageUrl={editSheet.imageUrl}
+          allergenOptions={ALLERGENS}
+          onSave={saveEditRecipe}
+          onClose={() => setEditSheet(null)}
+        />
       )}
 
       {manualSheet && (
-        <div
-          className="sheet-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setManualSheet(null);
-          }}
-        >
-          <section className="sheet manual-sheet" role="dialog" aria-modal="true" aria-labelledby="manual-title">
-            <div className="sheet-head">
-              <h2 id="manual-title">Add recipe manually</h2>
-              <button type="button" className="round-btn" aria-label="Close" onClick={() => setManualSheet(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            <p className="sheet-hint">The link will be attached, so future submissions open this recipe.</p>
-            {(manualSheet.thumbnailUrl || manualSheet.url) && (
-              <div className="manual-source">
-                {manualSheet.thumbnailUrl && (
-                  <img className="manual-thumb" src={manualSheet.thumbnailUrl} alt="" />
-                )}
-                {manualSheet.url && (
-                  <a className="manual-link" href={manualSheet.url} target="_blank" rel="noreferrer">
-                    {shortenUrl(manualSheet.url)}
-                  </a>
-                )}
-              </div>
-            )}
-            <div className="auth-form">
-              <div className="field">
-                <label htmlFor="manual-title-input">Title</label>
-                <input
-                  id="manual-title-input"
-                  value={manualTitle}
-                  onChange={(event) => setManualTitle(event.target.value)}
-                  maxLength={150}
-                  placeholder="Recipe name"
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="manual-category">Category</label>
-                <div className="select-wrap">
-                  <select
-                    id="manual-category"
-                    value={manualCategory}
-                    onChange={(event) => setManualCategory(event.target.value)}
-                  >
-                    {MANUAL_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="chevrons-up-down" size={16} />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="manual-cuisine">Cuisine</label>
-                <input
-                  id="manual-cuisine"
-                  value={manualCuisine}
-                  onChange={(event) => setManualCuisine(event.target.value)}
-                  maxLength={50}
-                  placeholder="e.g. Italian"
-                />
-              </div>
-              <div className="manual-grid">
-                <div className="field">
-                  <label htmlFor="manual-servings">Servings</label>
-                  <input
-                    id="manual-servings"
-                    type="number"
-                    min="1"
-                    max="1000"
-                    step="1"
-                    value={manualServings}
-                    onChange={(event) => setManualServings(event.target.value)}
-                    placeholder="4"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="manual-prep">Prep minutes</label>
-                  <input
-                    id="manual-prep"
-                    type="number"
-                    min="1"
-                    max="1440"
-                    step="1"
-                    value={manualPrep}
-                    onChange={(event) => setManualPrep(event.target.value)}
-                    placeholder="30"
-                  />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="manual-description">Description</label>
-                <textarea
-                  id="manual-description"
-                  rows={2}
-                  maxLength={500}
-                  value={manualDescription}
-                  onChange={(event) => setManualDescription(event.target.value)}
-                />
-              </div>
-
-              <h3 className="manual-heading">Ingredients</h3>
-              {manualIngredients.map((ingredient, index) => (
-                <div className="manual-ingredient" key={index}>
-                  <div className="manual-ingredient-top">
-                    <input
-                      className="manual-amount"
-                      aria-label={`Ingredient ${index + 1} amount`}
-                      type="number"
-                      min="0"
-                      step="any"
-                      placeholder="Qty"
-                      value={ingredient.amount}
-                      onChange={(event) => updateManualIngredient(index, { amount: event.target.value })}
-                    />
-                    <div className="select-wrap manual-unit">
-                      <select
-                        aria-label={`Ingredient ${index + 1} unit`}
-                        value={ingredient.unit}
-                        onChange={(event) => updateManualIngredient(index, { unit: event.target.value })}
-                      >
-                        <option value="">No unit</option>
-                        {UNIT_GROUPS.map((group) => (
-                          <optgroup key={group.label} label={group.label}>
-                            {group.units.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                      <Icon name="chevrons-up-down" size={14} />
-                    </div>
-                    <input
-                      className="manual-name"
-                      aria-label={`Ingredient ${index + 1} name`}
-                      placeholder="Ingredient"
-                      maxLength={250}
-                      value={ingredient.name}
-                      onChange={(event) => updateManualIngredient(index, { name: event.target.value })}
-                    />
-                    <button
-                      type="button"
-                      className="manual-remove"
-                      aria-label={`Remove ingredient ${index + 1}`}
-                      onClick={() => removeManualIngredient(index)}
-                      disabled={manualIngredients.length <= 1}
-                    >
-                      <Icon name="x" size={16} />
-                    </button>
-                  </div>
-                  <input
-                    className="manual-kcal"
-                    aria-label={`Ingredient ${index + 1} calories`}
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="kcal (optional)"
-                    value={ingredient.kcal}
-                    onChange={(event) => updateManualIngredient(index, { kcal: event.target.value })}
-                  />
-                </div>
-              ))}
-              <button type="button" className="manual-add" onClick={addManualIngredient}>
-                <Icon name="plus-circle" size={16} /> Add ingredient
-              </button>
-
-              <h3 className="manual-heading">Steps</h3>
-              <div className="field">
-                <label className="sr-only" htmlFor="manual-steps">
-                  Steps
-                </label>
-                <textarea
-                  id="manual-steps"
-                  rows={5}
-                  placeholder="One step per line"
-                  value={manualSteps}
-                  onChange={(event) => setManualSteps(event.target.value)}
-                />
-              </div>
-
-              <button
-                type="button"
-                className="primary-btn"
-                disabled={isSavingManual}
-                onClick={() => void saveManualRecipe()}
-              >
-                {isSavingManual ? "Saving…" : "Save recipe"}
-              </button>
-              <button type="button" className="secondary-btn" onClick={() => setManualSheet(null)}>
-                Cancel
-              </button>
-            </div>
-          </section>
-        </div>
+        <RecipeFormSheet
+          mode="manual"
+          initial={MANUAL_FORM_INITIAL}
+          source={
+            manualSheet.url
+              ? { url: manualSheet.url, label: shortenUrl(manualSheet.url), thumbnailUrl: manualSheet.thumbnailUrl }
+              : undefined
+          }
+          allergenOptions={ALLERGENS}
+          onSave={saveManualRecipe}
+          onClose={() => setManualSheet(null)}
+        />
       )}
 
       {showDeleteConfirm && (

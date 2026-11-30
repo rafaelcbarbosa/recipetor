@@ -92,6 +92,18 @@ const PATHS: Record<string, (filled: boolean) => ReactNode> = {
   loader: () => <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
   plus: () => <path d="M5 12h14M12 5v14" />,
   minus: () => <path d="M5 12h14" />,
+  "minus-circle": () => (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h8" />
+    </>
+  ),
+  clipboard: () => (
+    <>
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    </>
+  ),
   "plus-circle": () => (
     <>
       <circle cx="12" cy="12" r="10" />
