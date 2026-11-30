@@ -37,6 +37,7 @@
   --glass-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.08);
   --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --segment-thumb: var(--surface);
   --hero-shade: linear-gradient(rgba(0, 0, 0, 0.35), transparent);
 
   /* 2.2 Fonts */
@@ -49,6 +50,7 @@
     --bg: #000000;
     --surface: #1C1C1E;
     --surface-2: #2C2C2E;
+    --segment-thumb: #636366;
     --label: #FFFFFF;
     --label-2: #AEAEB2;
     --label-3: rgba(235, 235, 245, 0.30);

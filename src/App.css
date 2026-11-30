@@ -3074,6 +3074,12 @@ button.queue-row {
 
 .library-root .ui-chip-row {
   margin-top: 8px;
+  align-items: center;
+}
+
+/* The Clear text button keeps its 44 px hit area without making the chip row taller. */
+.library-root .ui-chip-row > .ui-btn {
+  margin-block: -6px;
 }
 
 .library-list {

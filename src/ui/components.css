@@ -219,7 +219,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 }
 .ui-segment-thumb {
   position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: var(--r-capsule);
-  background: var(--surface); box-shadow: var(--segment-shadow);
+  background: var(--segment-thumb); box-shadow: var(--segment-shadow);
   transition: transform 250ms cubic-bezier(.32, .72, 0, 1);
 }
 .ui-segment {

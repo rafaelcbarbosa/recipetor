@@ -21,6 +21,7 @@ test("ignores look-alikes and dairy-free or gluten-free versions", () => {
   assert.deepEqual(detectAllergens(names("coconut milk", "almond flour")), ["Nuts"]);
   assert.deepEqual(detectAllergens(names("rice flour", "rice noodles", "corn tortillas", "tamari")), ["Soy"]);
   assert.deepEqual(detectAllergens(names("leite de coco", "creamy tomato")), []);
+  assert.deepEqual(detectAllergens(names("PBfit Peanut Flour Baking Blend")), ["Peanuts"]);
 });
 
 test("keeps tags a recipe already has and only fills in missing ones", () => {

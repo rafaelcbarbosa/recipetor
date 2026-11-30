@@ -140,9 +140,9 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code></li>
+            <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar and toolbar in <code>src/ui/Nav.tsx</code></li>
-            <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code></li>
+            <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
             <li><b>Discover &amp; reports:</b> <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></li>

@@ -38,7 +38,9 @@ const RULES = {
     ],
     except: [
       "rice flour", "almond flour", "coconut flour", "corn flour", "cornflour", "chickpea flour", "cassava flour",
-      "tapioca flour", "oat flour", "buckwheat flour", "potato flour", "gluten-free", "gluten free",
+      "tapioca flour", "oat flour", "buckwheat flour", "potato flour", "peanut flour", "hazelnut flour",
+      "cashew flour", "flaxseed flour", "quinoa flour", "sorghum flour", "teff flour", "millet flour",
+      "arrowroot flour", "banana flour", "lupin flour", "gluten-free", "gluten free",
       "rice noodle", "rice noodles", "corn tortilla", "corn tortillas", "rice pasta", "pao de queijo",
       "sem gluten", "gluten-free soy sauce", "tamari", "trigo sarraceno",
     ],

@@ -214,7 +214,7 @@ Capsule, height 36 (inside a 44 hit area), `--fill`, magnifying glass 17 `--labe
 
 ### 3.6 Segmented control
 
-Capsule, height 32, `--fill` background, padding 2. Segments are of equal width, label Footnote 13 / weight 500. The selected segment is a `--surface` capsule with `0 1px 3px rgba(0,0,0,.12)`, sliding 250 ms. Maximum of 4 segments; use a menu beyond that. Accessible as `role="tablist"` (if it switches views) or `role="radiogroup"` (if it filters).
+Capsule, height 32, `--fill` background, padding 2. Segments are of equal width, label Footnote 13 / weight 500. The selected segment is a `--segment-thumb` capsule (`--surface` in light mode, `#636366` in dark mode, where `--surface` would vanish into the track) with `0 1px 3px rgba(0,0,0,.12)`, sliding 250 ms. Maximum of 4 segments; use a menu beyond that. Accessible as `role="tablist"` (if it switches views) or `role="radiogroup"` (if it filters).
 
 ### 3.7 Filter chips and menus
 
