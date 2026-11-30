@@ -454,3 +454,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .ui-glass, .ui-nav.is-scrolled { background: var(--surface); }
 }
+
+/* Specific overrides: plain toolbar buttons (hearts) carry no fill; the switch keeps its iOS size inside form rows. */
+.ui-toolbar-btn:not(.ui-glass):not(.is-confirm) { background: none; }
+.ui-field-row input.ui-switch { flex: none; padding: 0; }
