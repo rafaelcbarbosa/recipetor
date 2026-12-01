@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
-import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, useWebAppBottomChrome, type TabId } from "./lib/useRoute";
+import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, useWebAppBottomChrome, readViewportInfo, type TabId } from "./lib/useRoute";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
@@ -1503,9 +1503,15 @@ function App() {
     />
   ) : (
     <div className="screen library-root ui-root">
-      <LargeTitleHeader title="Recipetor" trailing={webAppChrome ? undefined : libraryToolbar} />
+      <LargeTitleHeader title="Recipetor" trailing={webAppChrome !== "none" ? undefined : libraryToolbar} />
       {/* iOS web-app mode: the toolbar joins the row of Safari's floating back / share buttons. */}
-      {webAppChrome && <div className="library-bottom-tools">{libraryToolbar}</div>}
+      {webAppChrome !== "none" && <div className={`library-bottom-tools is-${webAppChrome}`}>{libraryToolbar}</div>}
+      {/* Temporary: viewport numbers on iPhone, to tune the bottom toolbar placement. */}
+      {/iPhone/.test(navigator.userAgent) && (
+        <p className="library-viewport-diag">
+          {readViewportInfo().summary}, placement {webAppChrome}
+        </p>
+      )}
 
       <PullToRefresh onRefresh={refreshLibrary} />
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />

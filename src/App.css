@@ -4235,3 +4235,10 @@ a.ui-row.recipe-source {
   transform: translateX(-50%);
   display: flex; align-items: center; gap: 4px;
 }
+/* "below": fixed elements end at the top of Safari's button row, so reach 45 px past the bottom edge into it. */
+.library-bottom-tools.is-below { bottom: -45px; }
+/* Temporary viewport diagnostics (iPhone only). */
+.library-viewport-diag {
+  margin: 0; padding: 0 16px 8px; color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote);
+}

@@ -310,16 +310,23 @@ export function useEdgeSwipeBack(enabled: boolean, onBack: () => void, screenRef
 
 /**
  * True when iOS draws its own floating browser buttons (back, share, reload) over the bottom
- * of the page, as the home-screen web app does on iOS 26. iOS then reports a bottom safe-area
- * inset well above the usual 34 px home-indicator inset, which is how we detect it.
+ * of the page, as the home-screen web app does on iOS 26. Two shapes are handled:
+ * - "overlay": the page runs under the buttons and iOS reports a bottom inset of 50 px or more;
+ * - "below": fixed elements stop just above the buttons, so on a Face ID iPhone (top inset > 0)
+ *   the bottom inset drops from 34 to 0 and the window is shorter than the screen.
+ * iOS 26 does not reliably report a home-screen display mode here, so the display mode is not used.
  */
+export type BottomChrome = "none" | "overlay" | "below";
 export function useWebAppBottomChrome() {
-  const [present, setPresent] = useState(false);
+  const [present, setPresent] = useState<BottomChrome>("none");
   useEffect(() => {
     const measure = () => {
       const info = readViewportInfo();
-      // iOS 26 does not reliably report a home-screen display mode here, so the inset alone decides.
-      setPresent(info.insetBottom >= 50);
+      const iPhone = /iPhone/.test(navigator.userAgent);
+      if (info.insetBottom >= 50) setPresent("overlay");
+      else if (iPhone && info.insetBottom === 0 && info.insetTop > 0 && screen.height - window.innerHeight > 40)
+        setPresent("below");
+      else setPresent("none");
     };
     measure();
     window.addEventListener("resize", measure);
