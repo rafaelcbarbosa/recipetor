@@ -309,8 +309,8 @@ export function useEdgeSwipeBack(enabled: boolean, onBack: () => void, screenRef
 }
 
 /**
- * True when the app runs as a home-screen web app and iOS draws its own floating buttons
- * (back, share, reload) over the bottom of the page. iOS then reports a bottom safe-area
+ * True when iOS draws its own floating browser buttons (back, share, reload) over the bottom
+ * of the page, as the home-screen web app does on iOS 26. iOS then reports a bottom safe-area
  * inset well above the usual 34 px home-indicator inset, which is how we detect it.
  */
 export function useWebAppBottomChrome() {
@@ -318,7 +318,8 @@ export function useWebAppBottomChrome() {
   useEffect(() => {
     const measure = () => {
       const info = readViewportInfo();
-      setPresent(info.homeScreen && info.insetBottom >= 50);
+      // iOS 26 does not reliably report a home-screen display mode here, so the inset alone decides.
+      setPresent(info.insetBottom >= 50);
     };
     measure();
     window.addEventListener("resize", measure);
