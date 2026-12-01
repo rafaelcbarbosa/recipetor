@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { readViewportInfo } from "../lib/useRoute";
 import { Alert, Avatar, Button, ButtonStack, Icon, Row, Section, Sheet, TextRow } from "../ui";
 
 export type AccountView = "home" | "login" | "register" | "verify" | "forgot-password" | "reset-password" | "delete";
@@ -144,7 +145,7 @@ export function AccountSheet({
             Create account
           </Button>
         </ButtonStack>
-        <Section>
+        <Section footer={readViewportInfo().summary}>
           <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
         </Section>
       </div>
@@ -174,7 +175,7 @@ export function AccountSheet({
         <Section>
           <Row title="Sign out" destructive centered onClick={onSignOut} />
         </Section>
-        <Section>
+        <Section footer={readViewportInfo().summary}>
           <Row title="Delete account" destructive centered onClick={() => setConfirmDelete(true)} />
         </Section>
       </>

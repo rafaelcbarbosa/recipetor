@@ -316,21 +316,45 @@ export function useEdgeSwipeBack(enabled: boolean, onBack: () => void, screenRef
 export function useWebAppBottomChrome() {
   const [present, setPresent] = useState(false);
   useEffect(() => {
-    const nav = navigator as Navigator & { standalone?: boolean };
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
-    if (!standalone) return;
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;left:0;bottom:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom)";
-    document.body.appendChild(probe);
-    const measure = () => setPresent(probe.getBoundingClientRect().height >= 60);
+    const measure = () => {
+      const info = readViewportInfo();
+      setPresent(info.homeScreen && info.insetBottom >= 50);
+    };
     measure();
     window.addEventListener("resize", measure);
     window.addEventListener("orientationchange", measure);
     return () => {
       window.removeEventListener("resize", measure);
       window.removeEventListener("orientationchange", measure);
-      probe.remove();
     };
   }, []);
   return present;
+}
+
+/** Display mode and safe-area insets, as the page sees them (also shown in the Account sheet for diagnosis). */
+export function readViewportInfo() {
+  const nav = navigator as Navigator & { standalone?: boolean };
+  const mode = (["standalone", "minimal-ui", "fullscreen", "browser"] as const).find(
+    (m) => window.matchMedia(`(display-mode: ${m})`).matches,
+  ) ?? "unknown";
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+    "padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)";
+  document.body.appendChild(probe);
+  const style = getComputedStyle(probe);
+  const insetTop = parseFloat(style.paddingTop) || 0;
+  const insetBottom = parseFloat(style.paddingBottom) || 0;
+  probe.remove();
+  return {
+    mode,
+    navStandalone: nav.standalone === true,
+    homeScreen: mode !== "browser" || nav.standalone === true,
+    insetTop,
+    insetBottom,
+    summary:
+      `mode ${mode}, nav.standalone ${nav.standalone ?? "n/a"}, insets ${insetTop}/${insetBottom}, ` +
+      `inner ${window.innerWidth}x${window.innerHeight}, screen ${screen.width}x${screen.height}, ` +
+      `visual ${Math.round(window.visualViewport?.height ?? 0)}`,
+  };
 }
