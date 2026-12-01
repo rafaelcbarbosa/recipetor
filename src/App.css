@@ -4226,3 +4226,12 @@ a.ui-row.recipe-source {
   position: absolute;
   inset: 0 -6px;
 }
+
+/* iOS web-app mode (useWebAppBottomChrome): Queue / Add / Account float in the row of Safari's
+   own bottom buttons, centred in the gap between its back button (left) and its share capsule (right). */
+.library-bottom-tools {
+  position: fixed; z-index: 30;
+  left: calc(50% - 55px); bottom: max(calc(env(safe-area-inset-bottom) - 59px), 8px);
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px;
+}

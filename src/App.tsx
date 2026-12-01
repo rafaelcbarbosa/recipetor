@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
-import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
+import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, useWebAppBottomChrome, type TabId } from "./lib/useRoute";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
@@ -1371,6 +1371,16 @@ function App() {
   const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showQueue ? "queue" : showHistory ? "history" : "") : "";
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
   const showTabBar = !pushed && !showCookMode;
+  const webAppChrome = useWebAppBottomChrome();
+  const libraryToolbar = (
+    <LibraryToolbar
+      queueCount={activeJobs.length}
+      onQueue={() => nav.transition("push", openBacklog)}
+      onAdd={() => setShowAdd(true)}
+      onAccount={() => setAuthMode("home")}
+      accountName={user ? user.displayName || user.email : null}
+    />
+  );
   const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -1493,18 +1503,9 @@ function App() {
     />
   ) : (
     <div className="screen library-root ui-root">
-      <LargeTitleHeader
-        title="Recipetor"
-        trailing={
-          <LibraryToolbar
-            queueCount={activeJobs.length}
-            onQueue={() => nav.transition("push", openBacklog)}
-            onAdd={() => setShowAdd(true)}
-            onAccount={() => setAuthMode("home")}
-            accountName={user ? user.displayName || user.email : null}
-          />
-        }
-      />
+      <LargeTitleHeader title="Recipetor" trailing={webAppChrome ? undefined : libraryToolbar} />
+      {/* iOS web-app mode: the toolbar joins the row of Safari's floating back / share buttons. */}
+      {webAppChrome && <div className="library-bottom-tools">{libraryToolbar}</div>}
 
       <PullToRefresh onRefresh={refreshLibrary} />
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />

@@ -307,3 +307,30 @@ export function useEdgeSwipeBack(enabled: boolean, onBack: () => void, screenRef
     };
   }, [enabled, screenRef]);
 }
+
+/**
+ * True when the app runs as a home-screen web app and iOS draws its own floating buttons
+ * (back, share, reload) over the bottom of the page. iOS then reports a bottom safe-area
+ * inset well above the usual 34 px home-indicator inset, which is how we detect it.
+ */
+export function useWebAppBottomChrome() {
+  const [present, setPresent] = useState(false);
+  useEffect(() => {
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
+    if (!standalone) return;
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;left:0;bottom:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom)";
+    document.body.appendChild(probe);
+    const measure = () => setPresent(probe.getBoundingClientRect().height >= 60);
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      probe.remove();
+    };
+  }, []);
+  return present;
+}

@@ -124,7 +124,7 @@
           <desc id="flow-desc">
             The tab bar has Library (the hub), Discover and Classes. From the Library toolbar: the + button opens the Add sheet
             (link or text, seen-before check, queue, ready or enter manually), the Queue button opens the queue, and the avatar opens
-            the Account sheet. Find and cook: All or Favorites, search, recipe detail, servings, cook mode, rate. The Classes tab:
+            the Account sheet. (In the iOS home-screen app, where Safari draws its own back / share buttons at the bottom, that toolbar moves down into the same row.) Find and cook: All or Favorites, search, recipe detail, servings, cook mode, rate. The Classes tab:
             create or join, class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
             /telemetry, which the app does not link to.
           </desc>
@@ -141,7 +141,7 @@
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
             <li><b>Library, Account, Add sheet, Queue, Recipe detail:</b> <code>src/App.tsx</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
-            <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar and toolbar in <code>src/ui/Nav.tsx</code></li>
+            <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar and toolbar in <code>src/ui/Nav.tsx</code>; web-app bottom-row detection <code>useWebAppBottomChrome</code> in <code>src/lib/useRoute.ts</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
