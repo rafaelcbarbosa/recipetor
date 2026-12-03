@@ -1,59 +1,40 @@
+import { Button, Icon, PositionBadge, Row, Section, Spinner, StepProgress, Thumb, YouChip } from "../ui";
 import {
-  Button,
-  EmptyState,
-  Icon,
-  PositionBadge,
-  PullToRefresh,
-  PushedNavBar,
-  Row,
-  Section,
-  Spinner,
-  StepProgress,
-  Thumb,
-  YouChip,
-} from "../ui";
-import { jobRowSubtitle, jobStageIndex, jobStatusLine, STAGE_LABELS, type QueueJob } from "../lib/queue";
-import { pluralize } from "../lib/recipe";
+  jobRowSubtitle,
+  jobStageIndex,
+  jobStatusLine,
+  queueCardSubtitle,
+  queueCardTitle,
+  STAGE_LABELS,
+  type QueueJob,
+} from "../lib/queue";
 
-/** Queue (DESIGN.md 4.4), pushed from Library. Completed jobs are never listed; App toasts them. */
-export function QueueScreen({
+/** DOM id of a queue row, so the Add sheet can scroll to a job (DESIGN.md 4.5, "already queued"). */
+export function queueRowId(jobId: string) {
+  return `queue-job-${jobId}`;
+}
+
+/**
+ * The queue (DESIGN.md 4.4): sections inside the Add Recipe sheet, under the extractor status.
+ * Completed jobs are never listed; App toasts them. With nothing active or failed, nothing shows.
+ */
+export function QueueSections({
   activeJobs,
   failedJobs,
   ownJob,
-  onBack,
-  onRefresh,
   onEnterManually,
   onRetryText,
 }: {
   activeJobs: QueueJob[];
   failedJobs: QueueJob[];
   ownJob: QueueJob | null;
-  onBack: () => void;
-  onRefresh: () => Promise<unknown>;
   onEnterManually: (job: QueueJob) => void;
   onRetryText: (job: QueueJob) => void;
 }) {
-  const empty = activeJobs.length === 0 && failedJobs.length === 0;
-
   return (
-    <div className="queue-screen ui-root">
-      <PushedNavBar title="Queue" onBack={onBack} />
-      <PullToRefresh onRefresh={onRefresh} />
-
-      <div className="queue-summary">
-        <span className="queue-summary-icon" aria-hidden="true">
-          <Icon name="list-checks" size={24} />
-        </span>
-        <span>
-          <span className="queue-summary-title">
-            {activeJobs.length} {pluralize(activeJobs.length, "recipe")} in the queue
-          </span>
-          <span className="queue-summary-sub">Processed one at a time, in order.</span>
-        </span>
-      </div>
-
+    <>
       {ownJob && (
-        <Section header="Your recipe">
+        <Section header="Your recipe" footer="You can add another link while this one runs.">
           <li className="ui-row-item">
             <div className="queue-own" role="status" aria-live="polite">
               <div className="queue-own-top">
@@ -75,6 +56,7 @@ export function QueueScreen({
           {activeJobs.map((job) => (
             <Row
               key={job.id}
+              itemId={queueRowId(job.id)}
               leading={
                 job.status === "processing" ? (
                   <span className="queue-lead">
@@ -105,6 +87,7 @@ export function QueueScreen({
             return (
               <Row
                 key={job.id}
+                itemId={queueRowId(job.id)}
                 leading={
                   job.thumbnailUrl ? (
                     <Thumb src={job.thumbnailUrl} size={44} />
@@ -139,8 +122,29 @@ export function QueueScreen({
           })}
         </Section>
       )}
+    </>
+  );
+}
 
-      {empty && <EmptyState icon="list-checks" title="The queue is empty" message="New links start right away." />}
-    </div>
+/** Library's queue status card (DESIGN.md 3.14): shown only while jobs are active; opens the Add sheet. */
+export function QueueStatusCard({
+  activeJobs,
+  extractorOffline,
+  onOpen,
+}: {
+  activeJobs: QueueJob[];
+  extractorOffline: boolean;
+  onOpen: () => void;
+}) {
+  if (activeJobs.length === 0) return null;
+  return (
+    <button type="button" className="queue-card ui-press" onClick={onOpen}>
+      <Spinner size={20} />
+      <span className="queue-card-text" role="status">
+        <span className="queue-card-title">{queueCardTitle(activeJobs, extractorOffline)}</span>
+        <span className="queue-card-sub">{queueCardSubtitle(activeJobs)}</span>
+      </span>
+      <Icon name="chevron-right" size={14} className="queue-card-chevron" />
+    </button>
   );
 }

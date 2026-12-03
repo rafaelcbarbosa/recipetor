@@ -325,6 +325,26 @@ export function FilterChip({
   );
 }
 
+/** On/off chip with a leading icon and no menu, e.g. Favorites in Library (DESIGN.md 3.7). */
+export function ToggleChip({
+  label,
+  icon,
+  on,
+  onChange,
+}: {
+  label: string;
+  icon: IconName;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button type="button" className="ui-chip ui-press is-toggle" aria-pressed={on} onClick={() => onChange(!on)}>
+      <Icon name={icon} size={13} filled={on} />
+      {label}
+    </button>
+  );
+}
+
 export function ChipRow({ children }: { children: ReactNode }) {
   return <div className="ui-chip-row">{children}</div>;
 }

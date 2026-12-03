@@ -4,7 +4,7 @@ import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, useWebAppB
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
-import { QueueScreen } from "./features/QueueScreen";
+import { QueueSections, QueueStatusCard, queueRowId } from "./features/QueueSections";
 import { AccountSheet, type AccountView } from "./features/AccountSheet";
 import { HistoryScreen } from "./features/HistoryScreen";
 import {
@@ -20,7 +20,6 @@ import {
   Button,
   isModalOpen,
   MultilineRow,
-  ProgressBar,
   ConnectionBanner,
   ChipRow,
   EmptyState as EmptyStateV2,
@@ -35,8 +34,8 @@ import {
   Segmented,
   Sheet,
   TabBar,
+  ToggleChip,
   ToolbarButton,
-  ToolbarGroup,
 } from "./ui";
 import { ClassesScreen } from "./features/ClassesScreen";
 import { ClassDetailScreen } from "./features/ClassDetail";
@@ -70,8 +69,7 @@ type ImportJob = {
 };
 
 type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean };
-type LibraryShow = "all" | "favorites";
-type DetailOrigin = "library" | "favorites" | "queue" | "history";
+type DetailOrigin = "library" | "favorites" | "history";
 type AddMode = "link" | "text";
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
@@ -120,42 +118,12 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
   };
 }
 
-function importStageLabel(stage: string) {
-  const labels: Record<string, string> = {
-    queued: "Waiting in queue",
-    fetching: "Fetching recipe",
-    extracting: "Extracting recipe",
-    saving: "Saving recipe",
-    completed: "Recipe ready",
-    failed: "Extraction failed",
-  };
-  return labels[stage] ?? "Working";
-}
-
-/** Library toolbar (DESIGN.md 4.1): Queue + Add share a capsule, then the Account avatar. */
-function LibraryToolbar({
-  queueCount,
-  onQueue,
-  onAdd,
-  onAccount,
-  accountName,
-}: {
-  queueCount: number;
-  onQueue: () => void;
-  onAdd: () => void;
-  onAccount: () => void;
-  accountName: string | null;
-}) {
+/** Library toolbar (DESIGN.md 4.1): only the Account avatar. Add is the + button by the tab bar. */
+function LibraryToolbar({ onAccount, accountName }: { onAccount: () => void; accountName: string | null }) {
   return (
-    <>
-      <ToolbarGroup>
-        <ToolbarButton bare icon="list-checks" label="Queue" badge={queueCount} onClick={onQueue} />
-        <ToolbarButton bare icon="plus" label="Add recipe" onClick={onAdd} />
-      </ToolbarGroup>
-      <ToolbarButton label="Account" onClick={onAccount}>
-        <Avatar name={accountName} />
-      </ToolbarButton>
-    </>
+    <ToolbarButton label="Account" onClick={onAccount}>
+      <Avatar name={accountName} />
+    </ToolbarButton>
   );
 }
 
@@ -169,16 +137,14 @@ function App() {
   const nav = useNavigation({
     libraryBack: () => {
       if (detail) closeDetail();
-      else if (showQueue) setShowQueue(false);
       else if (showHistory) setShowHistory(false);
       else return false;
       return true;
     },
-    librarySubOpen: () => Boolean(detail || showQueue || showHistory),
+    librarySubOpen: () => Boolean(detail || showHistory),
     libraryPopToRoot: () => {
       closeDetailSheets();
       setDetail(null);
-      setShowQueue(false);
       setShowHistory(false);
     },
   });
@@ -210,7 +176,8 @@ function App() {
   const [allergenFilters, setAllergenFilters] = useState<string[]>([]);
   const [recipesLoaded, setRecipesLoaded] = useState(false);
 
-  const [libraryShow, setLibraryShow] = useState<LibraryShow>("all");
+  /** The Favorites toggle chip in Library (DESIGN.md 3.7, 4.1). */
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [showAdd, setShowAdd] = useState(SHARED_LINK !== null);
   const [addError, setAddError] = useState("");
   const [detail, setDetail] = useState<Recipe | null>(null);
@@ -218,8 +185,9 @@ function App() {
   const [servings, setServings] = useState<number | null>(null);
   const [localTags, setLocalTags] = useState<Record<string, string[]>>({});
 
-  const [showQueue, setShowQueue] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  /** A queue job the Add sheet scrolls to once it is listed (link already in the queue, DESIGN.md 4.5). */
+  const [scrollToJob, setScrollToJob] = useState<string | null>(null);
 
   const [failureDialog, setFailureDialog] = useState<FailureDialogState | null>(null);
   const [manualSheet, setManualSheet] = useState<{
@@ -230,7 +198,6 @@ function App() {
 
   const [instagramLink, setInstagramLink] = useState(SHARED_LINK ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [importJob, setImportJob] = useState<ImportJob | null>(null);
 
   const [editSheet, setEditSheet] = useState<Recipe | null>(null);
 
@@ -568,7 +535,7 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || isModalOpen()) return;
-      if (route.name === "library" && (detail || showQueue || showHistory)) nav.back();
+      if (route.name === "library" && (detail || showHistory)) nav.back();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -593,10 +560,19 @@ function App() {
     const filters = { q: query, meals: mealFilters, cuisines: cuisineFilters, diets: dietFilters, allergens: allergenFilters };
     return recipes.filter(
       (recipe) =>
-        (libraryShow !== "favorites" || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite)) &&
+        (!favoritesOnly || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite)) &&
         matchesRecipe(recipe, filters),
     );
-  }, [recipes, query, mealFilters, cuisineFilters, dietFilters, allergenFilters, libraryShow, favoriteSet]);
+  }, [recipes, query, mealFilters, cuisineFilters, dietFilters, allergenFilters, favoritesOnly, favoriteSet]);
+
+  // "Already queued" (DESIGN.md 4.5): once the job is listed in the Add sheet, scroll to it.
+  useEffect(() => {
+    if (!scrollToJob || !showAdd) return;
+    const row = document.getElementById(queueRowId(scrollToJob));
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    setScrollToJob(null);
+  }, [scrollToJob, showAdd, queueJobs]);
 
   function recipeIsFavorite(recipe: Recipe) {
     return favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
@@ -621,10 +597,9 @@ function App() {
     await refreshQueue();
   }
 
-  function openBacklog() {
-    nav.mark("push");
-    setShowAdd(false);
-    setShowQueue(true);
+  /** The Add Recipe sheet, which holds the queue (DESIGN.md 4.4, 4.5). */
+  function openAddSheet() {
+    setShowAdd(true);
     void refreshQueue();
   }
 
@@ -640,7 +615,6 @@ function App() {
     setDetailOrigin(origin);
     setServings(recipeBaseServings(recipe));
     closeDetailSheets();
-    if (origin === "queue") setShowQueue(false);
     if (origin === "history") setShowHistory(false);
     void apiFetch("/api/events/recipe-view", {
       method: "POST",
@@ -655,7 +629,6 @@ function App() {
     nav.mark("pop");
     setDetail(null);
     closeDetailSheets();
-    if (origin === "queue") setShowQueue(true);
     if (origin === "history") setShowHistory(true);
   }
 
@@ -848,11 +821,10 @@ function App() {
       const data = (await response.json().catch(() => ({}))) as { job?: ImportJob; error?: string };
       if (!response.ok || !data.job) throw new Error(data.error ?? "Couldn't retry this import.");
       setFailureDialog(null);
-      setImportJob(data.job);
       setInstagramLink("");
       setRecipeText("");
       setNotice("Retry queued.");
-      openBacklog();
+      openAddSheet();
       void pollJobStatus(data.job.id);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Couldn't retry this import.");
@@ -912,7 +884,6 @@ function App() {
           ? current
           : [{ ...recipe, action: "added", createdAt: new Date().toISOString() }, ...current],
       );
-      setShowQueue(false);
       openRecipe(recipe, "library");
       setNotice("Recipe added.");
       void refreshQueue();
@@ -1068,10 +1039,15 @@ function App() {
         return;
       }
       if (result.job) {
-        setImportJob(result.job);
+        // New job (202): clear the field and keep the sheet open; it shows under YOUR RECIPE.
+        // Already queued (200): you became a watcher; scroll to that job (DESIGN.md 4.5).
         setRecipeText("");
-        setNotice("Added to the queue.");
-        openBacklog();
+        if (response.status === 202) setNotice("Added to the queue.");
+        else {
+          setNotice("Already in the queue. You’ll get it when it’s ready.");
+          setScrollToJob(result.job.id);
+        }
+        void refreshQueue();
         void pollJobStatus(result.job.id);
         return;
       }
@@ -1163,10 +1139,15 @@ function App() {
         return;
       }
       if (result.job) {
-        setImportJob(result.job);
+        // New job (202): clear the field and keep the sheet open; it shows under YOUR RECIPE.
+        // Already queued (200): you became a watcher; scroll to that job (DESIGN.md 4.5).
         setInstagramLink("");
-        setNotice("Added to the queue.");
-        openBacklog();
+        if (response.status === 202) setNotice("Added to the queue.");
+        else {
+          setNotice("Already in the queue. You’ll get it when it’s ready.");
+          setScrollToJob(result.job.id);
+        }
+        void refreshQueue();
         void pollJobStatus(result.job.id);
         return;
       }
@@ -1184,23 +1165,19 @@ function App() {
       if (!response.ok) throw new Error("Failed to check job status.");
       const result = (await response.json()) as { job: ImportJob };
       const job = result.job;
-      setImportJob((current) => (current == null || current.id === job.id ? job : current));
-
       if (job.status === "completed") {
         if (!job.recipeId) setNotice("The recipe finished, but it couldn't be loaded.");
-        setImportJob((current) => (current?.id === job.id ? null : current));
         void refreshQueue();
         return;
       }
       if (job.status === "failed") {
         setNotice(`Failed to extract recipe: ${job.errorMessage ?? job.error ?? "Unknown error during extraction."}`);
-        setImportJob((current) => (current?.id === job.id ? null : current));
+        void refreshQueue();
         return;
       }
       window.setTimeout(() => void pollJobStatus(jobId), 2000);
     } catch {
       setNotice("Lost connection to the import job. Please try again.");
-      setImportJob((current) => (current?.id === jobId ? null : current));
     }
   }
 
@@ -1358,9 +1335,10 @@ function App() {
   const detailScale = detailBase > 0 ? detailServings / detailBase : 1;
   const detailFavorite = detail ? recipeIsFavorite(detail) : false;
   const chipFiltersSet =
-    mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
+    favoritesOnly || mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
   const filterActive = Boolean(query.trim()) || chipFiltersSet;
   function clearLibraryFilters() {
+    setFavoritesOnly(false);
     setMealFilters([]);
     setCuisineFilters([]);
     setDietFilters([]);
@@ -1368,15 +1346,14 @@ function App() {
   }
 
   // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
-  const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showQueue ? "queue" : showHistory ? "history" : "") : "";
+  const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showHistory ? "history" : "") : "";
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
-  const showTabBar = !pushed && !showCookMode;
+  // The tab bar and the + button hide together on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
+  const sheetOpen = showAdd || Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
+  const showTabBar = !pushed && !showCookMode && !sheetOpen;
   const webAppChrome = useWebAppBottomChrome();
   const libraryToolbar = (
     <LibraryToolbar
-      queueCount={activeJobs.length}
-      onQueue={() => nav.transition("push", openBacklog)}
-      onAdd={() => setShowAdd(true)}
       onAccount={() => setAuthMode("home")}
       accountName={user ? user.displayName || user.email : null}
     />
@@ -1476,22 +1453,6 @@ function App() {
       onReport={(reason, details) => reportRecipe(detail, reason, details)}
       onNeedAuth={() => setAuthMode("login")}
     />
-  ) : showQueue ? (
-    <QueueScreen
-      activeJobs={activeJobs}
-      failedJobs={failedJobs}
-      ownJob={ownJob}
-      onBack={() => nav.back()}
-      onRefresh={refreshQueue}
-      onEnterManually={openManualSheet}
-      onRetryText={(job) =>
-        setFailureDialog({
-          jobId: job.id,
-          title: "Text already tried",
-          message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
-        })
-      }
-    />
   ) : showHistory ? (
     <HistoryScreen
       entries={history}
@@ -1503,7 +1464,7 @@ function App() {
     />
   ) : (
     <div className="screen library-root ui-root">
-      <LargeTitleHeader title="Recipetor" trailing={webAppChrome !== "none" ? undefined : libraryToolbar} />
+      <LargeTitleHeader title="Library" trailing={webAppChrome !== "none" ? undefined : libraryToolbar} />
       {/* iOS web-app mode: the toolbar joins the row of Safari's floating back / share buttons. */}
       {webAppChrome !== "none" && <div className={`library-bottom-tools is-${webAppChrome}`}>{libraryToolbar}</div>}
       {/* Temporary: viewport numbers on iPhone, to tune the bottom toolbar placement. */}
@@ -1516,19 +1477,32 @@ function App() {
       <PullToRefresh onRefresh={refreshLibrary} />
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />
 
-      <div className="library-show">
-        <Segmented
-          label="Show"
-          value={libraryShow}
-          onChange={setLibraryShow}
-          options={[
-            { value: "all", label: "All" },
-            { value: "favorites", label: "Favorites" },
-          ]}
+      <ChipRow>
+        <ToggleChip label="Favorites" icon="heart" on={favoritesOnly} onChange={setFavoritesOnly} />
+        <FilterChip label="Meal" options={MEAL_OPTIONS} selected={mealFilters} onChange={setMealFilters} />
+        <FilterChip label="Cuisine" options={cuisineOptions} selected={cuisineFilters} onChange={setCuisineFilters} />
+        <FilterChip label="Diet" options={DIET_OPTIONS} selected={dietFilters} onChange={setDietFilters} />
+        <FilterChip
+          label="Allergens"
+          options={ALLERGENS}
+          selected={allergenFilters}
+          onChange={setAllergenFilters}
+          format={(allergen) => `No ${allergen.toLowerCase()}`}
         />
-      </div>
+        {chipFiltersSet && (
+          <Button kind="text" onClick={clearLibraryFilters}>
+            Clear
+          </Button>
+        )}
+      </ChipRow>
 
-      {libraryShow === "favorites" && !user ? (
+      <QueueStatusCard
+        activeJobs={activeJobs}
+        extractorOffline={serverState === "extractor-missing"}
+        onOpen={openAddSheet}
+      />
+
+      {favoritesOnly && !user ? (
         <div className="library-gate">
           <EmptyStateV2
             icon="heart"
@@ -1544,31 +1518,15 @@ function App() {
         </div>
       ) : (
         <>
-          <ChipRow>
-            <FilterChip label="Meal" options={MEAL_OPTIONS} selected={mealFilters} onChange={setMealFilters} />
-            <FilterChip label="Cuisine" options={cuisineOptions} selected={cuisineFilters} onChange={setCuisineFilters} />
-            <FilterChip label="Diet" options={DIET_OPTIONS} selected={dietFilters} onChange={setDietFilters} />
-            <FilterChip
-              label="Allergens"
-              options={ALLERGENS}
-              selected={allergenFilters}
-              onChange={setAllergenFilters}
-              format={(allergen) => `No ${allergen.toLowerCase()}`}
-            />
-            {chipFiltersSet && (
-              <Button kind="text" onClick={clearLibraryFilters}>
-                Clear
-              </Button>
-            )}
-          </ChipRow>
-
           <div className="library-list">
             {!recipesLoaded ? (
               <div className="library-skeleton">
                 <SkeletonRows count={6} />
               </div>
             ) : visibleRecipes.length > 0 ? (
-              <Section header={`${visibleRecipes.length} ${pluralize(visibleRecipes.length, "recipe")}`}>
+              <Section
+                header={`${visibleRecipes.length} ${favoritesOnly ? pluralize(visibleRecipes.length, "favorite") : pluralize(visibleRecipes.length, "recipe")}`}
+              >
                 {visibleRecipes.map((recipe) => (
                   <RecipeRowV2
                     key={recipe.id}
@@ -1579,7 +1537,7 @@ function App() {
                     ratingCount={recipe.ratingCount ?? 0}
                     favorite={recipeIsFavorite(recipe)}
                     onOpen={() =>
-                      nav.transition("push", () => openRecipe(recipe, libraryShow === "favorites" ? "favorites" : "library"))
+                      nav.transition("push", () => openRecipe(recipe, favoritesOnly ? "favorites" : "library"))
                     }
                     onToggleFavorite={() => void toggleFavorite(recipe)}
                   />
@@ -1591,14 +1549,14 @@ function App() {
                 title={query.trim() ? `No results for “${query.trim()}”` : "No results"}
                 message="Try another word or clear the filters."
               />
-            ) : libraryShow === "favorites" ? (
+            ) : favoritesOnly ? (
               <EmptyStateV2 icon="heart" title="No favorites yet" message="Tap the heart on a recipe to keep it here." />
             ) : (
               <EmptyStateV2
                 icon="soup"
                 title="No recipes yet"
                 message="Tap + to add one from an Instagram link."
-                actions={<Button onClick={() => setShowAdd(true)}>Add recipe</Button>}
+                actions={<Button onClick={openAddSheet}>Add recipe</Button>}
               />
             )}
           </div>
@@ -1662,6 +1620,7 @@ function App() {
               href: TAB_ROOTS[item.id],
               badge: item.id === "classes" ? classBadge : 0,
             }))}
+            onAdd={openAddSheet}
           />
         </div>
       )}
@@ -1787,19 +1746,19 @@ function App() {
                     : "Recipe server unavailable. Try again in a moment."}
             </p>
 
-            {importJob && (
-              <Section footer="You can add another link while this one runs.">
-                <li className="ui-row-item">
-                  <div className="ui-row add-sheet-job" role="status" aria-live="polite">
-                    <div className="add-sheet-job-line">
-                      <span>{importJob.stageLabel || importStageLabel(importJob.stage)}</span>
-                      <span>{Math.round(importJob.progress)}%</span>
-                    </div>
-                    <ProgressBar value={importJob.progress} label="Latest recipe" />
-                  </div>
-                </li>
-              </Section>
-            )}
+            <QueueSections
+              activeJobs={activeJobs}
+              failedJobs={failedJobs}
+              ownJob={ownJob}
+              onEnterManually={openManualSheet}
+              onRetryText={(job) =>
+                setFailureDialog({
+                  jobId: job.id,
+                  title: "Text already tried",
+                  message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
+                })
+              }
+            />
           </div>
         </Sheet>
       )}
@@ -1824,7 +1783,6 @@ function App() {
               setAuthMode(null);
               if (route.name !== "library") navigate(TAB_ROOTS.library);
               setDetail(null);
-              setShowQueue(false);
               setShowHistory(true);
             })
           }
@@ -1911,7 +1869,7 @@ function App() {
                     setNotice("");
                     setNoticeRecipe(null);
                     if (route.name !== "library") navigate(TAB_ROOTS.library);
-                    nav.transition("push", () => openRecipe(recipe, showQueue ? "queue" : "library"));
+                    nav.transition("push", () => openRecipe(recipe, "library"));
                   }
                 : undefined
             }

@@ -7,7 +7,7 @@ const MAX = 110;
 /**
  * Pull-to-refresh for a window-scrolled screen (DESIGN.md 5.3): pull down at the top, release past
  * 70 px, and a native-style spinner shows until `onRefresh` resolves. Standalone apps have no
- * browser refresh, so this is how Library, Queue and Notifications reload.
+ * browser refresh, so this is how Library and Notifications reload (the queue in the Add sheet polls).
  */
 export function PullToRefresh({ onRefresh, disabled = false }: { onRefresh: () => Promise<unknown>; disabled?: boolean }) {
   const [pull, setPull] = useState(0);

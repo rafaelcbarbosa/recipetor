@@ -101,8 +101,34 @@ export function PushedNavBar({
 
 export type TabItem = { id: string; label: string; icon: IconName; href: string; badge?: number };
 
-/** Floating glass tab bar (DESIGN.md 3.1). Real links, so history and back gestures work. */
+/**
+ * Floating glass tab bar (DESIGN.md 3.1). Real links, so history and back gestures work.
+ * With `onAdd`, the round + button (Add recipe) sits to its right; the two show and hide together.
+ */
 export function TabBar({
+  tabs,
+  current,
+  onSelect,
+  onAdd,
+}: {
+  tabs: TabItem[];
+  current: string;
+  onSelect: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  onAdd?: () => void;
+}) {
+  return (
+    <div className="ui-tabdock">
+      <TabBarTabs tabs={tabs} current={current} onSelect={onSelect} />
+      {onAdd && (
+        <button type="button" className="ui-tab-add ui-press" aria-label="Add recipe" onClick={onAdd}>
+          <Icon name="plus" size={24} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TabBarTabs({
   tabs,
   current,
   onSelect,

@@ -16,6 +16,7 @@ export {
   Stepper,
   SwitchRow,
   TextRow,
+  ToggleChip,
   type MenuItem,
 } from "./Controls";
 export {

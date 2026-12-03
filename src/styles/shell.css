@@ -8,7 +8,7 @@ html {
 
 body {
   min-height: 100dvh;
-  /* The bars never bounce; Library, Queue and Notifications have their own pull-to-refresh. */
+  /* The bars never bounce; Library and Notifications have their own pull-to-refresh. */
   overscroll-behavior-y: none;
 }
 

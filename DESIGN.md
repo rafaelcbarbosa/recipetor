@@ -1,8 +1,15 @@
 # Recipetor Design Spec
 
-**Version 2 (approved for implementation, 2026-11-29).** This replaces the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.1 (approved for implementation, 2026-12-02).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
-The build order is in `UI-IMPLEMENTATION.md`. The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+**Changes in 2.1** (everything else is unchanged from 2.0):
+
+- **Add** moves from the Library toolbar to a round **+ button** next to the tab bar, on every tab (3.1).
+- **Queue** is no longer a pushed screen. Its sections live inside the Add Recipe sheet (4.4, 4.5), and Library shows a **queue status card** while jobs are active (3.14).
+- **Favorites** becomes the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
+- Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
+
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Add Recipe + queue, Recipe, Classes, Class detail, each in light and dark). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -165,16 +172,17 @@ Every screen is composed only of these.
 
 Floating Liquid Glass capsule.
 
-- Position: fixed, left/right 20, bottom `max(env(safe-area-inset-bottom), 12px)`. Height 62, glass, padding 4.
+- Position: fixed, left 20, bottom `max(env(safe-area-inset-bottom), 12px)`, right edge 12 px before the **+** button. Height 62, glass, padding 4.
 - Tabs share the width equally. Each: icon 24 + label (10 / 12, weight 500), stacked, gap 2.
 - Unselected: `--label` icon (outline) and label. Selected: `--tint` filled icon and label, on a `--fill` capsule behind the tab (the "lens").
 - Tabs: **Library** (book-open), **Discover** (compass), **Classes** (users). Classes shows a red badge with the count of pending requests or new activity.
-- Hidden on pushed screens (recipe detail, queue, history…) and on full-screen modes (Cook mode, presentation).
+- **+ button** (Add recipe): a 62 × 62 circle to the right of the tab bar, right 20, same bottom. `--tint-text` fill, `plus` 24 at stroke 2 in `--on-tint`, `--glass-shadow`, `aria-label="Add recipe"`. It opens the Add Recipe sheet (4.5) from any tab. Pressed: scale .97.
+- The tab bar and the + button are hidden together on pushed screens (recipe detail, class detail, history…), in sheets, and on full-screen modes (Cook mode, presentation).
 - Scroll areas get bottom padding of 62 + bottom offset + 16, so the last row can clear the bar.
 
 ### 3.2 Navigation bar
 
-- **Root screens** (one per tab): Large Title (34/700), leading-aligned at the gutter, under the toolbar buttons row (height 44, top = `env(safe-area-inset-top)`). When the content scrolls past the large title, it collapses: an inline title (Headline, centered) appears on a glass bar, with a 0.5 px `--separator` bottom edge.
+- **Root screens** (one per tab): Large Title (34/700) with the tab's name ("Library", "Discover", "Classes"), leading-aligned at the gutter, under the toolbar buttons row (height 44, top = `env(safe-area-inset-top)`). When the content scrolls past the large title, it collapses: an inline title (Headline, centered) appears on a glass bar, with a 0.5 px `--separator` bottom edge.
 - **Pushed screens:** a bar 44 tall. Leading: back button (glass circle 44, `chevron-left` 20, `--label`). Center: inline title (Headline), truncated with an ellipsis. Trailing: up to 2 toolbar buttons. The bar is transparent at the top of the page and becomes glass once content scrolls under it.
 - **Toolbar buttons:** glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
 - Badges on toolbar buttons: red `--red` capsule, min 18 × 18, Caption 2 600 white, top-right offset −4/−4; "9+" above 9.
@@ -219,6 +227,7 @@ Capsule, height 32, `--fill` background, padding 2. Segments are of equal width,
 ### 3.7 Filter chips and menus
 
 - **Chip:** capsule, height 32 (44 hit area), padding 0 12, Footnote 13 / 500, `--fill` bg, `--label` text, trailing `chevron-down` 13. With a value: `--tint-soft` bg, `--tint-text` text, and the label shows the value ("Dinner", "Italian +1").
+- **Toggle chip** (Favorites): same capsule with a leading `heart` 13 and no chevron. Off: `--fill` bg, outline heart. On: `--tint-soft` bg, `--tint-text` label, filled heart. It is a `<button aria-pressed>`, not a menu.
 - Chips sit in a horizontal scroll row (no wrapping), gap 8, gutters 16, scrollbar hidden.
 - **Pull-down menu** (opened by a chip or a toolbar "more" button): glass, radius 20, min-width 220, max-height 60% of the viewport, anchored under its trigger. Items: height 44, padding 0 16, Body; selected items have a leading checkmark 17 in `--label`; multi-select stays open. Groups are separated by an 8 px `--separator`-colored gap. A destructive item is `--red`. Opens with a 200 ms scale-from-anchor animation. Must be keyboard and screen-reader accessible (`role="menu"` / `menuitemcheckbox`).
 
@@ -273,6 +282,17 @@ iOS Settings style: fields live inside grouped rows, not as separate boxes.
 - **Recipe hero:** full-bleed image under the transparent nav bar, height 300 + safe-area top, with a gradient `rgba(0,0,0,.35) → transparent` across the top 120 px so the glass buttons stay readable. Pulling down stretches the image (scale from its top). Without an image: `--surface-2` with a 48 px icon, height 200.
 - Images lazy-load with a 200 ms fade-in.
 
+### 3.14 Queue status card
+
+Shown in Library (4.1) only while at least one job is pending or processing; it disappears when the queue is empty.
+
+- A one-row group (3.3): `--surface`, `--r-group`, padding 12 16, gap 12, full width between gutters.
+- Leading: spinner (3.11) 20 px. Text: title (Headline) and subtitle (Subheadline `--label-2`). Trailing: `chevron-right` 14 in `--label-3`.
+- Title: "Extracting 1 recipe · 2 waiting" (running count · waiting count; "Waiting for the recipe extractor" while it is offline).
+- Subtitle, by the user's best position among their own jobs (`is_mine`): "Yours is being extracted" / "Yours is next" / "Yours is 4th in line". With no job of theirs: "From other families".
+- Tap: opens the Add Recipe sheet (4.5), which shows the full queue.
+- `role="status"` on the text, so changes are announced.
+
 ---
 
 ## 4. Screens
@@ -281,26 +301,25 @@ Navigation map:
 
 ```
 Tab bar:  Library ─┬─ Recipe detail ── Cook mode (full screen)
-                   ├─ Queue
-                   ├─ [sheet] Add recipe
                    └─ [sheet] Account ── History · Privacy · Admin reports (admin)
           Discover ─── Recipe detail
           Classes ──┬─ Class detail ── Presentation (full screen)
                     └─ Notifications
++ button (every tab) ── [sheet] Add recipe, with the queue inside
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
-> **App flow impact (approved 2026-11-29).** Compared with v1, this moves **Add** from a tab to a **+** sheet, **Favorites** from a tab to a segmented filter in Library, and **Classes** from a top-bar button to a tab, and it adds a **Discover** tab. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
+> **App flow impact (approved 2026-11-29, updated 2026-12-02).** Compared with v1, this moves **Add** from a tab to a **+** button next to the tab bar that opens a sheet, **Favorites** from a tab to a filter chip in Library, **Queue** from its own screen into the Add sheet, and **Classes** from a top-bar button to a tab, and it adds a **Discover** tab. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
 
 ### 4.1 Library (tab: Library)
 
-1. **Toolbar** (top right): a glass capsule holding **Queue** (`list-checks`, with a red badge for active jobs) and **Add** (`plus`), then a separate **Account** button: a 36 px circle with the user's initial on `--tint-soft` / `--tint-text`, or a `user` icon when signed out.
-2. **Large Title:** "Recipetor".
-3. **Search field:** placeholder "Search recipes or ingredients".
-4. **Segmented control:** **All | Favorites**, gutter to gutter, 12 below the search.
-5. **Filter chips:** Meal, Cuisine, Diet, Allergens (scrolling row), 12 below. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
-6. **Recipe list:** one inset grouped list of recipe rows (3.3), 16 below. Optional section header with the count: "128 RECIPES".
-7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from an Instagram link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
+1. **Toolbar** (top right): only the **Account** button: a 36 px circle (44 hit area) with the user's initial on `--tint-soft` / `--tint-text`, or a `user` icon when signed out. Add is the **+** button next to the tab bar (3.1).
+2. **Large Title:** "Library".
+3. **Search field:** placeholder "Search recipes or ingredients", 8 below the title.
+4. **Filter chips:** **Favorites** (toggle chip, 3.7), then Meal, Cuisine, Diet, Allergens (scrolling row), directly under the search. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
+5. **Queue status card** (3.14), 12 below the chips, only while jobs are active.
+6. **Recipe list:** one inset grouped list of recipe rows (3.3), 24 below the chips or the status card. Section header with the count: "128 RECIPES" (with Favorites on: "12 FAVORITES").
+7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from an Instagram link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites chip on while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
 
 ### 4.2 Recipe detail (pushed)
 
@@ -322,25 +341,25 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 - Center: step text in Title 1, leading-aligned, max 4 lines visible, scrolls if longer.
 - Bottom: progress bar (4 px) and two buttons, **Back** (Gray) and **Next** (Filled; on the last step "Done"), height 56. Swiping left/right also moves between steps.
 
-### 4.4 Queue (pushed from Library)
+### 4.4 Queue (sections inside the Add Recipe sheet)
 
-Title "Queue". Sections:
+The queue has no screen of its own. These sections sit in the Add Recipe sheet (4.5) under the extractor status, 32 apart, and scroll under the pinned sheet header. In Library, the queue status card (3.14) summarises it and opens the sheet.
 
-1. **Summary card:** `--surface` card, padding 16: a 44 circle in `--tint-soft` with `list-checks` 24 `--tint`, then "3 recipes in the queue" (Headline) over "Processed one at a time, in order." (Subheadline `--label-2`).
+1. (Removed in 2.1: the summary card. The Library status card replaces it.)
 2. **YOUR RECIPE** (header): card for the active job where you are the creator or a watcher: short URL (Headline) + position badge on the right; status (Subheadline `--label-2`): live step + %, e.g. "Transcribing audio · 43%"; step progress (3.11): Queued, Fetching, Extracting, Saving.
 3. **IN THE QUEUE:** grouped list. Row: leading spinner (running) or `clock` 24 `--label-2` (waiting); title = short URL (Body 600) + "You" chip; subtitle = "Extracting · position 2" or "Waiting · position 4". Only shortened links, never names.
 4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only).
-5. Empty state: "The queue is empty" / "New links start right away."
+5. When the queue is empty and there are no recent failures, the sheet shows none of these sections (no empty state).
 
-### 4.5 Add recipe (sheet, large detent, from + in Library)
+### 4.5 Add recipe (sheet, large detent, from the + button or the queue status card)
 
 - Header: close, "Add Recipe", no confirm (the primary button is in the content).
 - **Segmented:** From link | Paste text.
 - **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", with a trailing **Paste** Small Gray button that reads the clipboard where allowed). Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
 - **Paste text:** grouped multiline (min-height 200, placeholder "Paste the recipe text"). Filled **Create recipe**.
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
-- Latest job: when a job from this sheet is running, show a compact card: step label (Subheadline) + % on the right, progress bar, and the footer "You can add another link while this one runs."
-- Outcomes (rules in 6): new → close sheet, push Queue; already saved → close sheet, push recipe; already queued → push Queue; already failed → alert "Link already tried".
+- Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H). The sheet background is `--bg`, because its content is grouped lists.
+- Outcomes (rules in 6): new → clear the field and keep the sheet open; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → keep the sheet open and scroll to that job (you become a watcher); already saved → close sheet, push recipe; already failed → alert "Link already tried".
 - The PWA's share target (`share_target` in the manifest, where the OS supports it) opens this sheet with the link pre-filled.
 
 ### 4.6 Manual entry and Edit recipe (sheet, large)
@@ -447,7 +466,7 @@ Recipetor stays a web app. These rules close the gap with native apps.
 
 - Edge-swipe back on pushed screens (start within 24 px of the left edge; the screen follows the finger; past 35% or on a fast flick it pops). In standalone mode iOS gives no back gesture of its own, so this is required.
 - Drag-to-dismiss on sheets (3.8).
-- Pull-to-refresh on Library, Queue and Notifications: a native-style spinner revealed above the list (standalone mode has no browser refresh).
+- Pull-to-refresh on Library and Notifications (the queue in the Add sheet refreshes by polling, 6.1, because a pull there would fight drag-to-dismiss): a native-style spinner revealed above the list (standalone mode has no browser refresh).
 - Long-press on a recipe row (optional): a context menu (3.7 look) with Favorite, Share, Open.
 
 ### 5.4 Offline
@@ -515,6 +534,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - **Accent color:** orange (`#FF9500` / `#C93400`) is proposed and is used for the build until decided otherwise. Alternatives: Apple red or green.
 - **App icon:** the new orange mark (2.7) needs to be drawn.
 - **Custom tags:** still session-local; not shared or persisted per user.
-- Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA).
-- Resolved 2026-11-29: tabs are Library / Discover / Classes; Add is a **+** sheet in Library; Favorites is a segment in Library (see 4).
+- Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
+- Resolved 2026-11-29: tabs are Library / Discover / Classes.
+- Resolved 2026-12-02 (2.1): Add is a **+** button next to the tab bar that opens the Add sheet; the queue lives in that sheet, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.1, 3.14, 4.1, 4.4, 4.5).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.

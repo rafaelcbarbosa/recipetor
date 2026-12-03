@@ -29,6 +29,7 @@ import {
   SwitchRow,
   TabBar,
   TabBarSpacer,
+  ToggleChip,
   TagChip,
   TextRow,
   Toast,
@@ -78,15 +79,9 @@ export default function Gallery() {
         <LargeTitleHeader
           title="Components"
           trailing={
-            <>
-              <ToolbarGroup>
-                <ToolbarButton bare icon="list-checks" label="Queue" badge={3} />
-                <ToolbarButton bare icon="plus" label="Add recipe" onClick={() => setSheet("large")} />
-              </ToolbarGroup>
-              <button type="button" className="ui-toolbar-btn ui-press" aria-label="Account">
-                <Avatar name="Coxinha" />
-              </button>
-            </>
+            <button type="button" className="ui-toolbar-btn ui-press" aria-label="Account">
+              <Avatar name="Coxinha" />
+            </button>
           }
         />
       )}
@@ -104,6 +99,7 @@ export default function Gallery() {
         />
       </div>
       <ChipRow>
+        <ToggleChip label="Favorites" icon="heart" on={segment === "favorites"} onChange={(on) => setSegment(on ? "favorites" : "all")} />
         <FilterChip label="Meal" options={["Breakfast", "Lunch", "Dinner", "Dessert", "Snack"]} selected={meal} onChange={setMeal} />
         <FilterChip label="Cuisine" options={["American", "French", "Italian", "Mediterranean"]} selected={cuisine} onChange={setCuisine} />
         <FilterChip label="Diet" options={["Vegan", "Vegetarian", "Gluten-free", "Low-carb"]} selected={[]} onChange={() => undefined} />
@@ -235,6 +231,7 @@ export default function Gallery() {
             { id: "discover", label: "Discover", icon: "compass", href: "#/ui" },
             { id: "classes", label: "Classes", icon: "users", href: "#/ui", badge: 2 },
           ]}
+          onAdd={() => setSheet("large")}
         />
       )}
 

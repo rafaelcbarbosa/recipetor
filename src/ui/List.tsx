@@ -38,6 +38,8 @@ type RowProps = {
   centered?: boolean;
   onClick?: () => void;
   href?: string;
+  /** id on the list item, e.g. to scroll a row into view. */
+  itemId?: string;
 };
 
 export function Row({
@@ -52,6 +54,7 @@ export function Row({
   centered = false,
   onClick,
   href,
+  itemId,
 }: RowProps) {
   const lead =
     leading ??
@@ -85,7 +88,7 @@ export function Row({
     </>
   );
   return (
-    <li className="ui-row-item">
+    <li className="ui-row-item" id={itemId}>
       {href ? (
         <a className={cls} href={href} onClick={onClick ? (e) => (e.preventDefault(), onClick()) : undefined}>
           {body}

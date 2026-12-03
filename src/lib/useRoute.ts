@@ -17,7 +17,7 @@ export { parseRoute, TAB_ROOTS, type Route, type TabId } from "./navStack";
 
 export type NavKind = "push" | "pop" | "tab";
 
-/** Screens that live in App state rather than in the URL (Library's recipe detail, Queue, History). */
+/** Screens that live in App state rather than in the URL (Library's recipe detail and History). */
 export type InTabHandlers = {
   /** Close the top Library sub-screen; false when there is none. */
   libraryBack: () => boolean;

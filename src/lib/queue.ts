@@ -57,3 +57,32 @@ export function jobRowSubtitle(job: QueueJob) {
   if (job.stage === "saving") return `Saving recipe${position}`;
   return `${textJob ? "Normalizing recipe" : "Extracting recipe"}${position}`;
 }
+
+function ordinal(n: number) {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
+}
+
+/** Title of the Library queue status card (DESIGN.md 3.14): "Extracting 1 recipe · 2 waiting". */
+export function queueCardTitle(activeJobs: QueueJob[], extractorOffline: boolean) {
+  if (extractorOffline) return "Waiting for the recipe extractor";
+  const running = activeJobs.filter((job) => job.status === "processing").length;
+  const waiting = activeJobs.length - running;
+  const parts: string[] = [];
+  if (running > 0) parts.push(`Extracting ${running} ${running === 1 ? "recipe" : "recipes"}`);
+  if (waiting > 0) parts.push(`${waiting} waiting`);
+  return parts.join(" · ");
+}
+
+/** Subtitle of the status card, from the user's best place among their own jobs. */
+export function queueCardSubtitle(activeJobs: QueueJob[]) {
+  const mine = activeJobs.filter((job) => job.isMine);
+  if (mine.length === 0) return "From other families";
+  if (mine.some((job) => job.status === "processing")) return "Yours is being extracted";
+  const running = activeJobs.filter((job) => job.status === "processing").length;
+  const best = Math.min(...mine.map((job) => job.position ?? Number.POSITIVE_INFINITY));
+  if (!Number.isFinite(best)) return "Yours is in line";
+  if (best <= running + 1) return "Yours is next";
+  return `Yours is ${ordinal(best)} in line`;
+}

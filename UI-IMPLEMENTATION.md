@@ -138,6 +138,18 @@ Still different from DESIGN.md:
 - **App icon and splash screens:** rendered from the current mark; rerun `scripts/render-pwa-assets.mjs` when the new one arrives.
 - **Leftover v1 CSS:** `src/App.css` still holds rules for v1 screens that no longer exist; they are unused and can be removed in a cleanup.
 
+## DESIGN.md 2.1 (2026-12-02)
+
+Built on top of the steps above:
+- **+ button (3.1):** a round 62 px button to the right of the tab bar, on every tab, opens the Add sheet. The Library toolbar keeps only the Account avatar (in the iOS home-screen app it still moves down into Safari's button row).
+- **Queue (4.4, 4.5):** no longer a pushed screen. YOUR RECIPE, IN THE QUEUE and COULDN'T BE EXTRACTED sit in the Add sheet under the extractor status (`src/features/QueueSections.tsx`). Adding a new link or text clears the field and keeps the sheet open; an already-queued link (server answers 200 with a job, not 202) scrolls to that job. The summary card, the empty state and the queue's pull-to-refresh are gone.
+- **Queue status card (3.14):** in Library while jobs are active; tapping it opens the Add sheet.
+- **Favorites (3.7, 4.1):** a toggle chip, first in the chip row, replaces the All | Favorites segment; Clear also turns it off. The count header reads "N FAVORITES" while it is on.
+- **Titles (3.2):** Library's large title is "Library".
+- The tab bar and + button also hide while a sheet is open.
+
+Steps 3, 4, 5 and 7 above describe the 2.0 layout; DESIGN.md is the reference.
+
 ## Not designed yet (do not build until I send the design)
 
 iPad, desktop, foldable and landscape layouts; the new app icon; widgets and shortcuts. Open decisions are in DESIGN.md section 9 (accent color is proposed as orange; build with it unless I say otherwise).
