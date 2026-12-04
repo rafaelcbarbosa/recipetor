@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   AddTagChip,
   Alert,
-  Avatar,
   Button,
   ButtonStack,
   ChipRow,
@@ -76,14 +75,7 @@ export default function Gallery() {
           }
         />
       ) : (
-        <LargeTitleHeader
-          title="Components"
-          trailing={
-            <button type="button" className="ui-toolbar-btn ui-press" aria-label="Account">
-              <Avatar name="Coxinha" />
-            </button>
-          }
-        />
+        <LargeTitleHeader title="Components" />
       )}
 
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" />
@@ -229,9 +221,10 @@ export default function Gallery() {
           tabs={[
             { id: "library", label: "Library", icon: "book-open", href: "#/ui" },
             { id: "discover", label: "Discover", icon: "compass", href: "#/ui" },
+            { id: "add", label: "Add", icon: "plus", ariaLabel: "Add recipe", onAction: () => setSheet("large") },
             { id: "classes", label: "Classes", icon: "users", href: "#/ui", badge: 2 },
+            { id: "you", label: "You", icon: "circle-user", href: "#/ui", badge: 3 },
           ]}
-          onAdd={() => setSheet("large")}
         />
       )}
 

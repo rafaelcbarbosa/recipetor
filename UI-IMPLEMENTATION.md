@@ -150,6 +150,17 @@ Built on top of the steps above:
 
 Steps 3, 4, 5 and 7 above describe the 2.0 layout; DESIGN.md is the reference.
 
+## DESIGN.md 2.2 (2026-12-03)
+
+Replaces the 2.1 "+ next to the tab bar":
+- **Tab bar (3.1):** five tabs, Library · Discover · Add · Classes · You. Add is a tinted capsule that opens the Add sheet over the current tab and is never selected. Classes' badge counts join requests in classes you admin; You's badge counts unread notifications (both from `GET /api/classes`).
+- **No top bars (3.2):** root screens show only the Large Title, which scrolls away. Pushed screens keep floating glass buttons with no bar behind them. A status-bar fade sits under the clock on every screen; on Recipe detail with a photo it appears once the hero has scrolled past.
+- **You (4.7):** new tab at `/you` (`src/features/YouScreen.tsx`). The profile row opens a small sheet to change your name (`PATCH /api/auth/profile`). Notifications, History (now the `/history` route) and Admin reports are pushed in the You tab. Sign in, create account, codes and the delete password step stay in the Account sheet.
+- **Classes (4.10):** no toolbar; "YOUR CLASSES" header, then Join with a code and Create a class rows.
+- **Build label (3.15):** `vite.config.ts` defines `__COMMIT__` from `git rev-parse --short HEAD`; shown top right on every screen.
+- Removed: the Library Account button, the iOS web-app bottom-row placement (`useWebAppBottomChrome`) and the temporary viewport diagnostics.
+- Opening a recipe from History switches to Library, as opening one from a class does.
+
 ## Not designed yet (do not build until I send the design)
 
 iPad, desktop, foldable and landscape layouts; the new app icon; widgets and shortcuts. Open decisions are in DESIGN.md section 9 (accent color is proposed as orange; build with it unless I say otherwise).

@@ -17,7 +17,7 @@ export { parseRoute, TAB_ROOTS, type Route, type TabId } from "./navStack";
 
 export type NavKind = "push" | "pop" | "tab";
 
-/** Screens that live in App state rather than in the URL (Library's recipe detail and History). */
+/** Screens that live in App state rather than in the URL (Library's recipe detail). */
 export type InTabHandlers = {
   /** Close the top Library sub-screen; false when there is none. */
   libraryBack: () => boolean;
@@ -306,63 +306,4 @@ export function useEdgeSwipeBack(enabled: boolean, onBack: () => void, screenRef
       if (node) reset(node);
     };
   }, [enabled, screenRef]);
-}
-
-/**
- * True when iOS draws its own floating browser buttons (back, share, reload) over the bottom
- * of the page, as the home-screen web app does on iOS 26. Two shapes are handled:
- * - "overlay": the page runs under the buttons and iOS reports a bottom inset of 50 px or more;
- * - "below": the home-screen app's window stops just above the buttons, so the bottom inset is 0
- *   and the window is shorter than the screen.
- */
-export type BottomChrome = "none" | "overlay" | "below";
-export function useWebAppBottomChrome() {
-  const [present, setPresent] = useState<BottomChrome>("none");
-  useEffect(() => {
-    const measure = () => {
-      const info = readViewportInfo();
-      if (info.insetBottom >= 50) setPresent("overlay");
-      // Measured on iOS 26 (iPhone 393 x 852): window 663 tall between Safari's top bar and its
-      // bottom buttons, insets 0/0. A full-screen home-screen app would be 852 tall with insets 59/34.
-      else if (info.homeScreen && info.insetBottom === 0 && screen.height - window.innerHeight > 40)
-        setPresent("below");
-      else setPresent("none");
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("orientationchange", measure);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("orientationchange", measure);
-    };
-  }, []);
-  return present;
-}
-
-/** Display mode and safe-area insets, as the page sees them (also shown in the Account sheet for diagnosis). */
-export function readViewportInfo() {
-  const nav = navigator as Navigator & { standalone?: boolean };
-  const mode = (["standalone", "minimal-ui", "fullscreen", "browser"] as const).find(
-    (m) => window.matchMedia(`(display-mode: ${m})`).matches,
-  ) ?? "unknown";
-  const probe = document.createElement("div");
-  probe.style.cssText =
-    "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
-    "padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)";
-  document.body.appendChild(probe);
-  const style = getComputedStyle(probe);
-  const insetTop = parseFloat(style.paddingTop) || 0;
-  const insetBottom = parseFloat(style.paddingBottom) || 0;
-  probe.remove();
-  return {
-    mode,
-    navStandalone: nav.standalone === true,
-    homeScreen: mode !== "browser" || nav.standalone === true,
-    insetTop,
-    insetBottom,
-    summary:
-      `mode ${mode}, nav.standalone ${nav.standalone ?? "n/a"}, insets ${insetTop}/${insetBottom}, ` +
-      `inner ${window.innerWidth}x${window.innerHeight}, screen ${screen.width}x${screen.height}, ` +
-      `visual ${Math.round(window.visualViewport?.height ?? 0)}`,
-  };
 }

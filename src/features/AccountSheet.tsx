@@ -1,13 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { readViewportInfo } from "../lib/useRoute";
-import { Alert, Avatar, Button, ButtonStack, Icon, Row, Section, Sheet, TextRow } from "../ui";
+import { Button, Section, Sheet, TextRow } from "../ui";
 
-export type AccountView = "home" | "login" | "register" | "verify" | "forgot-password" | "reset-password" | "delete";
-
-type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean };
+export type AccountView = "login" | "register" | "verify" | "forgot-password" | "reset-password" | "delete";
 
 const TITLES: Record<AccountView, string> = {
-  home: "Account",
   login: "Sign In",
   register: "Create Account",
   verify: "Verify Email",
@@ -17,11 +13,10 @@ const TITLES: Record<AccountView, string> = {
 };
 
 /**
- * Account (DESIGN.md 4.7): one sheet for the signed-out gate, sign in / create account / codes, the
- * signed-in profile and delete account. Actions return an error to show under the form, or null.
+ * Account sheet (DESIGN.md 4.7): sign in, create account, email codes and the delete-account password
+ * step. The profile itself is the You tab. Actions return an error to show under the form, or null.
  */
 export function AccountSheet({
-  user,
   view,
   verifyEmail,
   resetEmail,
@@ -34,14 +29,8 @@ export function AccountSheet({
   onForgot,
   onReset,
   onResendReset,
-  onOpenHistory,
-  onOpenNotifications,
-  onOpenPrivacy,
-  onOpenAdminReports,
-  onSignOut,
   onDeleteAccount,
 }: {
-  user: User | null;
   view: AccountView;
   verifyEmail: string;
   resetEmail: string;
@@ -54,11 +43,6 @@ export function AccountSheet({
   onForgot: (email: string) => Promise<string | null>;
   onReset: (code: string, newPassword: string) => Promise<string | null>;
   onResendReset: () => Promise<string | null>;
-  onOpenHistory: () => void;
-  onOpenNotifications: () => void;
-  onOpenPrivacy: () => void;
-  onOpenAdminReports: () => void;
-  onSignOut: () => void;
   onDeleteAccount: (password: string) => Promise<string | null>;
 }) {
   const [email, setEmail] = useState(resetEmail || verifyEmail);
@@ -68,7 +52,6 @@ export function AccountSheet({
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function go(next: AccountView) {
     setError("");
@@ -129,58 +112,7 @@ export function AccountSheet({
   });
 
   let body;
-  if (view === "home" && !user) {
-    body = (
-      <div className="account-gate">
-        <span className="account-gate-icon" aria-hidden="true">
-          <Icon name="user" size={28} />
-        </span>
-        <h2>Sign in to Recipetor</h2>
-        <p>Save favorites, rate recipes and join classes.</p>
-        <ButtonStack>
-          <Button block onClick={() => go("login")}>
-            Sign in
-          </Button>
-          <Button kind="tinted" block onClick={() => go("register")}>
-            Create account
-          </Button>
-        </ButtonStack>
-        <Section footer={readViewportInfo().summary}>
-          <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
-        </Section>
-      </div>
-    );
-  } else if (view === "home" && user) {
-    body = (
-      <>
-        <div className="account-profile">
-          <span className="account-avatar">
-            <Avatar name={user.displayName || user.email} />
-          </span>
-          <span>
-            <span className="account-name">{user.displayName || "Your account"}</span>
-            <span className="account-email">{user.email}</span>
-          </span>
-        </div>
-        <Section>
-          <Row icon="clock" title="History" chevron onClick={onOpenHistory} />
-          <Row icon="bell" title="Notifications" chevron onClick={onOpenNotifications} />
-          <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
-        </Section>
-        {user.isSiteAdmin && (
-          <Section footer="Only the site admin sees this.">
-            <Row icon="flag" title="Admin reports" chevron onClick={onOpenAdminReports} />
-          </Section>
-        )}
-        <Section>
-          <Row title="Sign out" destructive centered onClick={onSignOut} />
-        </Section>
-        <Section footer={readViewportInfo().summary}>
-          <Row title="Delete account" destructive centered onClick={() => setConfirmDelete(true)} />
-        </Section>
-      </>
-    );
-  } else if (view === "delete") {
+  if (view === "delete") {
     body = (
       <form onSubmit={submit} noValidate>
         <Section header="Confirm with your password" {...formFooter("Your favorites and history are removed. Recipes you added stay in the shared library without your name.")}>
@@ -190,7 +122,7 @@ export function AccountSheet({
           <Button type="submit" kind="danger" block busy={busy}>
             Delete my account
           </Button>
-          <Button kind="text" onClick={() => go("home")}>
+          <Button kind="text" onClick={onClose}>
             Cancel
           </Button>
         </div>
@@ -249,28 +181,8 @@ export function AccountSheet({
   }
 
   return (
-    <>
-      <Sheet title={TITLES[view]} detent="large" grouped onClose={onClose}>
-        <div className="account-sheet">{body}</div>
-      </Sheet>
-      {confirmDelete && (
-        <Alert
-          title="Delete your account?"
-          message="This permanently deletes your account, favorites and history. You can't undo this."
-          onDismiss={() => setConfirmDelete(false)}
-          actions={[
-            { label: "Cancel", kind: "gray", onClick: () => setConfirmDelete(false) },
-            {
-              label: "Continue",
-              kind: "danger",
-              onClick: () => {
-                setConfirmDelete(false);
-                go("delete");
-              },
-            },
-          ]}
-        />
-      )}
-    </>
+    <Sheet title={TITLES[view]} detent="large" grouped onClose={onClose}>
+      <div className="account-sheet">{body}</div>
+    </Sheet>
   );
 }

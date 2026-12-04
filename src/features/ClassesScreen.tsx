@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
 import {
   Badge,
   Button,
   EmptyState,
   LargeTitleHeader,
-  Menu,
   MultilineRow,
   PullToRefresh,
   Row,
@@ -14,31 +13,25 @@ import {
   SkeletonRows,
   SwitchRow,
   TextRow,
-  ToolbarButton,
 } from "../ui";
 
-/** Classes (DESIGN.md 4.10): tab root. Create and Join are medium sheets; Notifications is pushed. */
+/**
+ * Classes (DESIGN.md 4.10): tab root with no toolbar. "Join with a code" and "Create a class" are rows
+ * under the class list and open sheets. Notifications live in the You tab.
+ */
 export function ClassesScreen({
   token,
   onOpenClass,
   onJoin,
-  onOpenNotifications,
   onNeedAuth,
 }: {
   token: string | null;
   onOpenClass: (classId: string) => void;
   onJoin: (code: string) => void;
-  onOpenNotifications: () => void;
-  onOpenReports?: () => void;
-  onOpenPrivacy?: () => void;
-  onBack?: () => void;
   onNeedAuth?: () => void;
 }) {
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
   const [error, setError] = useState("");
-  const [unread, setUnread] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const moreRef = useRef<HTMLSpanElement>(null);
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -49,9 +42,8 @@ export function ClassesScreen({
 
   async function load() {
     try {
-      const data = await apiFetch<{ classes: ClassSummary[]; unread: number }>("/api/classes", { token });
+      const data = await apiFetch<{ classes: ClassSummary[] }>("/api/classes", { token });
       setClasses(data.classes);
-      setUnread(data.unread ?? 0);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load your classes.");
@@ -129,32 +121,7 @@ export function ClassesScreen({
 
   return (
     <div className="classes ui-root">
-      <LargeTitleHeader
-        title="Classes"
-        trailing={
-          <>
-            <ToolbarButton icon="bell" label="Notifications" badge={unread} onClick={onOpenNotifications} />
-            <span ref={moreRef} className="ui-menu-anchor">
-              <ToolbarButton icon="ellipsis" label="More" onClick={() => setMenuOpen((open) => !open)} />
-            </span>
-          </>
-        }
-      />
-      {menuOpen && moreRef.current && (
-        <Menu
-          anchor={moreRef.current}
-          label="Classes"
-          items={[
-            { value: "create", label: "Create a class" },
-            { value: "join", label: "Join with a code" },
-          ]}
-          onSelect={(value) => {
-            setMenuOpen(false);
-            openSheet(value as "create" | "join");
-          }}
-          onClose={() => setMenuOpen(false)}
-        />
-      )}
+      <LargeTitleHeader title="Classes" />
       <PullToRefresh onRefresh={load} />
 
       {error && <p className="ui-section-footer is-error classes-error" role="alert">{error}</p>}
@@ -180,7 +147,8 @@ export function ClassesScreen({
           }
         />
       ) : (
-        <Section>
+        <>
+        <Section header="Your classes">
           {classes.map((item) => {
             const pending = item.status === "pending";
             const count = item.role === "admin" ? item.pendingApprovals : 0;
@@ -204,6 +172,11 @@ export function ClassesScreen({
             );
           })}
         </Section>
+        <Section>
+          <Row icon="log-in" title={<span className="classes-action">Join with a code</span>} onClick={() => openSheet("join")} />
+          <Row icon="plus" title={<span className="classes-action">Create a class</span>} onClick={() => openSheet("create")} />
+        </Section>
+        </>
       )}
 
       {sheet === "create" && (

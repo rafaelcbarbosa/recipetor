@@ -56,24 +56,18 @@ export function Avatar({ name }: { name?: string | null }) {
   return <span className="ui-avatar">{initial || <Icon name="user" size={20} />}</span>;
 }
 
-/** Root screen header: toolbar row, then a Large Title that collapses into a glass inline title. */
-export function LargeTitleHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
-  const scrolled = useScrolledPast(44);
-  return (
-    <>
-      <div className={`ui-nav is-root${scrolled ? " is-scrolled" : ""}`}>
-        <div className="ui-nav-lead" />
-        <div className="ui-nav-title" aria-hidden={!scrolled}>
-          {title}
-        </div>
-        <div className="ui-nav-trail">{trailing}</div>
-      </div>
-      <h1 className="ui-large-title">{title}</h1>
-    </>
-  );
+/**
+ * Root screen header (DESIGN.md 3.2): no bar and no toolbar buttons, only the Large Title,
+ * which scrolls away with the content. Actions a root screen needs go in its content.
+ */
+export function LargeTitleHeader({ title }: { title: string }) {
+  return <h1 className="ui-large-title">{title}</h1>;
 }
 
-/** Pushed screen bar: back, inline title, up to two trailing buttons. Transparent until content scrolls under it. */
+/**
+ * Pushed screen bar: back, optional inline title, up to two trailing buttons. The buttons float over
+ * the content; the row never gets a background (only the status-bar fade sits behind it).
+ */
 export function PushedNavBar({
   title,
   onBack,
@@ -85,9 +79,8 @@ export function PushedNavBar({
   trailing?: ReactNode;
   backLabel?: string;
 }) {
-  const scrolled = useScrolledPast(4);
   return (
-    <div className={`ui-nav${scrolled ? " is-scrolled" : ""}`}>
+    <div className="ui-nav">
       <div className="ui-nav-lead">
         <ToolbarButton icon="chevron-left" label={backLabel} onClick={onBack} />
       </div>
@@ -99,36 +92,23 @@ export function PushedNavBar({
   );
 }
 
-export type TabItem = { id: string; label: string; icon: IconName; href: string; badge?: number };
-
 /**
- * Floating glass tab bar (DESIGN.md 3.1). Real links, so history and back gestures work.
- * With `onAdd`, the round + button (Add recipe) sits to its right; the two show and hide together.
+ * A tab, or (with `onAction`) the center Add action: it opens a sheet over the current tab,
+ * is never a destination and never shows the selected lens.
  */
-export function TabBar({
-  tabs,
-  current,
-  onSelect,
-  onAdd,
-}: {
-  tabs: TabItem[];
-  current: string;
-  onSelect: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
-  onAdd?: () => void;
-}) {
-  return (
-    <div className="ui-tabdock">
-      <TabBarTabs tabs={tabs} current={current} onSelect={onSelect} />
-      {onAdd && (
-        <button type="button" className="ui-tab-add ui-press" aria-label="Add recipe" onClick={onAdd}>
-          <Icon name="plus" size={24} />
-        </button>
-      )}
-    </div>
-  );
-}
+export type TabItem = {
+  id: string;
+  label: string;
+  icon: IconName;
+  href?: string;
+  badge?: number;
+  onAction?: () => void;
+  /** Accessible name when it differs from the label ("Add recipe"). */
+  ariaLabel?: string;
+};
 
-function TabBarTabs({
+/** Floating glass tab bar (DESIGN.md 3.1), the only navigation on root screens. Real links, so history works. */
+export function TabBar({
   tabs,
   current,
   onSelect,
@@ -140,18 +120,37 @@ function TabBarTabs({
   return (
     <nav className="ui-tabbar ui-glass" aria-label="Tabs">
       {tabs.map((tab) => {
+        if (tab.onAction) {
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className="ui-tab ui-press is-action"
+              aria-label={tab.ariaLabel ?? tab.label}
+              aria-haspopup="dialog"
+              onClick={tab.onAction}
+            >
+              <span className="ui-tab-action" aria-hidden="true">
+                <Icon name={tab.icon} size={20} />
+              </span>
+              {tab.label}
+            </button>
+          );
+        }
         const on = tab.id === current;
+        const badge = tab.badge ?? 0;
         return (
           <a
             key={tab.id}
             href={tab.href}
             className="ui-tab ui-press"
             aria-current={on ? "page" : undefined}
+            aria-label={badge > 0 ? `${tab.label}, ${badge}` : undefined}
             onClick={(event) => onSelect(tab.id, event)}
           >
             <Icon name={tab.icon} size={24} filled={on} />
             {tab.label}
-            <Badge count={tab.badge ?? 0} />
+            <Badge count={badge} />
           </a>
         );
       })}
@@ -162,4 +161,27 @@ function TabBarTabs({
 /** Bottom padding so the last row clears the floating tab bar. */
 export function TabBarSpacer() {
   return <div className="ui-tabbar-spacer" aria-hidden="true" />;
+}
+
+/**
+ * Status-bar fade (DESIGN.md 3.2): scrolled content fades out under the clock instead of colliding
+ * with it. With `afterScroll`, it appears only once the page has scrolled that far (past a hero image).
+ */
+export function StatusBarFade({ afterScroll = 0 }: { afterScroll?: number }) {
+  const past = useScrolledPast(afterScroll);
+  return <div className={`ui-status-fade${afterScroll > 0 && !past ? " is-hidden" : ""}`} aria-hidden="true" />;
+}
+
+/**
+ * Build label (DESIGN.md 3.15): the short git commit of the running build, top right on every screen.
+ * With `overHero`, it turns light while a hero image is still under it.
+ */
+export function BuildLabel({ commit, overHero = 0 }: { commit: string; overHero?: number }) {
+  const past = useScrolledPast(overHero);
+  if (!commit) return null;
+  return (
+    <span className={`ui-build-label${overHero > 0 && !past ? " is-on-media" : ""}`} title="Build commit">
+      {commit}
+    </span>
+  );
 }

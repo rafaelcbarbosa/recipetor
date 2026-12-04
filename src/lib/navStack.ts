@@ -11,17 +11,20 @@ export type Route =
   | { name: "class"; id: string }
   | { name: "join"; code: string }
   | { name: "public"; id: string }
+  | { name: "you" }
+  | { name: "history" }
   | { name: "notifications" }
   | { name: "adminReports" }
   | { name: "privacy" }
   | { name: "notFound" };
 
-export type TabId = "library" | "discover" | "classes";
-export const TABS: readonly TabId[] = ["library", "discover", "classes"];
+export type TabId = "library" | "discover" | "classes" | "you";
+export const TABS: readonly TabId[] = ["library", "discover", "classes", "you"];
 export const TAB_ROOTS: Readonly<Record<TabId, string>> = {
   library: "/",
   discover: "/discover",
   classes: "/classes",
+  you: "/you",
 };
 
 export type NavState = {
@@ -35,6 +38,8 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { name: "library" };
   if (pathname === "/discover") return { name: "discover" };
   if (pathname === "/classes") return { name: "classes" };
+  if (pathname === "/you") return { name: "you" };
+  if (pathname === "/history") return { name: "history" };
   if (pathname === "/notifications") return { name: "notifications" };
   if (pathname === "/admin/reports") return { name: "adminReports" };
   if (pathname === "/privacy") return { name: "privacy" };
@@ -61,17 +66,23 @@ function isOutsideOnly(path: string): boolean {
 function homeTab(path: string): TabId | null {
   switch (parseRoute(path).name) {
     case "class":
-    case "notifications":
       return "classes";
+    case "notifications":
+    case "history":
     case "adminReports":
-      return "library";
+      return "you";
     default:
       return null;
   }
 }
 
 function freshStacks(): Record<TabId, string[]> {
-  return { library: [TAB_ROOTS.library], discover: [TAB_ROOTS.discover], classes: [TAB_ROOTS.classes] };
+  return {
+    library: [TAB_ROOTS.library],
+    discover: [TAB_ROOTS.discover],
+    classes: [TAB_ROOTS.classes],
+    you: [TAB_ROOTS.you],
+  };
 }
 
 export function initialNav(pathname: string): NavState {

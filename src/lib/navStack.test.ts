@@ -32,11 +32,20 @@ test("each tab keeps its own stack", () => {
 });
 
 test("tapping the active tab pops to its root, then reports nothing to do", () => {
-  let s = navigateNav(navigateNav(initialNav("/classes"), "/classes/a"), "/notifications");
+  let s = navigateNav(navigateNav(initialNav("/you"), "/history"), "/notifications");
   assert.equal(depth(s), 3);
-  s = selectTabNav(s, "classes")!;
-  assert.equal(currentPath(s), "/classes");
-  assert.equal(selectTabNav(s, "classes"), null);
+  s = selectTabNav(s, "you")!;
+  assert.equal(currentPath(s), "/you");
+  assert.equal(selectTabNav(s, "you"), null);
+});
+
+test("You holds Notifications, History and Admin reports (DESIGN.md 2.2)", () => {
+  for (const path of ["/notifications", "/history", "/admin/reports"]) {
+    const s = initialNav(path);
+    assert.equal(s.tab, "you");
+    assert.deepEqual(s.stacks.you, ["/you", path]);
+  }
+  assert.equal(initialNav("/you").tab, "you");
 });
 
 test("outside pages close back to the tab, and links from them open in their home tab", () => {

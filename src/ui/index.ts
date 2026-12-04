@@ -1,7 +1,19 @@
 import "./components.css";
 
 export { Icon, type IconName } from "./Icon";
-export { Avatar, Badge, LargeTitleHeader, PushedNavBar, TabBar, TabBarSpacer, ToolbarButton, ToolbarGroup, type TabItem } from "./Nav";
+export {
+  Avatar,
+  Badge,
+  BuildLabel,
+  LargeTitleHeader,
+  PushedNavBar,
+  StatusBarFade,
+  TabBar,
+  TabBarSpacer,
+  ToolbarButton,
+  ToolbarGroup,
+  type TabItem,
+} from "./Nav";
 export { Rating, RecipeRow, Row, Section } from "./List";
 export {
   Button,

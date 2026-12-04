@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import "./App.css";
-import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, useWebAppBottomChrome, readViewportInfo, type TabId } from "./lib/useRoute";
+import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
 import { QueueSections, QueueStatusCard, queueRowId } from "./features/QueueSections";
 import { AccountSheet, type AccountView } from "./features/AccountSheet";
 import { HistoryScreen } from "./features/HistoryScreen";
+import { YouScreen } from "./features/YouScreen";
 import {
   checkImportLink,
   emptyIngredient,
@@ -16,7 +17,6 @@ import {
 } from "./lib/recipeForm";
 import {
   Alert,
-  Avatar,
   Button,
   isModalOpen,
   MultilineRow,
@@ -35,7 +35,8 @@ import {
   Sheet,
   TabBar,
   ToggleChip,
-  ToolbarButton,
+  BuildLabel,
+  StatusBarFade,
 } from "./ui";
 import { ClassesScreen } from "./features/ClassesScreen";
 import { ClassDetailScreen } from "./features/ClassDetail";
@@ -69,7 +70,6 @@ type ImportJob = {
 };
 
 type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean };
-type DetailOrigin = "library" | "favorites" | "history";
 type AddMode = "link" | "text";
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
@@ -118,38 +118,35 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
   };
 }
 
-/** Library toolbar (DESIGN.md 4.1): only the Account avatar. Add is the + button by the tab bar. */
-function LibraryToolbar({ onAccount, accountName }: { onAccount: () => void; accountName: string | null }) {
-  return (
-    <ToolbarButton label="Account" onClick={onAccount}>
-      <Avatar name={accountName} />
-    </ToolbarButton>
-  );
-}
-
-const TAB_ITEMS: Array<{ id: TabId; label: string; icon: "book-open" | "compass" | "users" }> = [
+/** Tab bar (DESIGN.md 3.1): Add sits in the center and opens the Add sheet instead of a screen. */
+const TAB_ITEMS: Array<{ id: TabId | "add"; label: string; icon: "book-open" | "compass" | "plus" | "users" | "circle-user" }> = [
   { id: "library", label: "Library", icon: "book-open" },
   { id: "discover", label: "Discover", icon: "compass" },
+  { id: "add", label: "Add", icon: "plus" },
   { id: "classes", label: "Classes", icon: "users" },
+  { id: "you", label: "You", icon: "circle-user" },
 ];
+
+/** The recipe hero is 300 px under the status bar (DESIGN.md 3.13); the fade waits until it scrolls past. */
+const HERO_SCROLL = 300;
 
 function App() {
   const nav = useNavigation({
     libraryBack: () => {
       if (detail) closeDetail();
-      else if (showHistory) setShowHistory(false);
       else return false;
       return true;
     },
-    librarySubOpen: () => Boolean(detail || showHistory),
+    librarySubOpen: () => Boolean(detail),
     libraryPopToRoot: () => {
       closeDetailSheets();
       setDetail(null);
-      setShowHistory(false);
     },
   });
   const { route, navigate } = nav;
+  /** Tab badges (DESIGN.md 3.1): join requests in classes you admin, and unread notifications. */
   const [classBadge, setClassBadge] = useState(0);
+  const [youBadge, setYouBadge] = useState(0);
   const [showVisibility, setShowVisibility] = useState(false);
   const [showCookMode, setShowCookMode] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
@@ -181,11 +178,9 @@ function App() {
   const [showAdd, setShowAdd] = useState(SHARED_LINK !== null);
   const [addError, setAddError] = useState("");
   const [detail, setDetail] = useState<Recipe | null>(null);
-  const [detailOrigin, setDetailOrigin] = useState<DetailOrigin>("library");
   const [servings, setServings] = useState<number | null>(null);
   const [localTags, setLocalTags] = useState<Record<string, string[]>>({});
 
-  const [showHistory, setShowHistory] = useState(false);
   /** A queue job the Add sheet scrolls to once it is listed (link already in the queue, DESIGN.md 4.5). */
   const [scrollToJob, setScrollToJob] = useState<string | null>(null);
 
@@ -241,7 +236,6 @@ function App() {
         const data = (await response.json()) as { recipe: Recipe };
         nav.mark("push");
         setDetail(data.recipe);
-        setDetailOrigin("library");
         setServings(data.recipe.baseServings ?? data.recipe.basePortions ?? null);
       } catch {
         // The recipe may have been made private.
@@ -254,20 +248,24 @@ function App() {
   useEffect(() => {
     if (!token) {
       setClassBadge(0);
+      setYouBadge(0);
       return;
     }
     let cancelled = false;
     apiFetch("/api/classes")
       .then(async (response) => {
         if (!response.ok) return;
-        const data = (await response.json()) as { classes?: Array<{ pendingApprovals?: number; status?: string }> };
+        const data = (await response.json()) as {
+          classes?: Array<{ pendingApprovals?: number; role?: string }>;
+          unread?: number;
+        };
         if (cancelled) return;
         let count = 0;
         for (const item of data.classes ?? []) {
-          count += item.pendingApprovals ?? 0;
-          if (item.status === "pending") count += 1;
+          if (item.role === "admin") count += item.pendingApprovals ?? 0;
         }
         setClassBadge(count);
+        setYouBadge(data.unread ?? 0);
       })
       .catch(() => undefined);
     return () => {
@@ -535,7 +533,7 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || isModalOpen()) return;
-      if (route.name === "library" && (detail || showHistory)) nav.back();
+      if (route.name === "library" && detail) nav.back();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -608,14 +606,12 @@ function App() {
     setShowCookMode(false);
   }
 
-  function openRecipe(recipe: Recipe, origin: DetailOrigin) {
+  function openRecipe(recipe: Recipe) {
     nav.mark("push");
     setShowAdd(false);
     setDetail(recipe);
-    setDetailOrigin(origin);
     setServings(recipeBaseServings(recipe));
     closeDetailSheets();
-    if (origin === "history") setShowHistory(false);
     void apiFetch("/api/events/recipe-view", {
       method: "POST",
       body: JSON.stringify({ recipeId: recipe.id }),
@@ -625,11 +621,9 @@ function App() {
   }
 
   function closeDetail() {
-    const origin = detailOrigin;
     nav.mark("pop");
     setDetail(null);
     closeDetailSheets();
-    if (origin === "history") setShowHistory(true);
   }
 
   async function toggleFavorite(recipe: Recipe) {
@@ -884,7 +878,7 @@ function App() {
           ? current
           : [{ ...recipe, action: "added", createdAt: new Date().toISOString() }, ...current],
       );
-      openRecipe(recipe, "library");
+      openRecipe(recipe);
       setNotice("Recipe added.");
       void refreshQueue();
       return null;
@@ -1080,7 +1074,7 @@ function App() {
       setShowAdd(false);
       if (route.name !== "library") navigate(TAB_ROOTS.library);
     }
-    if (openDetail) openRecipe(recipe, "library");
+    if (openDetail) openRecipe(recipe);
     setInstagramLink("");
     setNotice(message);
     void refreshQueue();
@@ -1291,6 +1285,21 @@ function App() {
     }
   }
 
+  /** You → profile (DESIGN.md 4.7): the display name is the only editable field. */
+  async function saveDisplayName(displayName: string): Promise<string | null> {
+    try {
+      const response = await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ displayName }) });
+      const data = (await response.json().catch(() => ({}))) as { user?: User; error?: string };
+      if (!response.ok || !data.user) return data.error ?? "Couldn’t save your name.";
+      const updated = data.user;
+      setUser((current) => (current ? { ...current, ...updated } : updated));
+      setNotice("Profile updated.");
+      return null;
+    } catch {
+      return "Couldn’t reach the server. Check your connection.";
+    }
+  }
+
   function clearOfflineRecipes() {
     if (typeof window !== "undefined" && "caches" in window) void caches.delete("recipetor-recipes").catch(() => undefined);
   }
@@ -1346,18 +1355,11 @@ function App() {
   }
 
   // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
-  const librarySub = route.name === "library" ? (detail ? `detail:${detail.id}` : showHistory ? "history" : "") : "";
+  const librarySub = route.name === "library" && detail ? `detail:${detail.id}` : "";
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
-  // The tab bar and the + button hide together on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
+  // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
   const sheetOpen = showAdd || Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
   const showTabBar = !pushed && !showCookMode && !sheetOpen;
-  const webAppChrome = useWebAppBottomChrome();
-  const libraryToolbar = (
-    <LibraryToolbar
-      onAccount={() => setAuthMode("home")}
-      accountName={user ? user.displayName || user.email : null}
-    />
-  );
   const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -1366,6 +1368,7 @@ function App() {
     () => nav.back({ animate: false }),
     screenRef,
   );
+  const heroOnTop = route.name === "library" && Boolean(detail?.imageUrl);
   const discoverMounted = useRef(false);
   if (route.name === "discover") discoverMounted.current = true;
 
@@ -1375,7 +1378,6 @@ function App() {
         token={token}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
         onJoin={(code) => navigate(`/join/${code}`)}
-        onOpenNotifications={() => navigate("/notifications")}
         onNeedAuth={() => setAuthMode("login")}
       />
     ) : route.name === "class" ? (
@@ -1405,6 +1407,33 @@ function App() {
         onNeedAuth={() => setAuthMode("login")}
         onOpenPrivacy={() => navigate("/privacy")}
         onNotice={setNotice}
+      />
+    ) : route.name === "you" ? (
+      <YouScreen
+        user={user}
+        unread={youBadge}
+        onSignIn={() => setAuthMode("login")}
+        onCreateAccount={() => setAuthMode("register")}
+        onOpenNotifications={() => navigate("/notifications")}
+        onOpenHistory={() => navigate("/history")}
+        onOpenPrivacy={() => navigate("/privacy")}
+        onOpenAdminReports={() => navigate("/admin/reports")}
+        onSignOut={handleLogout}
+        onDeleteAccount={() => setAuthMode("delete")}
+        onSaveName={saveDisplayName}
+      />
+    ) : route.name === "history" ? (
+      <HistoryScreen
+        entries={history}
+        resolve={(entry) => recipes.find((item) => item.id === entry.id) ?? entry}
+        isFavorite={recipeIsFavorite}
+        onBack={() => nav.back()}
+        onOpen={(recipe) => {
+          // Recipes open in Library, like recipes opened from a class.
+          navigate(TAB_ROOTS.library);
+          nav.transition("push", () => openRecipe(recipe));
+        }}
+        onToggleFavorite={(recipe) => void toggleFavorite(recipe)}
       />
     ) : route.name === "notifications" ? (
       <NotificationsScreen
@@ -1453,26 +1482,9 @@ function App() {
       onReport={(reason, details) => reportRecipe(detail, reason, details)}
       onNeedAuth={() => setAuthMode("login")}
     />
-  ) : showHistory ? (
-    <HistoryScreen
-      entries={history}
-      resolve={(entry) => recipes.find((item) => item.id === entry.id) ?? entry}
-      isFavorite={recipeIsFavorite}
-      onBack={() => nav.back()}
-      onOpen={(recipe) => nav.transition("push", () => openRecipe(recipe, "history"))}
-      onToggleFavorite={(recipe) => void toggleFavorite(recipe)}
-    />
   ) : (
     <div className="screen library-root ui-root">
-      <LargeTitleHeader title="Library" trailing={webAppChrome !== "none" ? undefined : libraryToolbar} />
-      {/* iOS web-app mode: the toolbar joins the row of Safari's floating back / share buttons. */}
-      {webAppChrome !== "none" && <div className={`library-bottom-tools is-${webAppChrome}`}>{libraryToolbar}</div>}
-      {/* Temporary: viewport numbers on iPhone, to tune the bottom toolbar placement. */}
-      {/iPhone/.test(navigator.userAgent) && (
-        <p className="library-viewport-diag">
-          {readViewportInfo().summary}, placement {webAppChrome}
-        </p>
-      )}
+      <LargeTitleHeader title="Library" />
 
       <PullToRefresh onRefresh={refreshLibrary} />
       <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />
@@ -1537,7 +1549,7 @@ function App() {
                     ratingCount={recipe.ratingCount ?? 0}
                     favorite={recipeIsFavorite(recipe)}
                     onOpen={() =>
-                      nav.transition("push", () => openRecipe(recipe, favoritesOnly ? "favorites" : "library"))
+                      nav.transition("push", () => openRecipe(recipe))
                     }
                     onToggleFavorite={() => void toggleFavorite(recipe)}
                   />
@@ -1567,6 +1579,9 @@ function App() {
 
   return (
     <div className={`app${isOffline ? " offline" : ""}`}>
+      {/* No top bars (DESIGN.md 3.2): content fades out under the status bar; on Recipe detail only past the hero. */}
+      <StatusBarFade afterScroll={heroOnTop ? HERO_SCROLL : 0} />
+      <BuildLabel commit={__COMMIT__} overHero={heroOnTop ? HERO_SCROLL : 0} />
       {isOffline && (
         <div className="ui-root">
           <ConnectionBanner />
@@ -1615,12 +1630,15 @@ function App() {
               event.preventDefault();
               nav.selectTab(id as TabId);
             }}
-            tabs={TAB_ITEMS.map((item) => ({
-              ...item,
-              href: TAB_ROOTS[item.id],
-              badge: item.id === "classes" ? classBadge : 0,
-            }))}
-            onAdd={openAddSheet}
+            tabs={TAB_ITEMS.map((item) =>
+              item.id === "add"
+                ? { ...item, ariaLabel: "Add recipe", onAction: openAddSheet }
+                : {
+                    ...item,
+                    href: TAB_ROOTS[item.id],
+                    badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
+                  },
+            )}
           />
         </div>
       )}
@@ -1765,7 +1783,6 @@ function App() {
       {authMode && (
         <AccountSheet
           key={user ? "in" : "out"}
-          user={user}
           view={authMode}
           verifyEmail={verifyEmail}
           resetEmail={resetEmail}
@@ -1778,30 +1795,6 @@ function App() {
           onForgot={sendResetCode}
           onReset={resetPassword}
           onResendReset={resendResetCode}
-          onOpenHistory={() =>
-            nav.transition("push", () => {
-              setAuthMode(null);
-              if (route.name !== "library") navigate(TAB_ROOTS.library);
-              setDetail(null);
-              setShowHistory(true);
-            })
-          }
-          onOpenNotifications={() => {
-            setAuthMode(null);
-            navigate("/notifications");
-          }}
-          onOpenPrivacy={() => {
-            setAuthMode(null);
-            navigate("/privacy");
-          }}
-          onOpenAdminReports={() => {
-            setAuthMode(null);
-            navigate("/admin/reports");
-          }}
-          onSignOut={() => {
-            setAuthMode(null);
-            handleLogout();
-          }}
           onDeleteAccount={deleteAccount}
         />
       )}
@@ -1869,7 +1862,7 @@ function App() {
                     setNotice("");
                     setNoticeRecipe(null);
                     if (route.name !== "library") navigate(TAB_ROOTS.library);
-                    nav.transition("push", () => openRecipe(recipe, "library"));
+                    nav.transition("push", () => openRecipe(recipe));
                   }
                 : undefined
             }
