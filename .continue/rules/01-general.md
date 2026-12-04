@@ -30,3 +30,5 @@ The App
 - when the user pass the instagram recipe, this link should go to the server. if the server alreeady found the recipe on previous sessions, the server will return it to the user. if the server never received this recipe/link, it will call a local api that will pass the link to a Local AI model/agent and it return the recipe to the app so it can be added to the db. If the recipe is duplicated, save the link on the right recipe and return that to the user. 
 - The app will run on my 192.168.1.200 server on my home lab.
 - The app should be accesible through my barbtech.com site that should redirect it to my server at home
+- Telemetry: Usage tracking not yet implemented
+- PWA OS sharing: Web Share API is already in the app, but native sharing integration depends on Capacitor wrapping later

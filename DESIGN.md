@@ -1,15 +1,19 @@
 # Recipetor Design Spec
 
-**Version 2.1 (approved for implementation, 2026-12-02).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
-**Changes in 2.1** (everything else is unchanged from 2.0):
+**Changes in 2.2** (everything else is unchanged from 2.0):
 
-- **Add** moves from the Library toolbar to a round **+ button** next to the tab bar, on every tab (3.1).
-- **Queue** is no longer a pushed screen. Its sections live inside the Add Recipe sheet (4.4, 4.5), and Library shows a **queue status card** while jobs are active (3.14).
-- **Favorites** becomes the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
+- **All navigation lives in one bottom bar with five tabs:** Library · Discover · **Add** · Classes · **You** (3.1). Nothing is pinned to the top of root screens: no toolbar buttons, no account circle, no collapsing glass bar (3.2).
+- **Scrolling:** the Large Title scrolls away with the content, and a soft fade under the status bar keeps content from colliding with the clock (3.2).
+- **Add** is the center tab. It opens the Add Recipe sheet, which also holds the queue (4.4, 4.5). Library shows a **queue status card** while jobs are active (3.14).
+- **You** is a new tab that replaces the Account sheet: profile, Notifications, History, Privacy, Admin reports, Sign out (4.7). Notifications move here from Classes.
+- **Classes** loses its toolbar. "Join with a code" and "Create a class" become rows under the class list (4.10).
+- **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
+- A gray **build label** with the short git commit shows at the top right of every screen (3.15).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Add Recipe + queue, Recipe, Classes, Class detail, each in light and dark). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Add Recipe + queue, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -130,7 +134,7 @@ Nothing else: no 2, 9, 11, 14, 18 or 26 px radii. Where the browser supports it,
 
 ### 2.6 Materials ("glass")
 
-Used only for things that float over content: nav bar on scroll, tab bar, toolbar buttons, menus, toasts, the connection banner.
+Used only for things that float over content: tab bar, toolbar buttons on pushed screens and sheets, menus, toasts, the connection banner. There is no glass top bar anywhere (3.2).
 
 ```css
 --glass-bg: rgba(255,255,255,.72);            /* dark: rgba(30,30,32,.62) */
@@ -172,19 +176,27 @@ Every screen is composed only of these.
 
 Floating Liquid Glass capsule.
 
-- Position: fixed, left 20, bottom `max(env(safe-area-inset-bottom), 12px)`, right edge 12 px before the **+** button. Height 62, glass, padding 4.
-- Tabs share the width equally. Each: icon 24 + label (10 / 12, weight 500), stacked, gap 2.
+This is the app's only navigation on root screens: every top-level destination and the main action live here, within thumb reach.
+
+- Position: fixed, left/right 16, bottom `max(env(safe-area-inset-bottom), 12px)`. Height 62, glass, padding 4.
+- Five tabs share the width equally (about 70 px each on a 390 px screen, so labels stay one short word). Each: icon 24 + label (10 / 12, weight 500), stacked, gap 2.
 - Unselected: `--label` icon (outline) and label. Selected: `--tint` filled icon and label, on a `--fill` capsule behind the tab (the "lens").
-- Tabs: **Library** (book-open), **Discover** (compass), **Classes** (users). Classes shows a red badge with the count of pending requests or new activity.
-- **+ button** (Add recipe): a 62 × 62 circle to the right of the tab bar, right 20, same bottom. `--tint-text` fill, `plus` 24 at stroke 2 in `--on-tint`, `--glass-shadow`, `aria-label="Add recipe"`. It opens the Add Recipe sheet (4.5) from any tab. Pressed: scale .97.
-- The tab bar and the + button are hidden together on pushed screens (recipe detail, class detail, history…), in sheets, and on full-screen modes (Cook mode, presentation).
+- Tabs, in order:
+  1. **Library** (book-open).
+  2. **Discover** (compass).
+  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is not a destination: it opens the Add Recipe sheet (4.5) over the current tab and never shows the selected lens. `aria-label="Add recipe"`, `aria-haspopup="dialog"`.
+  4. **Classes** (users). Red badge: pending join requests in classes you admin.
+  5. **You** (circle-user). Red badge: unread notifications.
+- Badges sit top-right of the icon (top 3, left 50% + 5), per 3.2.
+- The tab bar is hidden on pushed screens (recipe detail, class detail, history…), in sheets, and on full-screen modes (Cook mode, presentation).
 - Scroll areas get bottom padding of 62 + bottom offset + 16, so the last row can clear the bar.
 
 ### 3.2 Navigation bar
 
-- **Root screens** (one per tab): Large Title (34/700) with the tab's name ("Library", "Discover", "Classes"), leading-aligned at the gutter, under the toolbar buttons row (height 44, top = `env(safe-area-inset-top)`). When the content scrolls past the large title, it collapses: an inline title (Headline, centered) appears on a glass bar, with a 0.5 px `--separator` bottom edge.
-- **Pushed screens:** a bar 44 tall. Leading: back button (glass circle 44, `chevron-left` 20, `--label`). Center: inline title (Headline), truncated with an ellipsis. Trailing: up to 2 toolbar buttons. The bar is transparent at the top of the page and becomes glass once content scrolls under it.
-- **Toolbar buttons:** glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
+- **Root screens** (one per tab): no bar and no toolbar buttons. The Large Title (34/700) with the tab's name ("Library", "Discover", "Classes", "You") is the first thing on the page, leading-aligned at the gutter, top = `env(safe-area-inset-top) + 8`. It scrolls away with the content; nothing collapses into an inline title. Any action a root screen needs goes in its content (a row or a button), never in a top bar.
+- **Status-bar fade** (all screens): a fixed, non-interactive layer at the top, height `env(safe-area-inset-top) + 22px`, `linear-gradient(var(--bg) 62%, transparent)`, so scrolled content fades out under the clock instead of colliding with it. No glass, no blur, no separator line. On a screen whose hero image is at the top (Recipe detail), the fade appears only once the image has scrolled past.
+- **Pushed screens:** a row 44 tall at `env(safe-area-inset-top)`. Leading: back button (glass circle 44, `chevron-left` 20, `--label`). Center (optional): inline title (Headline), truncated with an ellipsis. Trailing: up to 2 toolbar buttons. The buttons float over the content; the row never gets a background. Only the status-bar fade sits behind it.
+- **Toolbar buttons** (pushed screens and sheets only): glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
 - Badges on toolbar buttons: red `--red` capsule, min 18 × 18, Caption 2 600 white, top-right offset −4/−4; "9+" above 9.
 
 ### 3.3 Inset grouped list
@@ -293,6 +305,15 @@ Shown in Library (4.1) only while at least one job is pending or processing; it 
 - Tap: opens the Add Recipe sheet (4.5), which shows the full queue.
 - `role="status"` on the text, so changes are announced.
 
+### 3.15 Build label
+
+The short git commit of the running build, so you can tell at a glance which version a device has loaded.
+
+- Text: the 7-character hash (`git rev-parse --short HEAD`), injected at build time (Vite `define: { __COMMIT__: … }`). No "v" or prefix.
+- Style: Caption 2 (11 / 13, weight 500), `ui-monospace, SFMono-Regular, Menlo, monospace`, `--label-2`. Over a hero image: `rgba(255,255,255,.75)`.
+- Position: fixed, right 20, top `max(env(safe-area-inset-top) - 14px, 4px)`, just under the battery icon; above the status-bar fade. On wide screens: right 16, top 8.
+- On every screen, sheets included. Not interactive; `title="Build commit"`. It is the only text allowed outside the type-scale use list in 2.2.
+
 ---
 
 ## 4. Screens
@@ -300,20 +321,20 @@ Shown in Library (4.1) only while at least one job is pending or processing; it 
 Navigation map:
 
 ```
-Tab bar:  Library ─┬─ Recipe detail ── Cook mode (full screen)
-                   └─ [sheet] Account ── History · Privacy · Admin reports (admin)
+Tab bar:  Library ──── Recipe detail ── Cook mode (full screen)
           Discover ─── Recipe detail
+          Add ──────── [sheet] Add recipe, with the queue inside (opens over the current tab)
           Classes ──┬─ Class detail ── Presentation (full screen)
-                    └─ Notifications
-+ button (every tab) ── [sheet] Add recipe, with the queue inside
+                    └─ [sheet] Join with a code · Create a class
+          You ──────── Notifications · History · Privacy · Admin reports (admin)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
-> **App flow impact (approved 2026-11-29, updated 2026-12-02).** Compared with v1, this moves **Add** from a tab to a **+** button next to the tab bar that opens a sheet, **Favorites** from a tab to a filter chip in Library, **Queue** from its own screen into the Add sheet, and **Classes** from a top-bar button to a tab, and it adds a **Discover** tab. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
+> **App flow impact (approved 2026-11-29, updated 2026-12-03).** Compared with v1: **Add** is the center tab of a five-tab bar and opens a sheet; **Favorites** is a filter chip in Library instead of a tab; **Queue** moves from its own screen into the Add sheet; **Classes** moves from a top-bar button to a tab; **Account** moves from a top-bar button to the **You** tab, which also takes Notifications; and a **Discover** tab is added. No root screen has top-bar buttons. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
 
 ### 4.1 Library (tab: Library)
 
-1. **Toolbar** (top right): only the **Account** button: a 36 px circle (44 hit area) with the user's initial on `--tint-soft` / `--tint-text`, or a `user` icon when signed out. Add is the **+** button next to the tab bar (3.1).
+1. No toolbar (3.2). Account is the You tab; Add is the center tab (3.1).
 2. **Large Title:** "Library".
 3. **Search field:** placeholder "Search recipes or ingredients", 8 below the title.
 4. **Filter chips:** **Favorites** (toggle chip, 3.7), then Meal, Cuisine, Diet, Allergens (scrolling row), directly under the search. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
@@ -351,7 +372,7 @@ The queue has no screen of its own. These sections sit in the Add Recipe sheet (
 4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only).
 5. When the queue is empty and there are no recent failures, the sheet shows none of these sections (no empty state).
 
-### 4.5 Add recipe (sheet, large detent, from the + button or the queue status card)
+### 4.5 Add recipe (sheet, large detent, from the Add tab or the queue status card)
 
 - Header: close, "Add Recipe", no confirm (the primary button is in the content).
 - **Segmented:** From link | Paste text.
@@ -375,13 +396,21 @@ Same form for both. Header: close, "New Recipe" / "Edit Recipe", confirm ✓.
 - **Instagram links** group (Edit): removable rows + "Add link" row.
 - Errors appear as group footers in `--red` (3.9).
 
-### 4.7 Account (sheet, large, from the avatar)
+### 4.7 You (tab)
 
+Replaces the v2.0 Account sheet.
+
+- Large Title "You".
 - **Signed out:** centered gate (64 circle `--tint-soft` with `user` 28 `--tint`, Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
-- **Sign in / Create account:** same sheet, pushed view: grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
-- **Signed in:** profile row (avatar 60 + name Headline + email Subheadline); group: History, Notifications, Privacy (chevrons); group: Admin reports (admin only); group: Sign out (`--red`); group: Delete account (`--red`, with an alert, then a password confirmation sheet).
+- **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
+- **Signed in**, groups 32 apart:
+  1. Profile row: avatar 60 (initial on `--tint-soft` / `--tint-text`, Title 2 700) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
+  2. **Notifications** (with the red unread badge before the chevron), **History**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `lock`. Separators start at 58.
+  3. **Admin reports** (`flag`), admin only.
+  4. **Sign out** (`--red`, no icon).
+  5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
 
-### 4.8 History (pushed from Account)
+### 4.8 History (pushed from You)
 
 Large-title-less pushed screen "History". Grouped list of recipe rows with a section header per day ("TODAY", "YESTERDAY", "12 NOVEMBER"). Empty: "Nothing here yet" / "Recipes you open appear here."
 
@@ -394,9 +423,10 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 
 ### 4.10 Classes (tab)
 
-- Large Title "Classes". Toolbar: **Notifications** (`bell` with a red badge) and **More** (menu: Create a class, Join with a code).
+- Large Title "Classes". No toolbar (3.2).
 - Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
-- Grouped list of classes: leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- Section header "YOUR CLASSES", then a grouped list of classes: leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) and a `--tint-text` Body label, no chevron (they open sheets).
 - Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
 - **Create a class** and **Join a class** are sheets (medium detent), forms per 3.9. Join: one text row for the code (`autocapitalize="characters"`), Filled **Join**. Create: name, description, a switch "Approve new families", Filled **Create**.
 
@@ -410,7 +440,7 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 - **Settings** (admin, pushed): groups Class details (name, description), Joining (switch "Accept new families", class code row with a **Copy** button, **Reset code**), Archive (destructive row, with an alert).
 - Waiting for approval (non-admin): an empty state "Waiting for approval" / "The class admin will let you in soon."
 
-### 4.12 Notifications (pushed from Classes)
+### 4.12 Notifications (pushed from You)
 
 Grouped list, sectioned by day. Row: leading 30 tile icon (`--tint-soft` + `--tint`), title (Body, 2 lines), subtitle (Footnote time-ago `--label-2`); unread rows show an 8 px `--tint` dot on the leading edge. Toolbar text button **Mark all read**. Empty: "You're all caught up".
 
@@ -422,13 +452,13 @@ Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glas
 
 Centered gate card: class name (Title 2), "You've been invited to join" (Subheadline). Signed out: **Sign in to join** (Filled) + **Create account** (Tinted). Signed in: "Who is joining?" grouped list with checkmark rows for the user's children, then Filled **Join class**. After joining with approval required: empty state "Waiting for approval".
 
-### 4.15 Privacy (`/privacy` and Account → Privacy)
+### 4.15 Privacy (`/privacy` and You → Privacy)
 
 Reading screen: inline title "Privacy". Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
 
 ### 4.16 Admin reports (`/admin/reports`, admin only)
 
-Pushed from Account. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
+Pushed from You. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
 
 ### 4.17 Not found
 
@@ -450,6 +480,7 @@ Recipetor stays a web app. These rules close the gap with native apps.
 - Manifest: `display: "standalone"`, `background_color` / `theme_color` = `--bg`, `orientation: "portrait"`, maskable icons, `share_target` (Android; iOS ignores it).
 - Splash screens: `apple-touch-startup-image` for the current iPhone sizes, light and dark (`--bg` with the centered app icon).
 - Height: use `100dvh` and `env(safe-area-inset-*)`. No `100vh`.
+- Build commit: `vite.config.ts` defines `__COMMIT__` from `git rev-parse --short HEAD` at build time, for the build label (3.15). The server builds after its git pull, so the label always matches the deployed commit.
 
 ### 5.2 Behaviour
 
@@ -535,6 +566,6 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - **App icon:** the new orange mark (2.7) needs to be drawn.
 - **Custom tags:** still session-local; not shared or persisted per user.
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
-- Resolved 2026-11-29: tabs are Library / Discover / Classes.
-- Resolved 2026-12-02 (2.1): Add is a **+** button next to the tab bar that opens the Add sheet; the queue lives in that sheet, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.1, 3.14, 4.1, 4.4, 4.5).
+- Resolved 2026-12-02 (2.1): the queue lives in the Add sheet, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
+- Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.
