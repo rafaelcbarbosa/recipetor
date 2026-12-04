@@ -1,5 +1,6 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { bindStatusFade } from "./statusFade";
 
 /** Sets .is-scrolled once the page scrolls past `threshold` px (collapses the large title, DESIGN.md 3.2). */
 function useScrolledPast(threshold: number) {
@@ -151,11 +152,13 @@ export function TabBarSpacer() {
 
 /**
  * Status-bar fade (DESIGN.md 3.2): scrolled content fades out under the clock instead of colliding
- * with it. With `afterScroll`, it appears only once the page has scrolled that far (past a hero image).
+ * with it. Invisible at the top, so it never covers the title; it fades in as scrolling starts.
+ * With `afterScroll`, it starts only once the page has scrolled that far (past a hero image).
  */
 export function StatusBarFade({ afterScroll = 0 }: { afterScroll?: number }) {
-  const past = useScrolledPast(afterScroll);
-  return <div className={`ui-status-fade${afterScroll > 0 && !past ? " is-hidden" : ""}`} aria-hidden="true" />;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => (ref.current ? bindStatusFade(ref.current, afterScroll) : undefined), [afterScroll]);
+  return <div ref={ref} className="ui-status-fade" aria-hidden="true" />;
 }
 
 /**

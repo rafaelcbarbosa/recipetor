@@ -47,9 +47,8 @@
   position: fixed; z-index: 19; top: 0; left: 0; right: 0;
   height: calc(env(safe-area-inset-top) + 22px);
   background: linear-gradient(var(--bg) 62%, transparent);
-  pointer-events: none; transition: opacity 200ms;
+  pointer-events: none; opacity: 0; /* set while scrolling by src/ui/statusFade.ts */
 }
-.ui-status-fade.is-hidden { opacity: 0; }
 
 /* ---------- 3.15 Build label ---------- */
 .ui-build-label {
