@@ -761,7 +761,13 @@ export function createRecipeStore(
   function getUserById(id) {
     const row = userById.get(id);
     if (!row) return null;
-    return { id: row.id, email: row.email, displayName: row.display_name ?? null, createdAt: row.created_at };
+    return {
+      id: row.id,
+      email: row.email,
+      displayName: row.display_name ?? null,
+      createdAt: row.created_at,
+      emailVerified: Boolean(row.email_verified),
+    };
   }
 
   function updateUserDisplayName(id, displayName) {

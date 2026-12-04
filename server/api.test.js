@@ -303,6 +303,39 @@ test("only the original loader or the site owner can delete a recipe", async () 
   }
 });
 
+test("adding a recipe needs a signed-in account with a verified email", async () => {
+  const { store, databasePath, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store, { extractRecipe: async () => recipe });
+
+  try {
+    const url = "https://www.instagram.com/p/GATED/";
+    const anonymous = await request(baseUrl, "/api/recipes/import", { method: "POST", body: { url } });
+    assert.equal(anonymous.status, 401);
+    assert.equal(store.getExtractionJobByUrl("https://www.instagram.com/p/GATED/"), null);
+
+    // A session that predates verification (or whose email was unverified later) is turned away.
+    const user = await createVerifiedUser(baseUrl, "gated@example.com");
+    const db = new DatabaseSync(databasePath);
+    db.prepare("UPDATE users SET email_verified = 0 WHERE email = ?").run("gated@example.com");
+    db.close();
+    for (const [path, body] of [
+      ["/api/recipes/import", { url }],
+      ["/api/recipes/import/text", { text: "Ingredients: 2 cups flour" }],
+      ["/api/recipes/manual", { jobId: "x" }],
+      ["/api/recipes/import/retry/x", undefined],
+    ]) {
+      const unverified = await request(baseUrl, path, { method: "POST", token: user.token, body });
+      assert.equal(unverified.status, 403, path);
+      const data = await unverified.json();
+      assert.equal(data.requiresVerification, true);
+      assert.equal(data.email, "gated@example.com");
+    }
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("limits new imports per client connection", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store, {
@@ -311,9 +344,11 @@ test("limits new imports per client connection", async () => {
   });
 
   try {
+    const user = await createVerifiedUser(baseUrl, "limit@example.com");
     for (let index = 0; index < 10; index += 1) {
       const response = await request(baseUrl, "/api/recipes/import", {
         method: "POST",
+        token: user.token,
         body: { url: `https://www.instagram.com/p/LIMIT${index}/` },
       });
       assert.equal(response.status, 202);
@@ -321,6 +356,7 @@ test("limits new imports per client connection", async () => {
 
     const limited = await request(baseUrl, "/api/recipes/import", {
       method: "POST",
+      token: user.token,
       body: { url: "https://www.instagram.com/p/LIMIT10/" },
     });
     assert.equal(limited.status, 429);
@@ -865,8 +901,10 @@ test("still fails a job when the extractor is up but finds no recipe", async () 
   });
 
   try {
+    const user = await createVerifiedUser(baseUrl, "norecipe@example.com");
     const response = await request(baseUrl, "/api/recipes/import", {
       method: "POST",
+      token: user.token,
       body: { url: "https://www.instagram.com/p/NORECIPE/" },
     });
     assert.equal(response.status, 202);

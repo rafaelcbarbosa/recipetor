@@ -153,6 +153,8 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   /** The Account sheet's view, or null when it is closed (DESIGN.md 4.7). */
   const [authMode, setAuthMode] = useState<AccountView | null>(null);
+  /** Set when + was tapped signed out: open Add once the person has signed in (DESIGN.md 4.5). */
+  const [addAfterSignIn, setAddAfterSignIn] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [notice, setNotice] = useState("");
@@ -596,8 +598,38 @@ function App() {
 
   /** The Add tab, which holds the queue (DESIGN.md 4.4, 4.5). */
   function openAddTab() {
+    if (!user) {
+      askToSignInForAdd();
+      return;
+    }
     navigate(TAB_ROOTS.add);
     void refreshQueue();
+  }
+
+  /** Adding a recipe needs an account with a verified email: + opens Sign In, then Add. */
+  function askToSignInForAdd(view: AccountView = "login") {
+    setAddAfterSignIn(true);
+    setAuthMode(view);
+    setNotice("Sign in to add a recipe.");
+  }
+
+  /**
+   * The server refuses new recipes without a verified account (401 or 403 with requiresVerification).
+   * Sends the person to Sign In or to the email code, and reports whether it did.
+   */
+  function accountNeededToAdd(response: Response, data: { requiresVerification?: boolean; email?: string }): boolean {
+    if (response.status === 401) {
+      askToSignInForAdd();
+      return true;
+    }
+    if (response.status === 403 && data.requiresVerification) {
+      setVerifyEmail(data.email ?? user?.email ?? "");
+      setAddAfterSignIn(true);
+      setAuthMode("verify");
+      setNotice("Verify your email to add a recipe.");
+      return true;
+    }
+    return false;
   }
 
   function closeDetailSheets() {
@@ -812,7 +844,16 @@ function App() {
         }
       }
       const response = await apiFetch(`/api/recipes/import/retry/${jobId}`, { method: "POST" });
-      const data = (await response.json().catch(() => ({}))) as { job?: ImportJob; error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        job?: ImportJob;
+        error?: string;
+        requiresVerification?: boolean;
+        email?: string;
+      };
+      if (accountNeededToAdd(response, data)) {
+        setFailureDialog(null);
+        return;
+      }
       if (!response.ok || !data.job) throw new Error(data.error ?? "Couldn't retry this import.");
       setFailureDialog(null);
       setInstagramLink("");
@@ -866,7 +907,13 @@ function App() {
           },
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        recipe?: Recipe;
+        error?: string;
+        requiresVerification?: boolean;
+        email?: string;
+      };
+      if (accountNeededToAdd(response, data)) return data.error ?? "Sign in to save this recipe.";
       if (!response.ok || !data.recipe) return data.error ?? "Couldn't save the recipe.";
       const recipe = data.recipe;
       setManualSheet(null);
@@ -976,7 +1023,7 @@ function App() {
   async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) {
-      setAuthMode("login");
+      askToSignInForAdd();
       return;
     }
     const text = recipeText.trim();
@@ -998,7 +1045,10 @@ function App() {
         duplicate?: boolean;
         message?: string;
         error?: string;
+        requiresVerification?: boolean;
+        email?: string;
       };
+      if (accountNeededToAdd(response, result)) return;
       if (result.alreadyFailed && result.job) {
         setNotice("");
         setFailureDialog({
@@ -1084,7 +1134,12 @@ function App() {
         body: JSON.stringify({ url: url.href }),
       });
       if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string;
+          requiresVerification?: boolean;
+          email?: string;
+        };
+        if (accountNeededToAdd(response, data)) return;
         throw new Error(data.error ?? "Recipe import failed. Try again.");
       }
       const result = (await response.json()) as {
@@ -1192,6 +1247,10 @@ function App() {
       setUser(data.user);
       setAuthMode(null);
       setNotice(welcome);
+      if (addAfterSignIn) {
+        setAddAfterSignIn(false);
+        navigate(TAB_ROOTS.add);
+      }
       return null;
     } catch {
       return "Couldn’t reach the server. Check your connection.";
@@ -1206,6 +1265,10 @@ function App() {
         setUser(data.user);
         setAuthMode(null);
         setNotice("Account created. Welcome to Recipetor!");
+        if (addAfterSignIn) {
+          setAddAfterSignIn(false);
+          navigate(TAB_ROOTS.add);
+        }
         return null;
       }
       if (data.requiresVerification || response.ok) {
@@ -1398,6 +1461,31 @@ function App() {
       />
     ) : route.name === "add" ? (
       // Add (DESIGN.md 4.5): a root screen like the other tabs, with the queue below (4.4).
+      !user ? (
+        // Signed out (a shared link or /add opened directly): adding needs a verified account.
+        <div className="add-screen ui-root">
+          <LargeTitleHeader title="Add" />
+          <EmptyStateV2
+            icon="lock"
+            title="Sign in to add recipes"
+            message={
+              instagramLink
+                ? "Your link is kept here. Sign in or create an account, verify your email, and add it."
+                : "Adding a recipe needs an account with a verified email."
+            }
+            actions={
+              <>
+                <Button block onClick={() => askToSignInForAdd("login")}>
+                  Sign in
+                </Button>
+                <Button kind="tinted" block onClick={() => askToSignInForAdd("register")}>
+                  Create account
+                </Button>
+              </>
+            }
+          />
+        </div>
+      ) : (
       <div className="add-screen ui-root">
         <LargeTitleHeader title="Add" />
         <PullToRefresh onRefresh={refreshQueue} />
@@ -1447,7 +1535,7 @@ function App() {
               </Button>
             </div>
           </form>
-        ) : user ? (
+        ) : (
           <form onSubmit={handleTextSubmit} noValidate>
             <Section
               footer={
@@ -1476,29 +1564,6 @@ function App() {
               </Button>
             </div>
           </form>
-        ) : (
-          <EmptyStateV2
-            icon="lock"
-            title="Sign in to type a recipe"
-            message="Creating a recipe from your own text needs an account."
-            actions={
-              <>
-                <Button
-                  block
-                  onClick={() => setAuthMode("login")}
-                >
-                  Sign in
-                </Button>
-                <Button
-                  kind="tinted"
-                  block
-                  onClick={() => setAuthMode("register")}
-                >
-                  Create account
-                </Button>
-              </>
-            }
-          />
         )}
 
         <p className="add-sheet-status" role="status">
@@ -1528,6 +1593,7 @@ function App() {
           }
         />
       </div>
+      )
     ) : route.name === "you" ? (
       <YouScreen
         user={user}
@@ -1748,6 +1814,11 @@ function App() {
             current={nav.tab}
             onSelect={(id, event) => {
               event.preventDefault();
+              // Signed out, + goes to Sign In first; Add opens after signing in (DESIGN.md 4.5).
+              if (id === "add" && !user && nav.tab !== "add") {
+                askToSignInForAdd();
+                return;
+              }
               nav.selectTab(id as TabId);
             }}
             tabs={TAB_ITEMS.map((item) => ({
@@ -1766,7 +1837,10 @@ function App() {
           verifyEmail={verifyEmail}
           resetEmail={resetEmail}
           onView={setAuthMode}
-          onClose={() => setAuthMode(null)}
+          onClose={() => {
+            setAuthMode(null);
+            setAddAfterSignIn(false);
+          }}
           onSignIn={(email, password) => signIn(email, password)}
           onRegister={register}
           onVerify={verifyCode}

@@ -130,6 +130,29 @@ function extractUserId(request) {
   return extractUser(request)?.sub ?? null;
 }
 
+/**
+ * Adding a recipe (link, typed text, retry, manual entry) needs a signed-in
+ * account with a verified email. Returns the user id, or null after answering
+ * 401 (not signed in) or 403 with requiresVerification (email not verified yet).
+ */
+function requireRecipeAuthor(request, response, store) {
+  const userId = extractUserId(request);
+  const user = userId ? store.getUserById(userId) : null;
+  if (!user) {
+    jsonResponse(response, 401, { error: "Sign in to add a recipe." });
+    return null;
+  }
+  if (!user.emailVerified) {
+    jsonResponse(response, 403, {
+      error: "Verify your email to add a recipe.",
+      requiresVerification: true,
+      email: user.email,
+    });
+    return null;
+  }
+  return userId;
+}
+
 function isAdminRequest(request) {
   const admin = adminEmail();
   return Boolean(admin) && extractUser(request)?.email?.trim().toLowerCase() === admin;
@@ -756,8 +779,9 @@ export function createServer({
       checkSameOrigin(request);
       const body = await readJson(request);
       const url = canonicalizeInstagramUrl(body?.url);
+      const userId = requireRecipeAuthor(request, response, store);
+      if (!userId) return;
       console.log(`[import] URL: ${url}`);
-      const userId = extractUserId(request);
 
       // Check if recipe already exists
       const existing = store.getBySource(url, userId, isAdminRequest(request));
@@ -827,8 +851,8 @@ export function createServer({
     const retryMatch = pathname.match(/^\/api\/recipes\/import\/retry\/([^/]+)$/);
     if (retryMatch && request.method === "POST") {
       checkSameOrigin(request);
-      const userId = extractUserId(request);
-      if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
+      const userId = requireRecipeAuthor(request, response, store);
+      if (!userId) return;
       const result = store.retryExtractionJob(retryMatch[1], userId);
       if (result.error === "NOT_FOUND") return jsonResponse(response, 404, { error: "Job not found." });
       if (result.error === "NOT_FAILED") return jsonResponse(response, 409, { error: "This job did not fail." });
@@ -840,8 +864,8 @@ export function createServer({
     // Queue pasted recipe text for AI normalization, like a link import.
     if (pathname === "/api/recipes/import/text" && request.method === "POST") {
       checkSameOrigin(request);
-      const userId = extractUserId(request);
-      if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
+      const userId = requireRecipeAuthor(request, response, store);
+      if (!userId) return;
 
       const body = await readJson(request, MAX_TEXT_REQUEST_BYTES);
       const text = typeof body?.text === "string" ? body.text.trim() : "";
@@ -916,8 +940,8 @@ export function createServer({
     // Save a manually entered recipe for a failed job, attaching its link.
     if (pathname === "/api/recipes/manual" && request.method === "POST") {
       checkSameOrigin(request);
-      const userId = extractUserId(request);
-      if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
+      const userId = requireRecipeAuthor(request, response, store);
+      if (!userId) return;
 
       const body = await readJson(request);
       const jobId = body?.jobId ? String(body.jobId) : "";

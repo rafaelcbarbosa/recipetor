@@ -40,6 +40,20 @@ function createTestStore() {
   };
 }
 
+/** Adding a recipe needs a verified account: register, verify and sign in, returning request headers. */
+async function verifiedHeaders(baseUrl, store, email) {
+  store.createUser(email, "secret1");
+  store.verifyEmailCode(email, "123456");
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: baseUrl },
+    body: JSON.stringify({ email, password: "secret1" }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = await login.json();
+  return { "Content-Type": "application/json", Origin: baseUrl, Authorization: `Bearer ${token}` };
+}
+
 test("migrates an older database schema on startup", () => {
   const directory = mkdtempSync(join(tmpdir(), "recipetor-old-schema-"));
   const databasePath = join(directory, "old.sqlite");
@@ -179,9 +193,10 @@ test("imports via the API, returns saved recipes, and avoids repeated extractor 
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
+    const headers = await verifiedHeaders(baseUrl, store, "importer@example.com");
     const first = await fetch(`${baseUrl}/api/recipes/import`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: baseUrl },
+      headers,
       body: JSON.stringify({ url: "https://instagram.com/p/ONE/?igsh=abc" }),
     });
     const firstBody = await first.json();
@@ -203,14 +218,14 @@ test("imports via the API, returns saved recipes, and avoids repeated extractor 
     assert.ok(job.recipeId);
     const recipeId = job.recipeId;
 
-    const recipeRes = await fetch(`${baseUrl}/api/recipes/${recipeId}`);
+    const recipeRes = await fetch(`${baseUrl}/api/recipes/${recipeId}`, { headers });
     const recipeBody = await recipeRes.json();
     assert.equal(recipeBody.recipe.title, recipe.title);
 
     // Second import of same URL should find the existing recipe
     const second = await fetch(`${baseUrl}/api/recipes/import`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: baseUrl },
+      headers,
       body: JSON.stringify({ url: "https://www.instagram.com/p/ONE/" }),
     });
     const secondBody = await second.json();
@@ -219,7 +234,7 @@ test("imports via the API, returns saved recipes, and avoids repeated extractor 
     assert.equal(secondBody.recipe.id, recipeId);
     assert.equal(secondBody.duplicate, true);
 
-    const listResponse = await fetch(`${baseUrl}/api/recipes`);
+    const listResponse = await fetch(`${baseUrl}/api/recipes`, { headers });
     const listBody = await listResponse.json();
     assert.equal(listBody.recipes.length, 1);
   } finally {
@@ -245,7 +260,7 @@ test("returns the extraction failure reason from the import API", async () => {
   try {
     const response = await fetch(`${baseUrl}/api/recipes/import`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: baseUrl },
+      headers: await verifiedHeaders(baseUrl, store, "timeout@example.com"),
       body: JSON.stringify({ url: "https://instagram.com/p/timeout" }),
     });
     const body = await response.json();

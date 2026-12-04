@@ -184,7 +184,7 @@ This is the app's only navigation on root screens: every top-level destination a
 - Tabs, in order:
   1. **Library** (book-open).
   2. **Discover** (compass).
-  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is a normal tab: it switches to the Add screen (4.5) and shows the selected lens and `--tint` label like the others (the capsule stays orange). `aria-label="Add recipe"`.
+  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is a normal tab: it switches to the Add screen (4.5) and shows the selected lens and `--tint` label like the others (the capsule stays orange). `aria-label="Add recipe"`. Signed out, it opens the Sign In sheet (4.7) instead and stays on the current tab; after signing in, Add opens.
   4. **Classes** (users). Red badge: pending join requests in classes you admin.
   5. **You** (circle-user). Red badge: unread notifications.
 - Badges sit top-right of the icon (top 3, left 50% + 5), per 3.2.
@@ -376,6 +376,8 @@ The queue has no screen of its own. These sections sit on the Add tab (4.5) unde
 
 A root screen like the other tabs (3.2): no sheet, no close button, tab bar visible with Add selected. Reached from the Add tab or the Library queue status card (3.14).
 
+**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons open Sign In (4.7), with the toast "Sign in to add a recipe."; Create an account leads through the email code, then Sign In, and Add opens once signed in. Closing the sheet cancels that. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). The server enforces the same rule: 401 when signed out, 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
+
 - **Large Title:** "Add".
 - **Segmented** (12 below the title): **From link | Type freely**.
 - **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", no autocorrect or capitals, no Paste button: people paste with the system menu). It accepts the link as phones copy it: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), and on `m.instagram.com` or `instagr.am`. Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
@@ -517,9 +519,9 @@ The service worker caches the shell and recently opened recipes. When offline, s
 - **Completed jobs:** never shown in the queue. The new recipe is inserted into the Library without a refresh, and a toast announces it.
 - **Extractor offline:** new links and pasted text are always queued (unless already processed or already queued). While the extractor is unavailable, jobs stay pending with the status "Waiting for the recipe extractor" and are not failed; a job interrupted because the extractor dropped goes back to the front of the queue. The queue rechecks every 30 seconds, and starts at once when a health check or a new submission finds the extractor back.
 - **Failures:** visible for 24 hours, deduplicated by link, then hidden. A failure row disappears immediately once its link has a recipe (manual entry or a successful retry).
-- **Already failed link:** alert "Link already tried" / "This link was tried before but it was not possible to extract the recipe." with **Try again** (Filled) and **Cancel** (Gray). Signed-out users see **Sign in to try again**; signing in and retrying registers them as a watcher first. Try again queues a new job; Cancel clears the field and shows the toast "Request cancelled".
-- **Already processed link:** opens the recipe; signed-in users get it favorited and added to history; signed-out users just get the recipe.
-- **Auto-favorite:** a signed-in user's imported, joined, manual or already-saved recipe is favorited immediately. Signed-out imports are saved to the shared library without a favorite.
+- **Already failed link:** alert "Link already tried" / "This link was tried before but it was not possible to extract the recipe." with **Try again** (Filled) and **Cancel** (Gray). Signed-out users see **Sign in to try again**; signing in and retrying registers them as a watcher first. (Signed out, Add shows its gate, so this only happens when a session ends.) Try again queues a new job; Cancel clears the field and shows the toast "Request cancelled".
+- **Already processed link:** opens the recipe, favorited and added to history.
+- **Auto-favorite:** an imported, joined, manual or already-saved recipe is favorited immediately for the user who added it. There are no signed-out imports (4.5).
 - **Manual save:** creates the recipe, attaches the failed link as a source, links the failed job to it, favorites it and adds it to history for the entrant and every watcher, closes the sheet, opens the recipe, and removes the failure row.
 - **Deletion:** the site admin may delete any recipe; the original loader may delete their own. Legacy recipes with no loader can only be deleted by the admin.
 - **Editing:** signed-in users only. Saving PATCHes the recipe, then uploads the image if one was picked. A link already used by another recipe is rejected with a clear message.
@@ -570,5 +572,6 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
+- Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + opens Sign In, then Add (see 3.2, 4.5, 6.1).
 - Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.
