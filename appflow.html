@@ -42,9 +42,9 @@
         <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
           <desc id="flow-desc">
             All navigation is one bottom tab bar: Library (the hub), Discover, Add, Classes and You; root screens have no top bar.
-            The center Add tab needs an account with a verified email: signed out, it opens sign in first, then Add. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
+            The center Add tab needs an account with a verified email: signed out, it opens sign in first, then Add. Sharing a post from Instagram (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
             your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
-            Add tab. The You tab holds the profile, notifications, history, privacy, admin reports and sign out; sign in and create
+            Add tab. The You tab holds the profile, notifications, history, the Share from Instagram guide, privacy, admin reports and sign out; sign in and create
             account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, servings, cook mode, rate. The
             Classes tab: join with a code or create a class (rows under the list), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
             /telemetry, which the app does not link to.
@@ -63,7 +63,7 @@
           <ul>
             <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>; queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar, status-bar fade and build label in <code>src/ui/Nav.tsx</code>; build commit from <code>vite.config.ts</code></li>
-            <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
+            <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; Share from Instagram guide in <code>src/features/ShareSetupScreen.tsx</code> (share target in <code>public/manifest.webmanifest</code>, <code>/share</code> handled at the top of <code>src/App.tsx</code>); sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
@@ -151,12 +151,12 @@
         // Entry and hub
         { id: "open", x: 0, y: 270, w: 200, h: 64, text: "Open the app (installable PWA)" },
         { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library tab" },
-        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: profile, notifications, history, privacy, admin reports (admin), sign out, delete (password); sign in sheet" },
+        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: profile, notifications, history, share from Instagram, privacy, admin reports (admin), sign out, delete; sign in sheet" },
         { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links open a class invite (/join/…) or a public recipe (/r/…) full screen, outside the tabs; back returns to the Library." },
         { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
 
         // Add a recipe
-        { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab 🔒 verified email: tab bar, status card or share" },
+        { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab 🔒 verified email: tab bar, status card or Instagram share" },
         { id: "pasteLink", x: 534, y: 24, w: 150, h: 56, text: "Paste an Instagram link" },
         { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Type the recipe freely" },
         { id: "seen", x: 748, y: 82, w: 150, h: 100, kind: "decision", text: "Seen before?" },

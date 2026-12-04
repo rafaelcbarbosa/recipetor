@@ -16,6 +16,7 @@ export function YouScreen({
   onOpenNotifications,
   onOpenHistory,
   onOpenPrivacy,
+  onOpenShareSetup,
   onOpenAdminReports,
   onSignOut,
   onDeleteAccount,
@@ -28,6 +29,7 @@ export function YouScreen({
   onOpenNotifications: () => void;
   onOpenHistory: () => void;
   onOpenPrivacy: () => void;
+  onOpenShareSetup: () => void;
   onOpenAdminReports: () => void;
   onSignOut: () => void;
   /** Opens the password confirmation, after the alert here. */
@@ -75,6 +77,7 @@ export function YouScreen({
             </Button>
           </ButtonStack>
           <Section>
+            <Row icon="share" title="Share from Instagram" chevron onClick={onOpenShareSetup} />
             <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
           </Section>
         </div>
@@ -108,6 +111,7 @@ export function YouScreen({
           onClick={onOpenNotifications}
         />
         <Row icon="clock" title="History" chevron onClick={onOpenHistory} />
+        <Row icon="share" title="Share from Instagram" chevron onClick={onOpenShareSetup} />
         <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (

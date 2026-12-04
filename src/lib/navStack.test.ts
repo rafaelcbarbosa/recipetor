@@ -40,7 +40,7 @@ test("tapping the active tab pops to its root, then reports nothing to do", () =
 });
 
 test("You holds Notifications, History and Admin reports (DESIGN.md 2.2)", () => {
-  for (const path of ["/notifications", "/history", "/admin/reports"]) {
+  for (const path of ["/notifications", "/history", "/admin/reports", "/share-setup"]) {
     const s = initialNav(path);
     assert.equal(s.tab, "you");
     assert.deepEqual(s.stacks.you, ["/you", path]);

@@ -16,6 +16,7 @@ export type Route =
   | { name: "history" }
   | { name: "notifications" }
   | { name: "adminReports" }
+  | { name: "shareSetup" }
   | { name: "privacy" }
   | { name: "notFound" };
 
@@ -45,6 +46,7 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/history") return { name: "history" };
   if (pathname === "/notifications") return { name: "notifications" };
   if (pathname === "/admin/reports") return { name: "adminReports" };
+  if (pathname === "/share-setup") return { name: "shareSetup" };
   if (pathname === "/privacy") return { name: "privacy" };
   const classMatch = pathname.match(/^\/classes\/([^/]+)\/?$/);
   if (classMatch) return { name: "class", id: decodeURIComponent(classMatch[1]) };
@@ -73,6 +75,7 @@ function homeTab(path: string): TabId | null {
     case "notifications":
     case "history":
     case "adminReports":
+    case "shareSetup":
       return "you";
     default:
       return null;

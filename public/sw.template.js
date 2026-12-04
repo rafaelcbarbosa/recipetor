@@ -99,7 +99,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          // Shared links (/share?url=…) are one-off pages: don't keep a copy of each.
+          if (response.ok && url.pathname !== "/share") {
             const copy = response.clone();
             void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }

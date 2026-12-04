@@ -3588,12 +3588,37 @@ a.ui-row.recipe-source {
 }
 
 .reading p,
-.reading ul {
+.reading ul,
+.reading ol {
   margin: 0 0 8px;
 }
 
-.reading ul {
+.reading ul,
+.reading ol {
   padding-left: 20px;
+}
+
+.reading li + li {
+  margin-top: 6px;
+}
+
+/* Share from Instagram (DESIGN.md 4.19) */
+.share-setup-mode {
+  padding: 8px 16px 0;
+}
+
+.share-setup-address {
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-field);
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-footnote);
+  overflow-wrap: anywhere;
+}
+
+.add-share-tip {
+  margin: -8px 0 24px;
 }
 
 .reading-note {

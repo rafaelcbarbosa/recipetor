@@ -20,6 +20,7 @@ import {
   Button,
   isModalOpen,
   MultilineRow,
+  Row,
   ConnectionBanner,
   ChipRow,
   EmptyState as EmptyStateV2,
@@ -45,6 +46,7 @@ import { JoinScreen } from "./features/JoinScreen";
 import { NotificationsScreen } from "./features/NotificationsScreen";
 import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
+import { ShareSetupScreen } from "./features/ShareSetupScreen";
 import { CookModeOverlay, VisibilitySheet } from "./features/RecipeTools";
 import {
   pluralize,
@@ -193,6 +195,8 @@ function App() {
   } | null>(null);
 
   const [instagramLink, setInstagramLink] = useState(SHARED_LINK ?? "");
+  /** A link shared from Instagram goes straight into the queue once Add is open and signed in (DESIGN.md 4.5). */
+  const sharedLinkPending = useRef(Boolean(SHARED_LINK));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [editSheet, setEditSheet] = useState<Recipe | null>(null);
@@ -1118,9 +1122,20 @@ function App() {
     void refreshQueue();
   }
 
+  useEffect(() => {
+    if (!sharedLinkPending.current || !user || route.name !== "add") return;
+    sharedLinkPending.current = false;
+    if (instagramLink) void importLink(instagramLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, route.name]);
+
   async function handleImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const checked = checkImportLink(instagramLink);
+    await importLink(instagramLink);
+  }
+
+  async function importLink(link: string) {
+    const checked = checkImportLink(link);
     if ("error" in checked) {
       setAddError(checked.error);
       return;
@@ -1534,6 +1549,11 @@ function App() {
                 Add to queue
               </Button>
             </div>
+            <div className="add-share-tip">
+              <Section>
+                <Row icon="share" title="Share from Instagram" chevron onClick={() => navigate("/share-setup")} />
+              </Section>
+            </div>
           </form>
         ) : (
           <form onSubmit={handleTextSubmit} noValidate>
@@ -1603,6 +1623,7 @@ function App() {
         onOpenNotifications={() => navigate("/notifications")}
         onOpenHistory={() => navigate("/history")}
         onOpenPrivacy={() => navigate("/privacy")}
+        onOpenShareSetup={() => navigate("/share-setup")}
         onOpenAdminReports={() => navigate("/admin/reports")}
         onSignOut={handleLogout}
         onDeleteAccount={() => setAuthMode("delete")}
@@ -1633,6 +1654,8 @@ function App() {
         onBack={() => nav.back()}
         onOpenRecipe={(id) => navigate(`/r/${id}`)}
       />
+    ) : route.name === "shareSetup" ? (
+      <ShareSetupScreen onBack={() => nav.back()} />
     ) : route.name === "privacy" ? (
       <PrivacyScreen onBack={() => nav.back()} />
     ) : route.name === "notFound" ? (

@@ -385,7 +385,8 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
 - Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).
 - Outcomes (rules in 6): new → clear the field and stay on Add; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → stay and scroll to that job (you become a watcher); already saved → push the recipe; already failed → alert "Link already tried".
-- The PWA's share target (`share_target` in the manifest, where the OS supports it) opens the Add tab with the link pre-filled.
+- Under **Add to queue** (From link only), 24 above the status line: a group with one row **Share from Instagram** (`share` tile, chevron) that pushes the guide (4.19).
+- **Sharing from Instagram:** the PWA's share target (`share_target` in the manifest, Android) and the iPhone shortcut both open `/share?url=…`, which becomes the Add tab with the link filled in. Signed in, the link is added to the queue at once, with the usual outcomes; signed out, the gate keeps the link and it is added as soon as the person signs in. The service worker doesn't cache `/share` pages.
 
 ### 4.6 Manual entry and Edit recipe (sheet, large)
 
@@ -409,7 +410,7 @@ Replaces the v2.0 Account sheet.
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart:
   1. Profile row: avatar 60 (initial on `--tint-soft` / `--tint-text`, Title 2 700) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
-  2. **Notifications** (with the red unread badge before the chevron), **History**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `lock`. Separators start at 58.
+  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share from Instagram** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share from Instagram** and **Privacy**.
   3. **Admin reports** (`flag`), admin only.
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
@@ -471,6 +472,13 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 ### 4.18 Telemetry (`/telemetry`)
 
 An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
+
+### 4.19 Share from Instagram (`/share-setup`, pushed from You or Add)
+
+Reading screen (as 4.15), inline title "Share from Instagram", with a Segmented **iPhone | Android** under the bar (set from the device; tablist role). Numbered steps (Callout, 6 between items) under Title 3 headings; notes in `--label-2`.
+
+- **Android:** Install the app (Chrome, ⋮ → Add to Home screen → Install), Share a post (Instagram Share → Share to… → Recipetor; the link goes straight into the queue), and "Recipetor isn't in the list?" (only installed apps appear; reinstall if it was installed before sharing existed).
+- **iPhone:** web apps can't appear in the iPhone share sheet, so the screen explains an Apple Shortcut, **Add to Recipetor**: Show in Share Sheet (URLs and Text) → **URL Encode** (Shortcut Input) → **URL** (`<origin>/share?url=` + URL Encoded Text) → **Open URLs**. The address is shown in a monospace box (`--surface`, radius `--r-field`) with a Tinted **Copy address** button that reads "Copied" for 2 s. Then: Share a post (Instagram Share → Share to… → Add to Recipetor). Note: it opens in Safari, which keeps its own sign-in, separate from the Home Screen app.
 
 ---
 
@@ -572,6 +580,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
+- Resolved 2026-12-04: sharing from Instagram adds the link to the queue at once; Android uses the share target, iPhone an Apple Shortcut explained in Share from Instagram (see 4.5, 4.7, 4.19).
 - Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + opens Sign In, then Add (see 3.2, 4.5, 6.1).
 - Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.
