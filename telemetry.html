@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>Recipetor · Telemetry</title>
+    <!--
+      Admin telemetry (DESIGN.md 4.18, 6.3). Built with the app's own styles (src/pages/page.ts):
+      a root page with no top bar, inset grouped sections, a sheet for logs and alerts for confirmations.
+    -->
+    <script type="module" src="/src/pages/page.ts"></script>
+  </head>
+  <body>
+    <div class="ui-status-fade" aria-hidden="true"></div>
+    <span class="ui-build-label" title="Build commit"></span>
+
+    <main class="page ui-root">
+      <h1 class="ui-large-title">Telemetry</h1>
+      <p class="page-sub" id="status-line">Admin only · not part of the main app</p>
+
+      <form id="login" class="page-narrow" novalidate>
+        <section class="ui-section">
+          <h2 class="ui-section-header">Admin sign in</h2>
+          <ul class="ui-group">
+            <li class="ui-row-item">
+              <label class="ui-field-row">
+                <span class="ui-field-label">Email</span>
+                <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com" enterkeyhint="next" required />
+              </label>
+            </li>
+            <li class="ui-row-item">
+              <label class="ui-field-row">
+                <span class="ui-field-label">Password</span>
+                <input id="password" type="password" autocomplete="current-password" placeholder="Required" enterkeyhint="go" required />
+              </label>
+            </li>
+          </ul>
+          <p id="login-footer" class="ui-section-footer">Use the Recipetor admin account to view usage and app status.</p>
+        </section>
+        <div class="page-action">
+          <button type="submit" class="ui-btn filled is-block ui-press">Sign in</button>
+        </div>
+      </form>
+
+      <div id="dashboard" hidden>
+        <div class="page-grid">
+          <section class="ui-section"><h2 class="ui-section-header">App</h2><ul class="ui-group" id="stats-app"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Usage</h2><ul class="ui-group" id="stats-usage"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Recipes</h2><ul class="ui-group" id="stats-recipes"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Extraction</h2><ul class="ui-group" id="stats-extraction"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">App loads (14 days)</h2><ul class="ui-group" id="traffic-by-day"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Devices (all loads)</h2><ul class="ui-group" id="traffic-by-device"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Recipes by category</h2><ul class="ui-group" id="by-category"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Recipes by cuisine</h2><ul class="ui-group" id="by-cuisine"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Top users</h2><ul class="ui-group" id="top-users"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Most viewed recipes</h2><ul class="ui-group" id="top-recipes"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Most viewed last 7 days</h2><ul class="ui-group" id="top-recipes-7d"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Top searches (30 days)</h2><ul class="ui-group" id="top-searches"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Most favorited</h2><ul class="ui-group" id="top-favorited"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Registered users</h2><ul class="ui-group" id="registered-users"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Latest recipes added</h2><ul class="ui-group" id="latest-recipes"></ul></section>
+          <section class="ui-section"><h2 class="ui-section-header">Latest accesses</h2><ul class="ui-group" id="latest-access"></ul></section>
+        </div>
+        <div class="page-grid">
+          <section class="ui-section">
+            <h2 class="ui-section-header">Recent extractions</h2>
+            <ul class="ui-group" id="recent-extractions"></ul>
+          </section>
+          <section class="ui-section">
+            <h2 class="ui-section-header">Queue</h2>
+            <ul class="ui-group">
+              <li class="ui-row-item"><button type="button" id="clear-queue" class="ui-row ui-press is-destructive">Clear queue history</button></li>
+            </ul>
+            <p class="ui-section-footer">Deletes completed and failed jobs. Imported recipes are kept.</p>
+          </section>
+        </div>
+        <section class="ui-section page-narrow">
+          <ul class="ui-group">
+            <li class="ui-row-item"><button type="button" id="logout" class="ui-row ui-press is-destructive">Sign out</button></li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <!-- Extraction logs: a large sheet (DESIGN.md 3.8). -->
+    <div id="log-sheet" class="ui-root" hidden>
+      <div class="ui-scrim" data-close aria-hidden="true"></div>
+      <div class="ui-sheet large is-grouped" role="dialog" aria-modal="true" aria-labelledby="log-title">
+        <div class="ui-sheet-head">
+          <span class="ui-grabber" aria-hidden="true"></span>
+          <button type="button" class="ui-toolbar-btn ui-press ui-glass" aria-label="Close" data-close>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+          <h2 id="log-title">Extraction Logs</h2>
+          <span></span>
+        </div>
+        <div class="ui-sheet-body">
+          <p id="log-error" class="page-log-error" hidden></p>
+          <pre id="log-content" class="page-log"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirmations and errors: a centered alert (DESIGN.md 3.10), instead of the browser's dialogs. -->
+    <div id="alert" class="ui-alert-wrap ui-root" hidden>
+      <div class="ui-alert ui-glass" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-message">
+        <h2 id="alert-title"></h2>
+        <p id="alert-message"></p>
+        <div id="alert-actions" class="ui-alert-actions"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/pages/telemetry.js"></script>
+  </body>
+</html>

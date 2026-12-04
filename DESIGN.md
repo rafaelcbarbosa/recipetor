@@ -466,7 +466,7 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 
 ### 4.18 Telemetry (`/telemetry`)
 
-An admin web page, not part of the phone app or this design system (see 6.3). It only reuses the tokens (2.1, 2.2) so it matches.
+An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
 
 ---
 

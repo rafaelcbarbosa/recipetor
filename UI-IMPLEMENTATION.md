@@ -11,7 +11,7 @@ Target: **DESIGN.md v2** (iOS "Liquid Glass" look, approved 2026-11-29). It repl
 - After each step: commit, push to GitHub, wait about 1 minute for the server pull, then check https://recipetor.barbtech.com/ (or http://192.168.1.200:8787/).
 - Report in 5 lines or fewer: what changed, what you checked, what is next. Show only changed code.
 - Mobile-first. Layouts must be fluid from 360 to 440 px wide (design baseline 393 × 852, iPhone 16/17). Check an iPhone-size and a Pixel 9-size (412 × 915) viewport, in light **and** dark mode.
-- App flow: any step that changes screens, routes, tabs, sheets or sign-in gates updates `public/appflow.html` in the same commit (see `CLAUDE.md`).
+- App flow: any step that changes screens, routes, tabs, sheets or sign-in gates updates `appflow.html` in the same commit (see `CLAUDE.md`).
 - No user data collection. The queue API returns shortened links and an `is_mine` flag, never other users' identities.
 - If you need me to install something, tell me the exact command.
 
@@ -74,7 +74,7 @@ Build the components in DESIGN.md section 3 as reusable React components under `
 - Each tab keeps its own stack and scroll position; tapping the active tab pops to root, then scrolls to top. Use real `<a href>` routes (update `src/lib/useRoute.ts`).
 - Push/pop transitions and edge-swipe back (DESIGN.md 2.8, 5.3). Tab bar hidden on pushed and full-screen screens.
 - Move the old entry points: **Add** tab → **+** sheet in the Library toolbar; **Favorites** tab → All | Favorites segment in Library; **Queue** → toolbar button with an active-jobs badge; **Account** → avatar button opening a sheet; **Classes** top-bar button → tab.
-- Update `public/appflow.html` (new tabs, sheets and entry points) and bump "Last reviewed".
+- Update `appflow.html` (new tabs, sheets and entry points) and bump "Last reviewed".
 - Done when: every existing screen is reachable through the new navigation, back gestures work, and /appflow matches.
 
 ### Step 4: Library
@@ -86,7 +86,7 @@ Build the components in DESIGN.md section 3 as reusable React components under `
 - Add sheet per DESIGN.md 4.5: From link | Paste text, Paste button, extractor status footnote, latest-job card, the outcome rules (DESIGN.md 6.1) including the "Link already tried" alert.
 - Manual entry / Edit sheet per DESIGN.md 4.6, with validation errors as red group footers.
 - `share_target` in the manifest opens the Add sheet with the link filled in.
-- Update `public/appflow.html` if any outcome changes.
+- Update `appflow.html` if any outcome changes.
 - Done when: every import outcome (new, already queued, already saved, already failed, manual entry) behaves as in 6.1, and queueing works with the extractor offline.
 
 ### Step 6: Recipe detail and Cook mode
@@ -107,7 +107,7 @@ Build the components in DESIGN.md section 3 as reusable React components under `
 ### Step 9: Discover, Classes and outside-the-tabs screens
 - Discover (4.9), Classes (4.10), Class detail with Cook-Alongs / Gallery / Families / Settings and Presentation (4.11), Notifications (4.12), Public recipe with the bottom banner (4.13), Join (4.14), Not found (4.17).
 - Behaviour follows `DESIGN/Recipetor classroom groups build instructions.md`.
-- Update `public/appflow.html`.
+- Update `appflow.html`.
 - Done when: every route in the DESIGN.md 4 navigation map renders in v2 and /appflow matches.
 
 ### Step 10: PWA shell
@@ -160,6 +160,14 @@ Replaces the 2.1 "+ next to the tab bar":
 - **Build label (3.15):** `vite.config.ts` defines `__COMMIT__` from `git rev-parse --short HEAD`; shown top right on every screen.
 - Removed: the Library Account button, the iOS web-app bottom-row placement (`useWebAppBottomChrome`) and the temporary viewport diagnostics.
 - Opening a recipe from History switches to Library, as opening one from a class does.
+
+## Every page (2026-12-04)
+
+DESIGN.md now applies to every page, not only the app (see CLAUDE.md, "Every page follows DESIGN.md"):
+- **Telemetry** (`telemetry.html`, `src/pages/telemetry.js`): Large Title, no top bar, inset grouped sections in columns on wide screens, form rows for sign in, a large sheet for logs, alerts instead of browser dialogs, status-bar fade and build label.
+- **App flow** (`appflow.html`, `src/pages/appflow.css`): DESIGN.md tokens and text styles (dark mode included), Large Title, fade and build label.
+- Both are Vite pages loading `src/pages/page.ts` (tokens, type, base, shell and component CSS). The base element styles moved from `src/App.css` to `src/styles/base.css` so the pages share them.
+- **Missing public recipe** (`/r/:id`): the server returns the app shell with a 404, so the app's own "This recipe isn't available" screen shows. The plain fallback (no build present) uses the 2.1 colors and no emoji.
 
 ## Not designed yet (do not build until I send the design)
 

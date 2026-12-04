@@ -17,99 +17,18 @@
       sit at x = 320, 534, 748, 962, 1176, 1390 (214 apart), rows 80 apart.
       To change the flow, edit those lists, then update "Last reviewed".
     -->
-    <style>
-      :root {
-        --ink: #000000;
-        --muted: #6C6C70;
-        --canvas: #F2F2F7;
-        --surface: #ffffff;
-        --hairline: #D1D1D6;
-        --lane: #E5E5EA;
-        --tomato: #FF9500;
-        --tomato-action: #C93400;
-        --butter: #FFEED9;
-        --peach: #FFE2BF;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        color: var(--ink);
-        background: var(--canvas);
-        -webkit-font-smoothing: antialiased;
-      }
-      * { box-sizing: border-box; }
-      body { margin: 0; }
-      code { font-size: 13px; background: rgba(41, 37, 31, 0.07); padding: 1px 6px; border-radius: 6px; }
-      .wrap {
-        max-width: 1640px;
-        margin: 0 auto;
-        padding: calc(28px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom));
-      }
-      .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-      .title { display: flex; align-items: center; gap: 12px; }
-      .logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
-      h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; line-height: 1.2; }
-      .lede { margin: 10px 0 2px; font-size: 20px; font-weight: 600; }
-      .sub { margin: 0; color: var(--muted); font-size: 14px; }
-      .key { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; color: var(--muted); }
-      .key span { display: inline-flex; align-items: center; gap: 6px; }
-      .swatch { width: 18px; height: 14px; border-radius: 4px; display: inline-block; }
-      .swatch.screen { background: var(--surface); box-shadow: inset 0 0 0 1px #D1D1D6; }
-      .swatch.sheet { background: var(--butter); }
-      .swatch.hub { background: var(--peach); }
-
-      .board {
-        margin: 20px 0 24px;
-        background: var(--surface);
-        border-radius: 20px;
-        padding: 16px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-      }
-      .board svg { display: block; width: 100%; min-width: 1100px; height: auto; }
-      .lane-rect { fill: var(--lane); }
-      .lane-title { fill: var(--muted); font-size: 15px; font-weight: 600; }
-      .box { stroke: #D1D1D6; stroke-width: 1.5; fill: var(--surface); }
-      .box.sheet { fill: var(--butter); stroke: none; }
-      .box.hub { fill: var(--peach); stroke: none; }
-      .box.decision { stroke: var(--tomato); }
-      .edge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-      .edge.dash { stroke-dasharray: 6 5; }
-      .label {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 4px 10px;
-        font-size: 14px;
-        line-height: 1.3;
-        color: var(--ink);
-      }
-      .label.note { justify-content: flex-start; align-items: flex-start; text-align: left; padding: 0; color: var(--muted); }
-      .label.large { font-size: 28px; font-weight: 700; }
-      .label.strong { font-size: 16px; font-weight: 700; }
-      .label.list { justify-content: flex-start; text-align: left; white-space: pre-line; padding: 8px 16px; line-height: 1.35; }
-
-      .below { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-      .card { background: var(--surface); border-radius: 20px; padding: 16px 20px; }
-      .card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
-      .card ul, .card ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
-      .card ol li { margin-bottom: 6px; }
-      .card-lede { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
-      .card-lede + ol { margin-bottom: 10px; }
-      .section-head { margin: 36px 0 4px; font-size: 20px; font-weight: 600; }
-      .lane-title.machine { fill: var(--ink); }
-    </style>
+    <script type="module" src="/src/pages/page.ts"></script>
+    <link rel="stylesheet" href="/src/pages/appflow.css" />
   </head>
   <body>
+    <div class="ui-status-fade" aria-hidden="true"></div>
+    <span class="ui-build-label" title="Build commit"></span>
     <main class="wrap">
+      <h1 class="ui-large-title">App Flow</h1>
       <div class="head">
         <div>
-          <div class="title">
-            <img class="logo" src="/favicon.svg" alt="" />
-            <h1>Recipetor app flow</h1>
-          </div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-03">2026-12-03</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-04">2026-12-04</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -132,7 +51,7 @@
           </desc>
           <defs>
             <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="#000000" />
+              <path d="M0,0 L10,5 L0,10 z" />
             </marker>
           </defs>
         </svg>
@@ -149,7 +68,7 @@
             <li><b>Cook mode, who can see it:</b> <code>src/features/RecipeTools.tsx</code></li>
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
             <li><b>Discover &amp; reports:</b> <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></li>
-            <li><b>Telemetry:</b> <code>public/telemetry.html</code>, <code>/api/telemetry</code> in <code>server/index.js</code></li>
+            <li><b>Telemetry:</b> <code>telemetry.html</code> (a Vite page styled by <code>src/pages/page.ts</code>), <code>/api/telemetry</code> in <code>server/index.js</code></li>
           </ul>
         </section>
         <section class="card" aria-labelledby="rules-title">
@@ -178,7 +97,7 @@
           </desc>
           <defs>
             <marker id="head-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="#000000" />
+              <path d="M0,0 L10,5 L0,10 z" />
             </marker>
           </defs>
         </svg>

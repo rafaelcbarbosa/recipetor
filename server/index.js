@@ -1245,15 +1245,15 @@ export function createServer({
       return jsonResponse(response, 200, { ok: true, recipeId, action });
     }
 
-    // Telemetry dashboard (admin only, not linked from the main app).
+    // Telemetry dashboard (admin only, not linked from the main app). Built by Vite from telemetry.html.
     if (pathname === "/telemetry" && (request.method === "GET" || request.method === "HEAD")) {
-      const file = [resolve(ROOT, "dist/telemetry.html"), resolve(ROOT, "public/telemetry.html")].find(existsSync);
+      const file = [resolve(ROOT, "dist/telemetry.html")].find(existsSync);
       if (!file) return jsonResponse(response, 404, { error: "Not found." });
       return sendFile(file, request, response);
     }
-    // App flow reference page (public, noindex, not linked from the app).
+    // App flow reference page (public, noindex, not linked from the app). Built by Vite from appflow.html.
     if (pathname === "/appflow" && (request.method === "GET" || request.method === "HEAD")) {
-      const file = [resolve(ROOT, "dist/appflow.html"), resolve(ROOT, "public/appflow.html")].find(existsSync);
+      const file = [resolve(ROOT, "dist/appflow.html")].find(existsSync);
       if (!file) return jsonResponse(response, 404, { error: "Not found." });
       return sendFile(file, request, response);
     }

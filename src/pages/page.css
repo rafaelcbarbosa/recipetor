@@ -1,0 +1,66 @@
+/* Layout for the standalone pages (telemetry, app flow). Components come from src/ui/components.css. */
+
+/* These pages show and hide parts with the hidden attribute; it must win over component display rules. */
+[hidden] {
+  display: none !important;
+}
+
+/* Wide admin pages: the same inset grouped sections, laid out in columns when there is room. */
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.page-sub {
+  margin: -4px 16px 24px;
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: start;
+}
+
+.page-action {
+  margin: -16px 16px 32px;
+}
+
+.page-narrow {
+  max-width: 480px;
+}
+
+/* Rows with a value on the right: tabular figures so columns of numbers line up. */
+.page .ui-row-trailing {
+  font-variant-numeric: tabular-nums;
+}
+
+.page-empty {
+  color: var(--label-2);
+}
+
+/* A bar inside a row (counts by day, device, category): the 3.11 progress bar under the label. */
+.page-bar {
+  margin-top: 6px;
+}
+
+.page-log {
+  margin: 0 16px;
+  padding: 12px 16px;
+  min-height: 120px;
+  overflow: auto;
+  border-radius: var(--r-field);
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-caption1); line-height: var(--lh-caption1);
+}
+
+.page-log-error {
+  margin: 0 16px 12px;
+  color: var(--red);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}

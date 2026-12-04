@@ -5,13 +5,14 @@ alwaysApply: true
 
 - Stack: Vite + TypeScript. Keep it plain web tech so Capacitor can wrap it later.
 - Design: follow the colors, fonts and spacing in DESIGN.md. Do not invent new styles.
+- The design applies to every page, including telemetry (`telemetry.html`), the app flow page (`appflow.html`) and pages the server renders itself. They load the app's own styles through `src/pages/page.ts`. Whenever DESIGN.md changes, update all of them in the same commit and list the pages checked in your report.
 - Mobile-first. Test layouts for iPhone 16/17 and Google Pixel phone screen sizes.
 - Before large refactors, tell me what files you will change.
 - Keep answers short. Show only the changed code.
 - As the human to install whatever you need if you can´t install it yourself on this computer.
 - the app should be always pushed to GITHUB. there is a job on the server that pulls updates every 1 min.
 - you can always test it after the push and pull to the server using the https://recipetor.barbtech.com/ or http://192.168.1.200:8787/
-- App flow: `public/appflow.html` (served at `/appflow`) documents how users move through the app. Every code change that adds, removes or changes a screen, route, tab, sheet/dialog, import outcome, sign-in gate or owner/admin action, or how the extractor works (client, job API, pipeline steps, AI models, hosts/ports, settings), must update that page in the same commit and bump its "Last reviewed" date. If the flow did not change, say "App flow: no change" in your report.
+- App flow: `appflow.html` (repo root, served at `/appflow`) documents how users move through the app. Every code change that adds, removes or changes a screen, route, tab, sheet/dialog, import outcome, sign-in gate or owner/admin action, or how the extractor works (client, job API, pipeline steps, AI models, hosts/ports, settings), must update that page in the same commit and bump its "Last reviewed" date. If the flow did not change, say "App flow: no change" in your report.
 
 The App
 - this is an app to store recipes

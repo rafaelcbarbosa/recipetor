@@ -1,0 +1,92 @@
+/* App flow page (appflow.html). */
+/* Page parts use the app's tokens and text styles (src/pages/page.ts), so the page follows DESIGN.md,
+   dark mode included. Sizes inside the diagrams are in diagram units: the drawing scales to fit. */
+.wrap {
+  max-width: 1640px;
+  margin: 0 auto;
+  padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+}
+.wrap > .ui-large-title { padding-inline: 0; }
+code {
+  padding: 1px 6px;
+  border-radius: var(--r-tile);
+  background: var(--fill);
+  font-size: var(--fs-footnote);
+}
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.lede {
+  margin: 0 0 2px;
+  font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600;
+}
+.sub {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+.key {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--label-2);
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 18px; height: 14px; border-radius: var(--r-tile); display: inline-block; }
+.swatch.screen { background: var(--surface); box-shadow: inset 0 0 0 1px var(--separator); }
+.swatch.sheet { background: var(--tint-soft); }
+.swatch.hub { background: var(--tint-text); }
+
+.board {
+  margin: 20px 0 24px;
+  background: var(--surface);
+  border-radius: var(--r-group);
+  padding: 16px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.board svg { display: block; width: 100%; min-width: 1100px; height: auto; color: var(--label); }
+.board marker path { fill: var(--label); }
+.lane-rect { fill: var(--fill); }
+.lane-title { fill: var(--label-2); font-size: 15px; font-weight: 600; }
+.box { stroke: var(--separator); stroke-width: 1.5; fill: var(--surface); }
+.box.sheet { fill: var(--tint-soft); stroke: none; }
+.box.hub { fill: var(--tint-text); stroke: none; }
+.box.decision { stroke: var(--tint); }
+.edge { fill: none; stroke: var(--label); stroke-width: 1.5; }
+.edge.dash { stroke-dasharray: 6 5; }
+.label {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 10px;
+  font-size: 14px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--label);
+}
+.label.note { justify-content: flex-start; align-items: flex-start; text-align: left; padding: 0; color: var(--label-2); }
+.label.large { font-size: 28px; font-weight: 700; color: var(--on-tint); }
+.label.strong { font-size: 16px; font-weight: 700; }
+.label.list { justify-content: flex-start; text-align: left; white-space: pre-line; padding: 8px 16px; line-height: 1.35; }
+
+.below { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.card { background: var(--surface); border-radius: var(--r-group); padding: 16px 20px; }
+.card h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600;
+}
+.card ul, .card ol {
+  margin: 0; padding-left: 20px;
+  font-size: var(--fs-subhead); line-height: var(--lh-callout); letter-spacing: var(--ls-subhead);
+}
+.card ol li { margin-bottom: 6px; }
+.card-lede {
+  margin: 0 0 10px;
+  font-size: var(--fs-subhead); line-height: var(--lh-callout); letter-spacing: var(--ls-subhead);
+}
+.card-lede + ol { margin-bottom: 10px; }
+.section-head {
+  margin: 36px 0 4px;
+  font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600;
+}
+.lane-title.machine { fill: var(--label); }

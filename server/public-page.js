@@ -59,21 +59,35 @@ function sendHtml(response, status, html) {
   return true;
 }
 
+/**
+ * Fallback for a missing public recipe when the app shell isn't built. Normally the shell is served
+ * with a 404 and the app shows its own "This recipe isn't available" screen (DESIGN.md 4.13).
+ * Colors are the DESIGN.md 2.1 tokens, light and dark.
+ */
 function notFoundPage(origin) {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>Recipe not found · Recipetor</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #F2F2F7; --label: #000000; --label-2: #6C6C70; --tint-text: #C93400; --on-tint: #FFFFFF; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #000000; --label: #FFFFFF; --label-2: #AEAEB2; --tint-text: #FF9F0A; --on-tint: #000000; } }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--label);
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; text-align: center; }
+      h1 { margin: 0 0 8px; font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; }
+      p { margin: 0 0 20px; color: var(--label-2); font-size: 0.9375rem; line-height: 1.25rem; }
+      a { display: inline-flex; align-items: center; min-height: 50px; padding: 0 20px; border-radius: 999px; background: var(--tint-text);
+        color: var(--on-tint); font-weight: 600; text-decoration: none; }
+    </style>
   </head>
-  <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f3ec;color:#29251f;font-family:system-ui,sans-serif;text-align:center;padding:24px">
+  <body>
     <main>
-      <p style="font-size:44px;margin:0 0 8px">🥄</p>
-      <h1 style="font-size:22px;margin:0 0 8px">This recipe isn't available</h1>
-      <p style="color:#6b635a;margin:0 0 20px">It may have been made private, or the link is wrong.</p>
-      <a href="${escapeHtml(origin)}/" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#29251f;color:#fff;text-decoration:none">Open Recipetor</a>
+      <h1>This recipe isn’t available</h1>
+      <p>It may have been made private, or the link is wrong.</p>
+      <a href="${escapeHtml(origin)}/">Open Recipetor</a>
     </main>
   </body>
 </html>`;
@@ -95,7 +109,19 @@ export function createPublicPageHandler({ store, distDir, now = () => Date.now()
       const html = shell();
       const recipe = store.public.getPublicRecipe(recipeMatch[1]);
       if (!recipe) {
-        return sendHtml(response, 404, notFoundPage(publicOrigin(request)));
+        if (!html) return sendHtml(response, 404, notFoundPage(publicOrigin(request)));
+        // The app renders its own "not available" screen, in the current design.
+        return sendHtml(
+          response,
+          404,
+          withMeta(html, {
+            title: "Recipe not found · Recipetor",
+            description: "This recipe isn't available.",
+            image: null,
+            url: `${publicOrigin(request)}${pathname}`,
+            noindex: true,
+          }),
+        );
       }
       if (!html) return false;
       const origin = publicOrigin(request);
