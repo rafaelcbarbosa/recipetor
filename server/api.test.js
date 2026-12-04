@@ -1099,7 +1099,7 @@ test("serves the app flow reference page without sign-in", async () => {
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("cache-control"), "no-cache");
     const html = await page.text();
-    assert.match(html, /Recipetor app flow/);
+    assert.match(html, /<title>Recipetor · App flow<\/title>/);
     assert.match(html, /noindex/);
   } finally {
     await stopServer(server);
@@ -1132,7 +1132,7 @@ test("serves the telemetry page and data only to the admin account", async () =>
   try {
     const page = await fetch(`${baseUrl}/telemetry`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /Recipetor telemetry/);
+    assert.match(await page.text(), /<title>Recipetor · Telemetry<\/title>/);
 
     const anonymous = await request(baseUrl, "/api/telemetry");
     assert.equal(anonymous.status, 401);
