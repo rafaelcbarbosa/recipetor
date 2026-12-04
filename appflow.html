@@ -42,7 +42,7 @@
         <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
           <desc id="flow-desc">
             All navigation is one bottom tab bar: Library (the hub), Discover, Add, Classes and You; root screens have no top bar.
-            The center Add tab needs an account with a verified email: signed out, it opens sign in first, then Add. Sharing a post from Instagram (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
+            The center Add tab needs an account with a verified email: signed out, it switches to the You tab to sign in. Sharing a post from Instagram (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
             your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
             Add tab. The You tab holds the profile, notifications, history, the Share from Instagram guide, privacy, admin reports and sign out; sign in and create
             account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, servings, cook mode, rate. The
@@ -75,7 +75,7 @@
           <h2 id="rules-title">Always true</h2>
           <ul>
             <li>Each tab keeps its own back stack. Tapping the active tab goes back to its top; back (the button, the browser, Android, or an edge swipe in the installed app) steps back within the tab. The tab bar hides on pushed screens, in sheets and in cook mode.</li>
-            <li>Signed-out people can browse and cook; sign-in is asked for only at a 🔒 step. Adding a recipe needs a verified email: signed out, + opens sign in (create account goes through the email code), then Add; the server answers 401 or 403 <code>requiresVerification</code> otherwise.</li>
+            <li>Signed-out people can browse and cook; sign-in is asked for only at a 🔒 step. Adding a recipe needs a verified email: signed out, + switches to the You tab to sign in (create account goes through the email code); the server answers 401 or 403 <code>requiresVerification</code> otherwise.</li>
             <li>New links and text are always queued, even when the extractor is offline: jobs wait as “Waiting for the recipe extractor” and resume when it’s back, instead of failing.</li>
             <li>An imported, joined, manual or already-saved recipe is favorited automatically for the person who added it.</li>
             <li>The admin is the account set in <code>RECIPETOR_ADMIN_EMAIL</code>.</li>

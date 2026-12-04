@@ -184,7 +184,7 @@ This is the app's only navigation on root screens: every top-level destination a
 - Tabs, in order:
   1. **Library** (book-open).
   2. **Discover** (compass).
-  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is a normal tab: it switches to the Add screen (4.5) and shows the selected lens and `--tint` label like the others (the capsule stays orange). `aria-label="Add recipe"`. Signed out, it opens the Sign In sheet (4.7) instead and stays on the current tab; after signing in, Add opens.
+  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is a normal tab: it switches to the Add screen (4.5) and shows the selected lens and `--tint` label like the others (the capsule stays orange). `aria-label="Add recipe"`. Signed out, it switches to the You tab (4.7) instead, where people sign in, with the toast "Sign in to add a recipe."; no sheet opens.
   4. **Classes** (users). Red badge: pending join requests in classes you admin.
   5. **You** (circle-user). Red badge: unread notifications.
 - Badges sit top-right of the icon (top 3, left 50% + 5), per 3.2.
@@ -376,7 +376,7 @@ The queue has no screen of its own. These sections sit on the Add tab (4.5) unde
 
 A root screen like the other tabs (3.2): no sheet, no close button, tab bar visible with Add selected. Reached from the Add tab or the Library queue status card (3.14).
 
-**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons open Sign In (4.7), with the toast "Sign in to add a recipe."; Create an account leads through the email code, then Sign In, and Add opens once signed in. Closing the sheet cancels that. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). The server enforces the same rule: 401 when signed out, 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
+**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; no sheet opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** opens the Sign In sheet and returns to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
 
 - **Large Title:** "Add".
 - **Segmented** (12 below the title): **From link | Type freely**.
@@ -581,6 +581,6 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
 - Resolved 2026-12-04: sharing from Instagram adds the link to the queue at once; Android uses the share target, iPhone an Apple Shortcut explained in Share from Instagram (see 4.5, 4.7, 4.19).
-- Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + opens Sign In, then Add (see 3.2, 4.5, 6.1).
+- Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + switches to the You tab to sign in (see 3.2, 4.5, 6.1).
 - Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.

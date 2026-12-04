@@ -603,7 +603,7 @@ function App() {
   /** The Add tab, which holds the queue (DESIGN.md 4.4, 4.5). */
   function openAddTab() {
     if (!user) {
-      askToSignInForAdd();
+      sendToYouToAdd();
       return;
     }
     navigate(TAB_ROOTS.add);
@@ -611,6 +611,14 @@ function App() {
   }
 
   /** Adding a recipe needs an account with a verified email: + opens Sign In, then Add. */
+  /** Signed out, + and the Add recipe buttons go to the You tab, where people sign in (DESIGN.md 4.5). */
+  function sendToYouToAdd() {
+    setAddAfterSignIn(false);
+    navigate(TAB_ROOTS.you);
+    setNotice("Sign in to add a recipe.");
+  }
+
+  /** The sign-in buttons on the Add gate (a shared link): Sign In, then back to Add with the link. */
   function askToSignInForAdd(view: AccountView = "login") {
     setAddAfterSignIn(true);
     setAuthMode(view);
@@ -619,11 +627,11 @@ function App() {
 
   /**
    * The server refuses new recipes without a verified account (401 or 403 with requiresVerification).
-   * Sends the person to Sign In or to the email code, and reports whether it did.
+   * Sends the person to the You tab to sign in, or to the email code, and reports whether it did.
    */
   function accountNeededToAdd(response: Response, data: { requiresVerification?: boolean; email?: string }): boolean {
     if (response.status === 401) {
-      askToSignInForAdd();
+      sendToYouToAdd();
       return true;
     }
     if (response.status === 403 && data.requiresVerification) {
@@ -1027,7 +1035,7 @@ function App() {
   async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) {
-      askToSignInForAdd();
+      sendToYouToAdd();
       return;
     }
     const text = recipeText.trim();
@@ -1837,9 +1845,9 @@ function App() {
             current={nav.tab}
             onSelect={(id, event) => {
               event.preventDefault();
-              // Signed out, + goes to Sign In first; Add opens after signing in (DESIGN.md 4.5).
+              // Signed out, + goes to the You tab to sign in (DESIGN.md 4.5).
               if (id === "add" && !user && nav.tab !== "add") {
-                askToSignInForAdd();
+                sendToYouToAdd();
                 return;
               }
               nav.selectTab(id as TabId);
