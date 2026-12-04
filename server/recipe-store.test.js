@@ -102,6 +102,12 @@ test("canonicalizes public Instagram posts and rejects other hosts", () => {
     canonicalizeInstagramUrl("https://www.instagram.com/reels/ABC123/?igsh=tracking"),
     "https://www.instagram.com/reel/ABC123/",
   );
+  assert.equal(
+    canonicalizeInstagramUrl("https://www.instagram.com/some.cook/reel/ABC123/?igsh=x"),
+    "https://www.instagram.com/reel/ABC123/",
+  );
+  assert.equal(canonicalizeInstagramUrl("https://m.instagram.com/p/ABC123"), "https://www.instagram.com/p/ABC123/");
+  assert.equal(canonicalizeInstagramUrl("https://instagr.am/p/ABC123/"), "https://www.instagram.com/p/ABC123/");
   assert.throws(() => canonicalizeInstagramUrl("https://example.com/reel/ABC123/"), /Instagram/);
   assert.throws(() => canonicalizeInstagramUrl("http://instagram.com/p/ABC123/"), /Instagram/);
   assert.throws(() => canonicalizeInstagramUrl("https://instagram.com/stories/user/123/"), /Instagram/);

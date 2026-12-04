@@ -378,7 +378,7 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 
 - **Large Title:** "Add".
 - **Segmented** (12 below the title): **From link | Type freely**.
-- **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", with a trailing **Paste** Small Gray button that reads the clipboard where allowed). Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
+- **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", no autocorrect or capitals, no Paste button: people paste with the system menu). It accepts the link as phones copy it: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), and on `m.instagram.com` or `instagr.am`. Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
 - **Type freely:** grouped multiline (min-height 200, auto-growing, placeholder "Type the recipe any way you like: name, ingredients, steps…"). Footer: "No need to format it. We'll sort it into ingredients and steps." Filled **Create recipe**.
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
 - Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).

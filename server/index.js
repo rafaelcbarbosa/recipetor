@@ -159,19 +159,22 @@ export function canonicalizeInstagramUrl(input) {
     throw new HttpError(400, "Enter a valid Instagram post or reel link.");
   }
 
+  // Phones share links with the account name first (/name/reel/CODE/) and on
+  // m.instagram.com or instagr.am; all of them name the same post.
+  const post = url.pathname.match(/^\/(?:[A-Za-z0-9._]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/i);
   if (
     url.protocol !== "https:" ||
-    !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase()) ||
+    !["instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am"].includes(url.hostname.toLowerCase()) ||
     url.port ||
-    !/^\/(?:p|reels?|tv)\/[A-Za-z0-9_-]+\/?$/i.test(url.pathname)
+    !post
   ) {
     throw new HttpError(400, "Use a public Instagram post or reel link.");
   }
 
   // Instagram's share sheet emits /reels/; normalize it so /reel/ and /reels/
   // links for the same post deduplicate to one job.
-  const pathname = url.pathname.replace(/^\/reels\//i, "/reel/");
-  return `https://www.instagram.com${pathname.replace(/\/?$/, "/")}`;
+  const kind = post[1].toLowerCase() === "reels" ? "reel" : post[1].toLowerCase();
+  return `https://www.instagram.com/${kind}/${post[2]}/`;
 }
 
 // Privacy-safe access metadata: a coarse device class parsed from the

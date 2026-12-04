@@ -2994,10 +2994,6 @@ button.queue-row {
   padding: 4px 16px 16px;
 }
 
-.add-link-row .ui-btn.small {
-  flex: none;
-}
-
 .add-sheet-action {
   margin: -16px 16px 24px;
 }

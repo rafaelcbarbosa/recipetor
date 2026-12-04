@@ -965,17 +965,6 @@ function App() {
     setAddError("");
   }
 
-  const canPaste = typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function";
-  async function pasteLink() {
-    try {
-      const text = await navigator.clipboard.readText();
-      const link = sharedLinkFrom(new URLSearchParams({ text })) || text.trim();
-      setInstagramLink(link);
-      setAddError("");
-    } catch {
-      setAddError("Couldn't read the clipboard. Long-press the field and choose Paste.");
-    }
-  }
 
   function cancelFailedRetry() {
     setFailureDialog(null);
@@ -1436,6 +1425,9 @@ function App() {
                     type="url"
                     inputMode="url"
                     autoComplete="url"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     enterKeyHint="go"
                     aria-label="Instagram link"
                     aria-invalid={Boolean(addError) || undefined}
@@ -1446,11 +1438,6 @@ function App() {
                       setAddError("");
                     }}
                   />
-                  {canPaste && (
-                    <Button kind="gray" small onClick={() => void pasteLink()}>
-                      Paste
-                    </Button>
-                  )}
                 </div>
               </li>
             </Section>

@@ -68,7 +68,16 @@ test("import links must be Instagram posts or reels", () => {
   assert.deepEqual(checkImportLink("https://www.instagram.com/reel/ABC_1/?igsh=x"), {
     url: "https://www.instagram.com/reel/ABC_1/?igsh=x",
   });
-  assert.deepEqual(checkImportLink("instagram.com/p/XYZ"), { url: "https://www.instagram.com/p/XYZ" });
+  assert.deepEqual(checkImportLink("instagram.com/p/XYZ"), { url: "https://www.instagram.com/p/XYZ/" });
+  // As phones copy them: text around the link, the account name in the path, m. and instagr.am hosts.
+  assert.deepEqual(checkImportLink("Watch this reel by @cook https://www.instagram.com/reel/R1/?igsh=abc"), {
+    url: "https://www.instagram.com/reel/R1/?igsh=abc",
+  });
+  assert.deepEqual(checkImportLink("https://www.instagram.com/some.cook/reel/R2/"), {
+    url: "https://www.instagram.com/reel/R2/",
+  });
+  assert.deepEqual(checkImportLink("https://m.instagram.com/reels/R3"), { url: "https://www.instagram.com/reel/R3/" });
+  assert.deepEqual(checkImportLink("https://instagr.am/p/R4/"), { url: "https://www.instagram.com/p/R4/" });
   assert.ok("error" in checkImportLink(""));
   assert.ok("error" in checkImportLink("https://www.instagram.com/someone/"));
   assert.ok("error" in checkImportLink("https://example.com/p/XYZ"));
