@@ -108,14 +108,13 @@
 .ui-tab[aria-current="page"] { background: var(--fill); color: var(--tint-text); }
 .ui-tab[aria-current="page"] svg { color: var(--tint); }
 .ui-tab .ui-badge { top: 3px; right: auto; left: calc(50% + 5px); }
-/* The center Add action: a tinted capsule instead of an icon; never shows the lens. */
+/* The center Add tab: an orange capsule instead of an icon. It shows the lens like any tab; the capsule stays orange. */
 .ui-tab-action {
   display: inline-flex; align-items: center; justify-content: center;
   width: 32px; height: 28px; border-radius: var(--r-capsule);
   background: var(--tint-text); color: var(--on-tint);
 }
-.ui-tab-action svg { stroke-width: 2.2; }
-.ui-tab.is-action:active .ui-tab-action { transform: scale(.97); }
+.ui-tab-action svg, .ui-tab[aria-current="page"] .ui-tab-action svg { stroke-width: 2.2; color: var(--on-tint); }
 .ui-tabbar-spacer { height: calc(62px + max(env(safe-area-inset-bottom), 12px) + 16px); }
 
 /* ---------- 3.3 Inset grouped list ---------- */

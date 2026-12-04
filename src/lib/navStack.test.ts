@@ -65,3 +65,10 @@ test("a shared recipe opened inside a tab is pushed, not outside", () => {
   assert.equal(s.outside, null);
   assert.deepEqual(s.stacks.classes, ["/classes", "/r/9"]);
 });
+
+test("Add is a normal tab (DESIGN.md 4.5)", () => {
+  const s = initialNav("/add");
+  assert.equal(s.tab, "add");
+  assert.equal(currentPath(s), "/add");
+  assert.equal(currentPath(selectTabNav(s, "library")!), "/");
+});

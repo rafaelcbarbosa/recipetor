@@ -42,8 +42,8 @@
         <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
           <desc id="flow-desc">
             All navigation is one bottom tab bar: Library (the hub), Discover, Add, Classes and You; root screens have no top bar.
-            The center Add tab opens the Add sheet over the current tab (link or text, seen-before check, then the queue itself inside
-            the sheet: your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library opens the
+            The center Add tab is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
+            your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
             same sheet. The You tab holds the profile, notifications, history, privacy, admin reports and sign out; sign in and create
             account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, servings, cook mode, rate. The
             Classes tab: join with a code or create a class (rows under the list), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
@@ -61,7 +61,7 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Add sheet, Recipe detail:</b> <code>src/App.tsx</code>; queue sections (Add sheet) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
+            <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>; queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar, status-bar fade and build label in <code>src/ui/Nav.tsx</code>; build commit from <code>vite.config.ts</code></li>
             <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
@@ -107,7 +107,7 @@
         <section class="card" aria-labelledby="offline-title">
           <h2 id="offline-title">Why it says “offline”</h2>
           <p class="card-lede">
-            The Add sheet’s status comes from the app server calling the extractor’s <code>/healthz</code> with a 3-second limit.
+            The Add tab’s status comes from the app server calling the extractor’s <code>/healthz</code> with a 3-second limit.
             “Offline” means that call got no healthy answer. Check in this order:
           </p>
           <ol>
@@ -156,14 +156,14 @@
         { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
 
         // Add a recipe
-        { id: "addTab", x: 320, y: 104, w: 150, h: 56, kind: "sheet", text: "Add sheet: Add tab, status card or share" },
+        { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab: tab bar, status card or share" },
         { id: "pasteLink", x: 534, y: 24, w: 150, h: 56, text: "Paste an Instagram link" },
-        { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Paste recipe text 🔒" },
+        { id: "pasteText", x: 534, y: 184, w: 150, h: 56, text: "Type the recipe freely 🔒" },
         { id: "seen", x: 748, y: 82, w: 150, h: 100, kind: "decision", text: "Seen before?" },
         { id: "isNew", x: 962, y: 24, w: 150, h: 56, text: "New: Your recipe · queued: scroll to it" },
         { id: "isSaved", x: 962, y: 104, w: 150, h: 56, text: "Already saved: opens it, adds ♥" },
         { id: "isFailed", x: 962, y: 184, w: 150, h: 56, kind: "sheet", text: "Failed before: “Link already tried”" },
-        { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue in the Add sheet: position & progress" },
+        { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue on the Add tab: position & progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
         { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
         { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually 🔒" },

@@ -92,17 +92,14 @@ export function PushedNavBar({
   );
 }
 
-/**
- * A tab, or (with `onAction`) the center Add action: it opens a sheet over the current tab,
- * is never a destination and never shows the selected lens.
- */
+/** A tab. With `capsule`, its icon sits in an orange capsule (the center Add tab, DESIGN.md 3.1). */
 export type TabItem = {
   id: string;
   label: string;
   icon: IconName;
-  href?: string;
+  href: string;
   badge?: number;
-  onAction?: () => void;
+  capsule?: boolean;
   /** Accessible name when it differs from the label ("Add recipe"). */
   ariaLabel?: string;
 };
@@ -120,23 +117,6 @@ export function TabBar({
   return (
     <nav className="ui-tabbar ui-glass" aria-label="Tabs">
       {tabs.map((tab) => {
-        if (tab.onAction) {
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className="ui-tab ui-press is-action"
-              aria-label={tab.ariaLabel ?? tab.label}
-              aria-haspopup="dialog"
-              onClick={tab.onAction}
-            >
-              <span className="ui-tab-action" aria-hidden="true">
-                <Icon name={tab.icon} size={20} />
-              </span>
-              {tab.label}
-            </button>
-          );
-        }
         const on = tab.id === current;
         const badge = tab.badge ?? 0;
         return (
@@ -145,10 +125,16 @@ export function TabBar({
             href={tab.href}
             className="ui-tab ui-press"
             aria-current={on ? "page" : undefined}
-            aria-label={badge > 0 ? `${tab.label}, ${badge}` : undefined}
+            aria-label={badge > 0 ? `${tab.ariaLabel ?? tab.label}, ${badge}` : tab.ariaLabel}
             onClick={(event) => onSelect(tab.id, event)}
           >
-            <Icon name={tab.icon} size={24} filled={on} />
+            {tab.capsule ? (
+              <span className="ui-tab-action" aria-hidden="true">
+                <Icon name={tab.icon} size={20} />
+              </span>
+            ) : (
+              <Icon name={tab.icon} size={24} filled={on} />
+            )}
             {tab.label}
             <Badge count={badge} />
           </a>

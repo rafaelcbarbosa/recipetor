@@ -7,6 +7,7 @@
 export type Route =
   | { name: "library" }
   | { name: "discover" }
+  | { name: "add" }
   | { name: "classes" }
   | { name: "class"; id: string }
   | { name: "join"; code: string }
@@ -18,11 +19,12 @@ export type Route =
   | { name: "privacy" }
   | { name: "notFound" };
 
-export type TabId = "library" | "discover" | "classes" | "you";
-export const TABS: readonly TabId[] = ["library", "discover", "classes", "you"];
+export type TabId = "library" | "discover" | "add" | "classes" | "you";
+export const TABS: readonly TabId[] = ["library", "discover", "add", "classes", "you"];
 export const TAB_ROOTS: Readonly<Record<TabId, string>> = {
   library: "/",
   discover: "/discover",
+  add: "/add",
   classes: "/classes",
   you: "/you",
 };
@@ -37,6 +39,7 @@ export type NavState = {
 export function parseRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { name: "library" };
   if (pathname === "/discover") return { name: "discover" };
+  if (pathname === "/add") return { name: "add" };
   if (pathname === "/classes") return { name: "classes" };
   if (pathname === "/you") return { name: "you" };
   if (pathname === "/history") return { name: "history" };
@@ -80,6 +83,7 @@ function freshStacks(): Record<TabId, string[]> {
   return {
     library: [TAB_ROOTS.library],
     discover: [TAB_ROOTS.discover],
+    add: [TAB_ROOTS.add],
     classes: [TAB_ROOTS.classes],
     you: [TAB_ROOTS.you],
   };

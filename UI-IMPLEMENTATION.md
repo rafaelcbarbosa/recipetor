@@ -161,6 +161,12 @@ Replaces the 2.1 "+ next to the tab bar":
 - Removed: the Library Account button, the iOS web-app bottom-row placement (`useWebAppBottomChrome`) and the temporary viewport diagnostics.
 - Opening a recipe from History switches to Library, as opening one from a class does.
 
+## Add as a tab (DESIGN.md 2.2 adjustment, 2026-12-04)
+
+- **Add (4.5)** is a normal tab at `/add`, no longer a sheet: Large Title "Add", From link | **Type freely**, the extractor status, then the queue sections. The tab shows the selected lens like the others; its capsule stays orange. Pull-to-refresh reloads the queue.
+- The Library queue status card, the "Add recipe" empty-state button and the share target (`/share` → `/add`) all go to the Add tab. A new or already-queued link stays on Add; an already-saved one opens the recipe in Library.
+- Type freely: placeholder "Type the recipe any way you like: name, ingredients, steps…", footer "No need to format it. We'll sort it into ingredients and steps." (the character count appears past 80% of the limit). It still needs an account.
+
 ## Every page (2026-12-04)
 
 DESIGN.md now applies to every page, not only the app (see CLAUDE.md, "Every page follows DESIGN.md"):

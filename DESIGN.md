@@ -6,7 +6,7 @@
 
 - **All navigation lives in one bottom bar with five tabs:** Library · Discover · **Add** · Classes · **You** (3.1). Nothing is pinned to the top of root screens: no toolbar buttons, no account circle, no collapsing glass bar (3.2).
 - **Scrolling:** the Large Title scrolls away with the content, and a soft fade under the status bar keeps content from colliding with the clock (3.2).
-- **Add** is the center tab. It opens the Add Recipe sheet, which also holds the queue (4.4, 4.5). Library shows a **queue status card** while jobs are active (3.14).
+- **Add** is the center tab, a normal screen like the others (no sheet): add from a link or **type freely**, with the queue below (4.4, 4.5). Library shows a **queue status card** while jobs are active (3.14).
 - **You** is a new tab that replaces the Account sheet: profile, Notifications, History, Privacy, Admin reports, Sign out (4.7). Notifications move here from Classes.
 - **Classes** loses its toolbar. "Join with a code" and "Create a class" become rows under the class list (4.10).
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
@@ -184,7 +184,7 @@ This is the app's only navigation on root screens: every top-level destination a
 - Tabs, in order:
   1. **Library** (book-open).
   2. **Discover** (compass).
-  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is not a destination: it opens the Add Recipe sheet (4.5) over the current tab and never shows the selected lens. `aria-label="Add recipe"`, `aria-haspopup="dialog"`.
+  3. **Add** (center): instead of an icon, a 32 × 28 capsule in `--tint-text` with `plus` 20 at stroke 2.2 in `--on-tint`, label "Add" under it. It is a normal tab: it switches to the Add screen (4.5) and shows the selected lens and `--tint` label like the others (the capsule stays orange). `aria-label="Add recipe"`.
   4. **Classes** (users). Red badge: pending join requests in classes you admin.
   5. **You** (circle-user). Red badge: unread notifications.
 - Badges sit top-right of the icon (top 3, left 50% + 5), per 3.2.
@@ -302,7 +302,7 @@ Shown in Library (4.1) only while at least one job is pending or processing; it 
 - Leading: spinner (3.11) 20 px. Text: title (Headline) and subtitle (Subheadline `--label-2`). Trailing: `chevron-right` 14 in `--label-3`.
 - Title: "Extracting 1 recipe · 2 waiting" (running count · waiting count; "Waiting for the recipe extractor" while it is offline).
 - Subtitle, by the user's best position among their own jobs (`is_mine`): "Yours is being extracted" / "Yours is next" / "Yours is 4th in line". With no job of theirs: "From other families".
-- Tap: opens the Add Recipe sheet (4.5), which shows the full queue.
+- Tap: switches to the Add tab (4.5), which shows the full queue.
 - `role="status"` on the text, so changes are announced.
 
 ### 3.15 Build label
@@ -323,14 +323,14 @@ Navigation map:
 ```
 Tab bar:  Library ──── Recipe detail ── Cook mode (full screen)
           Discover ─── Recipe detail
-          Add ──────── [sheet] Add recipe, with the queue inside (opens over the current tab)
+          Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
                     └─ [sheet] Join with a code · Create a class
           You ──────── Notifications · History · Privacy · Admin reports (admin)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
-> **App flow impact (approved 2026-11-29, updated 2026-12-03).** Compared with v1: **Add** is the center tab of a five-tab bar and opens a sheet; **Favorites** is a filter chip in Library instead of a tab; **Queue** moves from its own screen into the Add sheet; **Classes** moves from a top-bar button to a tab; **Account** moves from a top-bar button to the **You** tab, which also takes Notifications; and a **Discover** tab is added. No root screen has top-bar buttons. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
+> **App flow impact (approved 2026-11-29, updated 2026-12-03).** Compared with v1: **Add** is the center tab of a five-tab bar, a normal screen; **Favorites** is a filter chip in Library instead of a tab; **Queue** moves from its own screen into the Add tab; **Classes** moves from a top-bar button to a tab; **Account** moves from a top-bar button to the **You** tab, which also takes Notifications; and a **Discover** tab is added. No root screen has top-bar buttons. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
 
 ### 4.1 Library (tab: Library)
 
@@ -362,26 +362,28 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 - Center: step text in Title 1, leading-aligned, max 4 lines visible, scrolls if longer.
 - Bottom: progress bar (4 px) and two buttons, **Back** (Gray) and **Next** (Filled; on the last step "Done"), height 56. Swiping left/right also moves between steps.
 
-### 4.4 Queue (sections inside the Add Recipe sheet)
+### 4.4 Queue (sections inside the Add tab)
 
-The queue has no screen of its own. These sections sit in the Add Recipe sheet (4.5) under the extractor status, 32 apart, and scroll under the pinned sheet header. In Library, the queue status card (3.14) summarises it and opens the sheet.
+The queue has no screen of its own. These sections sit on the Add tab (4.5) under the extractor status, 32 apart, and scroll with the page. In Library, the queue status card (3.14) summarises it and switches to the Add tab.
 
 1. (Removed in 2.1: the summary card. The Library status card replaces it.)
 2. **YOUR RECIPE** (header): card for the active job where you are the creator or a watcher: short URL (Headline) + position badge on the right; status (Subheadline `--label-2`): live step + %, e.g. "Transcribing audio · 43%"; step progress (3.11): Queued, Fetching, Extracting, Saving.
 3. **IN THE QUEUE:** grouped list. Row: leading spinner (running) or `clock` 24 `--label-2` (waiting); title = short URL (Body 600) + "You" chip; subtitle = "Extracting · position 2" or "Waiting · position 4". Only shortened links, never names.
 4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only).
-5. When the queue is empty and there are no recent failures, the sheet shows none of these sections (no empty state).
+5. When the queue is empty and there are no recent failures, the Add tab shows none of these sections (no empty state).
 
-### 4.5 Add recipe (sheet, large detent, from the Add tab or the queue status card)
+### 4.5 Add (tab)
 
-- Header: close, "Add Recipe", no confirm (the primary button is in the content).
-- **Segmented:** From link | Paste text.
+A root screen like the other tabs (3.2): no sheet, no close button, tab bar visible with Add selected. Reached from the Add tab or the Library queue status card (3.14).
+
+- **Large Title:** "Add".
+- **Segmented** (12 below the title): **From link | Type freely**.
 - **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", with a trailing **Paste** Small Gray button that reads the clipboard where allowed). Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
-- **Paste text:** grouped multiline (min-height 200, placeholder "Paste the recipe text"). Filled **Create recipe**.
+- **Type freely:** grouped multiline (min-height 200, auto-growing, placeholder "Type the recipe any way you like: name, ingredients, steps…"). Footer: "No need to format it. We'll sort it into ingredients and steps." Filled **Create recipe**.
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
-- Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H). The sheet background is `--bg`, because its content is grouped lists.
-- Outcomes (rules in 6): new → clear the field and keep the sheet open; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → keep the sheet open and scroll to that job (you become a watcher); already saved → close sheet, push recipe; already failed → alert "Link already tried".
-- The PWA's share target (`share_target` in the manifest, where the OS supports it) opens this sheet with the link pre-filled.
+- Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).
+- Outcomes (rules in 6): new → clear the field and stay on Add; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → stay and scroll to that job (you become a watcher); already saved → push the recipe; already failed → alert "Link already tried".
+- The PWA's share target (`share_target` in the manifest, where the OS supports it) opens the Add tab with the link pre-filled.
 
 ### 4.6 Manual entry and Edit recipe (sheet, large)
 
@@ -466,7 +468,7 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 
 ### 4.18 Telemetry (`/telemetry`)
 
-An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
+An admin web page, not part of the phone app or this design system (see 6.3). It only reuses the tokens (2.1, 2.2) so it matches.
 
 ---
 
@@ -497,7 +499,7 @@ Recipetor stays a web app. These rules close the gap with native apps.
 
 - Edge-swipe back on pushed screens (start within 24 px of the left edge; the screen follows the finger; past 35% or on a fast flick it pops). In standalone mode iOS gives no back gesture of its own, so this is required.
 - Drag-to-dismiss on sheets (3.8).
-- Pull-to-refresh on Library and Notifications (the queue in the Add sheet refreshes by polling, 6.1, because a pull there would fight drag-to-dismiss): a native-style spinner revealed above the list (standalone mode has no browser refresh).
+- Pull-to-refresh on Library, Add (the queue) and Notifications: a native-style spinner revealed above the list (standalone mode has no browser refresh).
 - Long-press on a recipe row (optional): a context menu (3.7 look) with Favorite, Share, Open.
 
 ### 5.4 Offline
@@ -566,6 +568,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - **App icon:** the new orange mark (2.7) needs to be drawn.
 - **Custom tags:** still session-local; not shared or persisted per user.
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
-- Resolved 2026-12-02 (2.1): the queue lives in the Add sheet, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
+- Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
+- Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
 - Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.

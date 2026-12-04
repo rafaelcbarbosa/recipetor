@@ -32,7 +32,6 @@ import {
   PullToRefresh,
   Toast,
   Segmented,
-  Sheet,
   TabBar,
   ToggleChip,
   BuildLabel,
@@ -84,7 +83,8 @@ const QUEUE_POLL_MAX_MS = 15_000;
 const SHARED_LINK: string | null = (() => {
   if (typeof window === "undefined" || window.location.pathname !== "/share") return null;
   const link = sharedLinkFrom(new URLSearchParams(window.location.search));
-  window.history.replaceState(null, "", "/");
+  // The share target opens the Add tab with the link pre-filled (DESIGN.md 4.5).
+  window.history.replaceState(null, "", "/add");
   return link;
 })();
 
@@ -118,8 +118,8 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
   };
 }
 
-/** Tab bar (DESIGN.md 3.1): Add sits in the center and opens the Add sheet instead of a screen. */
-const TAB_ITEMS: Array<{ id: TabId | "add"; label: string; icon: "book-open" | "compass" | "plus" | "users" | "circle-user" }> = [
+/** Tab bar (DESIGN.md 3.1): Add sits in the center, drawn as an orange capsule, and is a normal tab. */
+const TAB_ITEMS: Array<{ id: TabId; label: string; icon: "book-open" | "compass" | "plus" | "users" | "circle-user" }> = [
   { id: "library", label: "Library", icon: "book-open" },
   { id: "discover", label: "Discover", icon: "compass" },
   { id: "add", label: "Add", icon: "plus" },
@@ -175,7 +175,6 @@ function App() {
 
   /** The Favorites toggle chip in Library (DESIGN.md 3.7, 4.1). */
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [showAdd, setShowAdd] = useState(SHARED_LINK !== null);
   const [addError, setAddError] = useState("");
   const [detail, setDetail] = useState<Recipe | null>(null);
   const [servings, setServings] = useState<number | null>(null);
@@ -565,12 +564,12 @@ function App() {
 
   // "Already queued" (DESIGN.md 4.5): once the job is listed in the Add sheet, scroll to it.
   useEffect(() => {
-    if (!scrollToJob || !showAdd) return;
+    if (!scrollToJob || route.name !== "add") return;
     const row = document.getElementById(queueRowId(scrollToJob));
     if (!row) return;
     row.scrollIntoView({ block: "center", behavior: "smooth" });
     setScrollToJob(null);
-  }, [scrollToJob, showAdd, queueJobs]);
+  }, [scrollToJob, route.name, queueJobs]);
 
   function recipeIsFavorite(recipe: Recipe) {
     return favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
@@ -595,9 +594,9 @@ function App() {
     await refreshQueue();
   }
 
-  /** The Add Recipe sheet, which holds the queue (DESIGN.md 4.4, 4.5). */
-  function openAddSheet() {
-    setShowAdd(true);
+  /** The Add tab, which holds the queue (DESIGN.md 4.4, 4.5). */
+  function openAddTab() {
+    navigate(TAB_ROOTS.add);
     void refreshQueue();
   }
 
@@ -607,8 +606,9 @@ function App() {
   }
 
   function openRecipe(recipe: Recipe) {
+    // Recipe detail is pushed in Library (e.g. after a manual entry from the Add tab).
+    if (route.name !== "library") navigate(TAB_ROOTS.library);
     nav.mark("push");
-    setShowAdd(false);
     setDetail(recipe);
     setServings(recipeBaseServings(recipe));
     closeDetailSheets();
@@ -818,7 +818,7 @@ function App() {
       setInstagramLink("");
       setRecipeText("");
       setNotice("Retry queued.");
-      openAddSheet();
+      openAddTab();
       void pollJobStatus(data.job.id);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Couldn't retry this import.");
@@ -1071,7 +1071,6 @@ function App() {
       );
     }
     if (switchTab) {
-      setShowAdd(false);
       if (route.name !== "library") navigate(TAB_ROOTS.library);
     }
     if (openDetail) openRecipe(recipe);
@@ -1358,13 +1357,13 @@ function App() {
   const librarySub = route.name === "library" && detail ? `detail:${detail.id}` : "";
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
-  const sheetOpen = showAdd || Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
+  const sheetOpen = Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
   const showTabBar = !pushed && !showCookMode && !sheetOpen;
   const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    pushed && !authMode && !showAdd && !showCookMode && !showVisibility,
+    pushed && !authMode && !showCookMode && !showVisibility,
     () => nav.back({ animate: false }),
     screenRef,
   );
@@ -1408,6 +1407,140 @@ function App() {
         onOpenPrivacy={() => navigate("/privacy")}
         onNotice={setNotice}
       />
+    ) : route.name === "add" ? (
+      // Add (DESIGN.md 4.5): a root screen like the other tabs, with the queue below (4.4).
+      <div className="add-screen ui-root">
+        <LargeTitleHeader title="Add" />
+        <PullToRefresh onRefresh={refreshQueue} />
+        <div className="add-sheet-mode">
+          <Segmented
+            label="How to add a recipe"
+            value={addMode}
+            onChange={switchAddMode}
+            options={[
+              { value: "link", label: "From link" },
+              { value: "text", label: "Type freely" },
+            ]}
+          />
+        </div>
+
+        {addMode === "link" ? (
+          <form onSubmit={handleImport} noValidate>
+            <Section
+              footer={addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
+              error={Boolean(addError)}
+            >
+              <li className="ui-row-item">
+                <div className={`ui-field-row add-link-row${addError ? " is-error" : ""}`}>
+                  <input
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    enterKeyHint="go"
+                    aria-label="Instagram link"
+                    aria-invalid={Boolean(addError) || undefined}
+                    placeholder="Paste an Instagram link"
+                    value={instagramLink}
+                    onChange={(event) => {
+                      setInstagramLink(event.target.value);
+                      setAddError("");
+                    }}
+                  />
+                  {canPaste && (
+                    <Button kind="gray" small onClick={() => void pasteLink()}>
+                      Paste
+                    </Button>
+                  )}
+                </div>
+              </li>
+            </Section>
+            <div className="add-sheet-action">
+              <Button type="submit" block busy={isSubmitting} disabled={isOffline}>
+                Add to queue
+              </Button>
+            </div>
+          </form>
+        ) : user ? (
+          <form onSubmit={handleTextSubmit} noValidate>
+            <Section
+              footer={
+                addError ||
+                (recipeText.length > RECIPE_TEXT_MAX_CHARS * 0.8
+                  ? `No need to format it. We’ll sort it into ingredients and steps. ${recipeText.length.toLocaleString()} / ${RECIPE_TEXT_MAX_CHARS.toLocaleString()}`
+                  : "No need to format it. We’ll sort it into ingredients and steps.")
+              }
+              error={Boolean(addError)}
+            >
+              <MultilineRow
+                label="Recipe text"
+                value={recipeText}
+                onChange={(value) => {
+                  setRecipeText(value);
+                  setAddError("");
+                }}
+                placeholder="Type the recipe any way you like: name, ingredients, steps…"
+                minHeight={200}
+                maxLength={RECIPE_TEXT_MAX_CHARS}
+              />
+            </Section>
+            <div className="add-sheet-action">
+              <Button type="submit" block busy={isSubmittingText} disabled={isOffline || recipeText.trim().length === 0}>
+                Create recipe
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <EmptyStateV2
+            icon="lock"
+            title="Sign in to type a recipe"
+            message="Creating a recipe from your own text needs an account."
+            actions={
+              <>
+                <Button
+                  block
+                  onClick={() => setAuthMode("login")}
+                >
+                  Sign in
+                </Button>
+                <Button
+                  kind="tinted"
+                  block
+                  onClick={() => setAuthMode("register")}
+                >
+                  Create account
+                </Button>
+              </>
+            }
+          />
+        )}
+
+        <p className="add-sheet-status" role="status">
+          <span className={`add-sheet-dot is-${serverState}`} aria-hidden="true" />
+          {isOffline
+            ? "You’re offline. Adding a recipe needs a connection."
+            : serverState === "checking"
+            ? "Checking the recipe extractor…"
+            : serverState === "ready"
+              ? "Recipe extractor connected"
+              : serverState === "extractor-missing"
+                ? "Extractor offline. Links wait in the queue until it’s back."
+                : "Recipe server unavailable. Try again in a moment."}
+        </p>
+
+        <QueueSections
+          activeJobs={activeJobs}
+          failedJobs={failedJobs}
+          ownJob={ownJob}
+          onEnterManually={openManualSheet}
+          onRetryText={(job) =>
+            setFailureDialog({
+              jobId: job.id,
+              title: "Text already tried",
+              message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
+            })
+          }
+        />
+      </div>
     ) : route.name === "you" ? (
       <YouScreen
         user={user}
@@ -1511,7 +1644,7 @@ function App() {
       <QueueStatusCard
         activeJobs={activeJobs}
         extractorOffline={serverState === "extractor-missing"}
-        onOpen={openAddSheet}
+        onOpen={openAddTab}
       />
 
       {favoritesOnly && !user ? (
@@ -1568,7 +1701,7 @@ function App() {
                 icon="soup"
                 title="No recipes yet"
                 message="Tap + to add one from an Instagram link."
-                actions={<Button onClick={openAddSheet}>Add recipe</Button>}
+                actions={<Button onClick={openAddTab}>Add recipe</Button>}
               />
             )}
           </div>
@@ -1630,155 +1763,14 @@ function App() {
               event.preventDefault();
               nav.selectTab(id as TabId);
             }}
-            tabs={TAB_ITEMS.map((item) =>
-              item.id === "add"
-                ? { ...item, ariaLabel: "Add recipe", onAction: openAddSheet }
-                : {
-                    ...item,
-                    href: TAB_ROOTS[item.id],
-                    badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
-                  },
-            )}
+            tabs={TAB_ITEMS.map((item) => ({
+              ...item,
+              href: TAB_ROOTS[item.id],
+              badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
+              ...(item.id === "add" ? { ariaLabel: "Add recipe", capsule: true } : {}),
+            }))}
           />
         </div>
-      )}
-      {showAdd && (
-        <Sheet title="Add Recipe" detent="large" grouped onClose={() => setShowAdd(false)}>
-          <div className="add-sheet">
-            <div className="add-sheet-mode">
-              <Segmented
-                label="How to add a recipe"
-                value={addMode}
-                onChange={switchAddMode}
-                options={[
-                  { value: "link", label: "From link" },
-                  { value: "text", label: "Paste text" },
-                ]}
-              />
-            </div>
-
-            {addMode === "link" ? (
-              <form onSubmit={handleImport} noValidate>
-                <Section
-                  footer={addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
-                  error={Boolean(addError)}
-                >
-                  <li className="ui-row-item">
-                    <div className={`ui-field-row add-link-row${addError ? " is-error" : ""}`}>
-                      <input
-                        type="url"
-                        inputMode="url"
-                        autoComplete="url"
-                        enterKeyHint="go"
-                        aria-label="Instagram link"
-                        aria-invalid={Boolean(addError) || undefined}
-                        placeholder="Paste an Instagram link"
-                        value={instagramLink}
-                        onChange={(event) => {
-                          setInstagramLink(event.target.value);
-                          setAddError("");
-                        }}
-                      />
-                      {canPaste && (
-                        <Button kind="gray" small onClick={() => void pasteLink()}>
-                          Paste
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                </Section>
-                <div className="add-sheet-action">
-                  <Button type="submit" block busy={isSubmitting} disabled={isOffline}>
-                    Add to queue
-                  </Button>
-                </div>
-              </form>
-            ) : user ? (
-              <form onSubmit={handleTextSubmit} noValidate>
-                <Section
-                  footer={
-                    addError ||
-                    `AI tidies it into ingredients and steps and won’t add anything you didn’t paste. ${recipeText.length.toLocaleString()} / ${RECIPE_TEXT_MAX_CHARS.toLocaleString()}`
-                  }
-                  error={Boolean(addError)}
-                >
-                  <MultilineRow
-                    label="Recipe text"
-                    value={recipeText}
-                    onChange={(value) => {
-                      setRecipeText(value);
-                      setAddError("");
-                    }}
-                    placeholder="Paste the recipe text"
-                    minHeight={200}
-                    maxLength={RECIPE_TEXT_MAX_CHARS}
-                  />
-                </Section>
-                <div className="add-sheet-action">
-                  <Button type="submit" block busy={isSubmittingText} disabled={isOffline || recipeText.trim().length === 0}>
-                    Create recipe
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <EmptyStateV2
-                icon="lock"
-                title="Sign in to paste a recipe"
-                message="Adding a recipe from pasted text needs an account."
-                actions={
-                  <>
-                    <Button
-                      block
-                      onClick={() => {
-                        setShowAdd(false);
-                        setAuthMode("login");
-                      }}
-                    >
-                      Sign in
-                    </Button>
-                    <Button
-                      kind="tinted"
-                      block
-                      onClick={() => {
-                        setShowAdd(false);
-                        setAuthMode("register");
-                      }}
-                    >
-                      Create account
-                    </Button>
-                  </>
-                }
-              />
-            )}
-
-            <p className="add-sheet-status" role="status">
-              <span className={`add-sheet-dot is-${serverState}`} aria-hidden="true" />
-              {isOffline
-                ? "You’re offline. Adding a recipe needs a connection."
-                : serverState === "checking"
-                ? "Checking the recipe extractor…"
-                : serverState === "ready"
-                  ? "Recipe extractor connected"
-                  : serverState === "extractor-missing"
-                    ? "Extractor offline. Links wait in the queue until it’s back."
-                    : "Recipe server unavailable. Try again in a moment."}
-            </p>
-
-            <QueueSections
-              activeJobs={activeJobs}
-              failedJobs={failedJobs}
-              ownJob={ownJob}
-              onEnterManually={openManualSheet}
-              onRetryText={(job) =>
-                setFailureDialog({
-                  jobId: job.id,
-                  title: "Text already tried",
-                  message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
-                })
-              }
-            />
-          </div>
-        </Sheet>
       )}
       {authMode && (
         <AccountSheet
@@ -1813,7 +1805,6 @@ function App() {
                   kind: "filled",
                   onClick: () => {
                     setFailureDialog(null);
-                    setShowAdd(false);
                     setAuthMode("login");
                   },
                 },

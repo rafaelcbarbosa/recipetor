@@ -221,7 +221,7 @@ export default function Gallery() {
           tabs={[
             { id: "library", label: "Library", icon: "book-open", href: "#/ui" },
             { id: "discover", label: "Discover", icon: "compass", href: "#/ui" },
-            { id: "add", label: "Add", icon: "plus", ariaLabel: "Add recipe", onAction: () => setSheet("large") },
+            { id: "add", label: "Add", icon: "plus", href: "#/ui", ariaLabel: "Add recipe", capsule: true },
             { id: "classes", label: "Classes", icon: "users", href: "#/ui", badge: 2 },
             { id: "you", label: "You", icon: "circle-user", href: "#/ui", badge: 3 },
           ]}

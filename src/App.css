@@ -2988,9 +2988,10 @@ button.queue-row {
   max-width: 100%;
 }
 
-/* ---------- Add sheet (DESIGN.md 4.5) ---------- */
+/* ---------- Add tab (DESIGN.md 4.5) ---------- */
+/* The segmented control sits 12 below the Large Title (which has 8 of bottom padding). */
 .add-sheet-mode {
-  padding: 0 16px 16px;
+  padding: 4px 16px 16px;
 }
 
 .add-link-row .ui-btn.small {
@@ -3634,6 +3635,7 @@ a.ui-row.recipe-source {
 /* ---------- Tab roots and screens outside the tabs (design v2, step 9) ---------- */
 /* Tab roots: the last row clears the floating tab bar (DESIGN.md 3.1). */
 .discover,
+.add-screen,
 .classes,
 .you {
   padding-bottom: calc(62px + max(env(safe-area-inset-bottom), 12px) + 16px);
