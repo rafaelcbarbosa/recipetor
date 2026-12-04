@@ -5,6 +5,9 @@ import "./styles/type.css";
 import "./styles/base.css";
 import "./styles/shell.css";
 import App from "./App";
+import { followColorSchemeForAppIcon } from "./lib/pwaIcon";
+
+followColorSchemeForAppIcon();
 
 // Developer gallery of the v2 building blocks: open any page with #/ui (not linked from the app).
 const Gallery = React.lazy(() => import("./ui/Gallery"));

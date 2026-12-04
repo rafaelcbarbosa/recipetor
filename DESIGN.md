@@ -158,6 +158,8 @@ Used only for things that float over content: tab bar, toolbar buttons on pushed
 
 App icon: the existing `/favicon.svg` is replaced by a new mark (to be designed): an orange (`#FF9500`) rounded square, full-bleed, no transparency, with a simple white glyph. Export 180 px `apple-touch-icon`, 192/512 manifest icons, plus a maskable variant.
 
+**Dark mode app icon** (current burrito mark, until the new mark exists): the full-bleed icons have a dark twin on `#1C1C1E` (dark `--surface`, not pure black, so the tile still reads on a black wallpaper): `apple-touch-icon-dark.png` (180) and `icon-maskable-512-dark.png`, listed in `manifest-dark.webmanifest` (background and theme `#000000`). The transparent 192/512 icons serve both modes. Neither the manifest nor `apple-touch-icon` can switch by color scheme, so the page points both links at the dark versions while the device is in dark mode (`src/lib/pwaIcon.ts`): the icon follows the mode the phone is in when the app is added to the Home Screen or installed. Rendered by `scripts/render-pwa-assets.mjs` (`--icons` renders only the icons).
+
 ### 2.8 Motion
 
 - Push / pop: new screen slides in from the right over 350 ms, `cubic-bezier(.32,.72,0,1)`; the previous screen moves 30% left and dims slightly. Pop reverses it. Edge-swipe from the left 24 px pops (see 5.3).
@@ -580,6 +582,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
+- Resolved 2026-12-04: the app icon has a dark mode version, chosen when the app is installed in dark mode (see 2.7).
 - Resolved 2026-12-04: the status-bar fade is invisible at the top of a page and fades in over the first 32 px of scrolling, so it never covers the title (see 3.2).
 - Resolved 2026-12-04: sharing from Instagram adds the link to the queue at once; Android uses the share target, iPhone an Apple Shortcut explained in Share from Instagram (see 4.5, 4.7, 4.19).
 - Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + switches to the You tab to sign in (see 3.2, 4.5, 6.1).

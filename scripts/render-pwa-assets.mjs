@@ -1,18 +1,22 @@
 // Renders the PWA icons and iOS splash screens from public/recipetor.svg (DESIGN.md 5.1).
 // Run again when the app icon changes. Needs a Chromium-based browser started with a debugging port:
 //   msedge --headless=new --remote-debugging-port=9400 about:blank
-//   node scripts/render-pwa-assets.mjs 9400
+//   node scripts/render-pwa-assets.mjs 9400            (icons and splash screens)
+//   node scripts/render-pwa-assets.mjs 9400 --icons    (icons only)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = process.argv[2] ?? "9400";
+const iconsOnly = process.argv.includes("--icons");
 const svg = readFileSync(join(root, "public", "recipetor.svg"), "utf8");
 const svgUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 
 // --bg from src/styles/tokens.css.
 const BG = { light: "#F2F2F7", dark: "#000000" };
+// Dark home-screen icons sit on dark --surface, not pure black, so the tile still reads on a black wallpaper.
+const ICON_BG_DARK = "#1C1C1E";
 
 // Portrait iPhone sizes: CSS width x height @ device pixel ratio.
 export const SPLASH_SIZES = [
@@ -67,6 +71,13 @@ await render(join(icons, "icon-192.png"), 192, 192, 1, "transparent", 192);
 await render(join(icons, "icon-512.png"), 512, 512, 1, "transparent", 512);
 // Maskable: the mark inside the 80% safe zone on a full-bleed background.
 await render(join(icons, "icon-maskable-512.png"), 512, 512, 1, BG.light, 360);
+// Dark mode versions (DESIGN.md 2.7), picked by the page when the device is in dark mode.
+await render(join(icons, "apple-touch-icon-dark.png"), 180, 180, 1, ICON_BG_DARK, 180);
+await render(join(icons, "icon-maskable-512-dark.png"), 512, 512, 1, ICON_BG_DARK, 360);
+if (iconsOnly) {
+  ws.close();
+  process.exit(0);
+}
 for (const [w, h, dpr] of SPLASH_SIZES) {
   for (const scheme of ["light", "dark"]) {
     await render(join(root, "public", "splash", `splash-${w * dpr}x${h * dpr}-${scheme}.png`), w, h, dpr, BG[scheme], 120);

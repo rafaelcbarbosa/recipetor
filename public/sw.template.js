@@ -2,9 +2,11 @@ const CACHE_NAME = "recipetor-shell-__COMMIT_HASH__";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
+  "/manifest-dark.webmanifest",
   "/recipetor.svg",
   "/favicon.svg",
   "/icons/apple-touch-icon.png",
+  "/icons/apple-touch-icon-dark.png",
   "/commit-info.json",
 ];
 // Recently loaded recipes and the library list, for offline use (DESIGN.md 5.4). Kept apart from the
