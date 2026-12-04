@@ -330,7 +330,7 @@ Tab bar:  Library ──── Recipe detail ── Cook mode (full screen)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
-> **App flow impact (approved 2026-11-29, updated 2026-12-03).** Compared with v1: **Add** is the center tab of a five-tab bar, a normal screen; **Favorites** is a filter chip in Library instead of a tab; **Queue** moves from its own screen into the Add tab; **Classes** moves from a top-bar button to a tab; **Account** moves from a top-bar button to the **You** tab, which also takes Notifications; and a **Discover** tab is added. No root screen has top-bar buttons. When this is implemented, `public/appflow.html` must be updated in the same commit (see CLAUDE.md).
+> **App flow impact (approved 2026-11-29, updated 2026-12-03).** Compared with v1: **Add** is the center tab of a five-tab bar, a normal screen; **Favorites** is a filter chip in Library instead of a tab; **Queue** moves from its own screen into the Add tab; **Classes** moves from a top-bar button to a tab; **Account** moves from a top-bar button to the **You** tab, which also takes Notifications; and a **Discover** tab is added. No root screen has top-bar buttons. When this is implemented, `appflow.html` must be updated in the same commit (see CLAUDE.md).
 
 ### 4.1 Library (tab: Library)
 
@@ -468,7 +468,7 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 
 ### 4.18 Telemetry (`/telemetry`)
 
-An admin web page, not part of the phone app or this design system (see 6.3). It only reuses the tokens (2.1, 2.2) so it matches.
+An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
 
 ---
 
