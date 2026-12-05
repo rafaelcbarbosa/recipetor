@@ -3651,11 +3651,12 @@ a.ui-row.recipe-source {
   text-align: left;
 }
 
+/* Profile row: avatar 42, so the row is 66 tall like the queue status card and Watch on Instagram (DESIGN.md 4.7). */
 .account-avatar .ui-avatar {
-  width: 60px;
-  height: 60px;
-  font-size: var(--fs-title2); line-height: 1; letter-spacing: var(--ls-title2);
-  font-weight: 700;
+  width: 42px;
+  height: 42px;
+  font-size: var(--fs-headline); line-height: 1; letter-spacing: var(--ls-headline);
+  font-weight: 600;
 }
 
 /* ---------- You (DESIGN.md 4.7) ---------- */
@@ -3783,10 +3784,8 @@ a.ui-row.recipe-source {
   padding-bottom: calc(32px + env(safe-area-inset-bottom));
 }
 
-/* Classes: the list starts 20 below the title, with no section header (DESIGN.md 4.10). */
-.classes > .ui-large-title {
-  margin-bottom: 12px;
-}
+/* Classes and You: the first group starts 8 below the title (the title's own bottom padding), at the
+   same 116 px as the Library search field (DESIGN.md 3.5, 4.7, 4.10). */
 
 /* Classes action rows (DESIGN.md 4.10): tinted labels, no chevron; they open sheets. */
 .classes-action {

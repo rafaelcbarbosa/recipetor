@@ -437,8 +437,8 @@ Replaces the v2.0 Account sheet.
 - Large Title "You".
 - **Signed out:** centered gate (64 circle `--tint-soft` with `user` 28 `--tint`, Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
-- **Signed in**, groups 32 apart:
-  1. Profile row: avatar 60 (initial on `--tint-soft` / `--tint-text`, Title 2 700) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
+- **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
+  1. Profile row, 66 tall like the queue status card (3.14) and Watch on Instagram (4.2): avatar 42 (initial on `--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
   2. **Notifications** (with the red unread badge before the chevron), **History**, **Share from Instagram** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share from Instagram** and **Privacy**.
   3. **Admin reports** (`flag`), admin only.
   4. **Sign out** (`--red`, no icon).
@@ -459,7 +459,7 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 
 - Large Title "Classes". No toolbar (3.2).
 - Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
-- A grouped list of classes (20 below the title, no section header): leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- A grouped list of classes (no section header), 8 below the title so it starts at the same 116 px as the Library search field (3.5): leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
 - 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) and a `--tint-text` Body label, no chevron (they open sheets).
 - Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
 - **Create a class** and **Join a class** are sheets (medium detent), forms per 3.9. Join: one text row for the code (`autocapitalize="characters"`), Filled **Join**. Create: name, description, a switch "Approve new families", Filled **Create**.
