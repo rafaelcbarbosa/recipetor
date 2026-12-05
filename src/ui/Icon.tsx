@@ -114,6 +114,13 @@ const PATHS: Record<string, (filled: boolean) => ReactNode> = {
       <circle cx="5" cy="12" r="1" />
     </>
   ),
+  play: (filled) => <path d="M6 3 20 12 6 21Z" fill={filled ? "currentColor" : "none"} />,
+  "check-check": () => (
+    <>
+      <path d="M18 6 7 17l-5-5" />
+      <path d="m22 10-7.5 7.5L13 16" />
+    </>
+  ),
   "external-link": () => <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
   flag: () => <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" />,
   "minus-circle": () => (

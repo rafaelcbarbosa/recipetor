@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { currentPath, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+import { backTitle, currentPath, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
 
 test("cold links land in the right place", () => {
   assert.equal(initialNav("/").tab, "library");
@@ -71,4 +71,17 @@ test("Add is a normal tab (DESIGN.md 4.5)", () => {
   assert.equal(s.tab, "add");
   assert.equal(currentPath(s), "/add");
   assert.equal(currentPath(selectTabNav(s, "library")!), "/");
+});
+
+test("the back button names the page it returns to", () => {
+  let state = initialNav("/");
+  assert.equal(backTitle(state), "Library");
+  state = navigateNav(state, "/classes");
+  state = navigateNav(state, "/classes/abc");
+  assert.equal(backTitle(state), "Classes");
+  state = navigateNav(initialNav("/you"), "/notifications");
+  assert.equal(backTitle(state), "You");
+  state = navigateNav(initialNav("/discover"), "/r/42");
+  assert.equal(backTitle(state), "Discover");
+  assert.equal(backTitle(initialNav("/join/XYZ")), "Library");
 });

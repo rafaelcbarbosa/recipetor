@@ -2,7 +2,10 @@ import "./components.css";
 
 export { Icon, type IconName } from "./Icon";
 export {
+  ActionBar,
+  ActionButton,
   Avatar,
+  BackLabelContext,
   Badge,
   BuildLabel,
   LargeTitleHeader,

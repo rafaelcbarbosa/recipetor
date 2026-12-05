@@ -25,6 +25,7 @@ import {
   ChipRow,
   EmptyState as EmptyStateV2,
   FilterChip,
+  Icon,
   RecipeRow as RecipeRowV2,
   SearchField,
   Section,
@@ -35,6 +36,7 @@ import {
   Segmented,
   TabBar,
   ToggleChip,
+  BackLabelContext,
   BuildLabel,
   StatusBarFade,
 } from "./ui";
@@ -47,7 +49,8 @@ import { NotificationsScreen } from "./features/NotificationsScreen";
 import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
 import { ShareSetupScreen } from "./features/ShareSetupScreen";
-import { CookModeOverlay, VisibilitySheet } from "./features/RecipeTools";
+import { VisibilitySheet } from "./features/RecipeTools";
+import { InstagramPostsScreen } from "./features/InstagramPostsScreen";
 import {
   pluralize,
   recipeBaseServings,
@@ -135,13 +138,15 @@ const HERO_SCROLL = 300;
 function App() {
   const nav = useNavigation({
     libraryBack: () => {
-      if (detail) closeDetail();
+      if (detail && showPosts) closePosts();
+      else if (detail) closeDetail();
       else return false;
       return true;
     },
     librarySubOpen: () => Boolean(detail),
     libraryPopToRoot: () => {
       closeDetailSheets();
+      setShowPosts(false);
       setDetail(null);
     },
   });
@@ -150,7 +155,8 @@ function App() {
   const [classBadge, setClassBadge] = useState(0);
   const [youBadge, setYouBadge] = useState(0);
   const [showVisibility, setShowVisibility] = useState(false);
-  const [showCookMode, setShowCookMode] = useState(false);
+  /** Instagram posts (DESIGN.md 4.2.1), pushed over Recipe detail in Library. */
+  const [showPosts, setShowPosts] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
   const [user, setUser] = useState<User | null>(null);
   /** The Account sheet's view, or null when it is closed (DESIGN.md 4.7). */
@@ -646,13 +652,13 @@ function App() {
 
   function closeDetailSheets() {
     setShowVisibility(false);
-    setShowCookMode(false);
   }
 
   function openRecipe(recipe: Recipe) {
     // Recipe detail is pushed in Library (e.g. after a manual entry from the Add tab).
     if (route.name !== "library") navigate(TAB_ROOTS.library);
     nav.mark("push");
+    setShowPosts(false);
     setDetail(recipe);
     setServings(recipeBaseServings(recipe));
     closeDetailSheets();
@@ -666,8 +672,14 @@ function App() {
 
   function closeDetail() {
     nav.mark("pop");
+    setShowPosts(false);
     setDetail(null);
     closeDetailSheets();
+  }
+
+  function closePosts() {
+    nav.mark("pop");
+    setShowPosts(false);
   }
 
   async function toggleFavorite(recipe: Recipe) {
@@ -1415,7 +1427,6 @@ function App() {
 
   const detailBase = detail ? recipeBaseServings(detail) : 1;
   const detailServings = servings ?? detailBase;
-  const detailScale = detailBase > 0 ? detailServings / detailBase : 1;
   const detailFavorite = detail ? recipeIsFavorite(detail) : false;
   const chipFiltersSet =
     favoritesOnly || mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
@@ -1429,20 +1440,20 @@ function App() {
   }
 
   // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
-  const librarySub = route.name === "library" && detail ? `detail:${detail.id}` : "";
+  const librarySub = route.name === "library" && detail ? `detail:${detail.id}${showPosts ? ":posts" : ""}` : "";
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
   const sheetOpen = Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
-  const showTabBar = !pushed && !showCookMode && !sheetOpen;
+  const showTabBar = !pushed && !sheetOpen;
   const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    pushed && !authMode && !showCookMode && !showVisibility,
+    pushed && !authMode && !showVisibility,
     () => nav.back({ animate: false }),
     screenRef,
   );
-  const heroOnTop = route.name === "library" && Boolean(detail?.imageUrl);
+  const heroOnTop = route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
   const discoverMounted = useRef(false);
   if (route.name === "discover") discoverMounted.current = true;
 
@@ -1477,7 +1488,8 @@ function App() {
       <PublicRecipeScreen
         recipeId={route.id}
         token={token}
-        onBack={() => nav.back()}
+        // Opened from a link, it is an entry page with no back button (DESIGN.md 4.13).
+        onBack={nav.outside ? undefined : () => nav.back()}
         onNeedAuth={() => setAuthMode("login")}
         onOpenPrivacy={() => navigate("/privacy")}
         onNotice={setNotice}
@@ -1526,12 +1538,10 @@ function App() {
 
         {addMode === "link" ? (
           <form onSubmit={handleImport} noValidate>
-            <Section
-              footer={addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
-              error={Boolean(addError)}
-            >
-              <li className="ui-row-item">
-                <div className={`ui-field-row add-link-row${addError ? " is-error" : ""}`}>
+            {/* A text box with the search-field look (DESIGN.md 3.5, 4.5). */}
+            <div className="add-link">
+                <div className={`add-link-field${addError ? " is-error" : ""}`}>
+                  <Icon name="link" size={17} />
                   <input
                     type="url"
                     inputMode="url"
@@ -1550,8 +1560,10 @@ function App() {
                     }}
                   />
                 </div>
-              </li>
-            </Section>
+              <p className={`ui-section-footer${addError ? " is-error" : ""}`}>
+                {addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
+              </p>
+            </div>
             <div className="add-sheet-action">
               <Button type="submit" block busy={isSubmitting} disabled={isOffline}>
                 Add to queue
@@ -1564,7 +1576,7 @@ function App() {
             </div>
           </form>
         ) : (
-          <form onSubmit={handleTextSubmit} noValidate>
+          <form onSubmit={handleTextSubmit} noValidate className="add-text">
             <Section
               footer={
                 addError ||
@@ -1677,7 +1689,9 @@ function App() {
       </div>
     ) : null;
 
-  const content = featureView ? featureView : detail ? (
+  const content = featureView ? featureView : detail && showPosts ? (
+    <InstagramPostsScreen recipe={detail} onBack={() => nav.back()} />
+  ) : detail ? (
     <RecipeDetail
       key={detail.id}
       recipe={detail}
@@ -1691,7 +1705,7 @@ function App() {
       onShare={() => void shareRecipe(detail)}
       onEdit={() => openEditSheet(detail)}
       onVisibility={() => setShowVisibility(true)}
-      onCook={() => setShowCookMode(true)}
+      onOpenPosts={() => nav.transition("push", () => setShowPosts(true))}
       onRate={(rating) => void rateRecipe(detail, rating)}
       onAddTag={(tag) => addRecipeTag(detail, tag)}
       onSaveIngredient={saveIngredient}
@@ -1804,6 +1818,7 @@ function App() {
           <ConnectionBanner />
         </div>
       )}
+      <BackLabelContext.Provider value={nav.backTitle}>
       <div ref={screenRef} className="ui-stack-screen">
         {content}
         {discoverMounted.current && (
@@ -1816,6 +1831,7 @@ function App() {
           </div>
         )}
       </div>
+      </BackLabelContext.Provider>
       {showVisibility && detail && (
         <VisibilitySheet
           recipeId={detail.id}
@@ -1826,17 +1842,6 @@ function App() {
           onSaved={(visibility, classIds) =>
             setDetail((current) => (current ? { ...current, visibility, classIds } : current))
           }
-        />
-      )}
-      {showCookMode && detail && (
-        <CookModeOverlay
-          title={detail.title}
-          ingredients={detail.ingredients ?? []}
-          steps={detail.steps ?? []}
-          stepJobs={detail.stepJobs ?? []}
-          scale={detailScale}
-          servings={detailServings}
-          onClose={() => setShowCookMode(false)}
         />
       )}
       {showTabBar && (

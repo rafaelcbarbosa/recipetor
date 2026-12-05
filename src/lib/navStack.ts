@@ -115,6 +115,35 @@ export function depth(state: NavState): number {
   return state.stacks[state.tab].length;
 }
 
+const SCREEN_TITLES: Readonly<Record<Route["name"], string>> = {
+  library: "Library",
+  discover: "Discover",
+  add: "Add",
+  classes: "Classes",
+  class: "Class",
+  join: "Join",
+  public: "Recipe",
+  you: "You",
+  history: "History",
+  notifications: "Notifications",
+  adminReports: "Reports",
+  shareSetup: "Share",
+  privacy: "Privacy",
+  notFound: "Back",
+};
+
+/** The short name of a page, as the action bar's back button shows it ("‹ Library", DESIGN.md 3.16). */
+export function screenTitle(path: string): string {
+  return SCREEN_TITLES[parseRoute(path).name];
+}
+
+/** The name of the page "back" returns to. At a tab root (Library's recipe detail) it is that root. */
+export function backTitle(state: NavState): string {
+  if (state.outside) return screenTitle(currentPath({ ...state, outside: null }));
+  const stack = state.stacks[state.tab];
+  return screenTitle(stack.length > 1 ? stack[stack.length - 2] : stack[0]);
+}
+
 /** Open a page: a tab root switches tabs; other pages push onto the current tab's stack. */
 export function navigateNav(state: NavState, to: string): NavState {
   const tab = rootTab(to);

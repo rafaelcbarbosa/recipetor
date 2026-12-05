@@ -1,6 +1,6 @@
 # Recipetor Design Spec
 
-**Version 2.2 (approved for implementation, 2026-12-03).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-04).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
 **Changes in 2.2** (everything else is unchanged from 2.0):
 
@@ -12,8 +12,11 @@
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
 - A gray **build label** with the short git commit shows at the top right of every screen (3.15).
+- **Recipe detail:** "Watch on Instagram" moves near the top and opens a new **Instagram posts** page (4.2, 4.2.1). Classes drops its "YOUR CLASSES" header (4.10).
+- **Pushed screens have no top controls.** Back and actions move to an **action bar** at the bottom, in the tab bar's place (3.2, 3.16; Recipe detail 4.2, Class detail 4.11).
+- **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Add Recipe + queue, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -190,15 +193,15 @@ This is the app's only navigation on root screens: every top-level destination a
   4. **Classes** (users). Red badge: pending join requests in classes you admin.
   5. **You** (circle-user). Red badge: unread notifications.
 - Badges sit top-right of the icon (top 3, left 50% + 5), per 3.2.
-- The tab bar is hidden on pushed screens (recipe detail, class detail, history…), in sheets, and on full-screen modes (Cook mode, presentation).
+- The tab bar is hidden on pushed screens (recipe detail, class detail, history…), where the action bar (3.16) takes its place, in sheets, and on full-screen modes (Cook mode, presentation).
 - Scroll areas get bottom padding of 62 + bottom offset + 16, so the last row can clear the bar.
 
 ### 3.2 Navigation bar
 
 - **Root screens** (one per tab): no bar and no toolbar buttons. The Large Title (34/700) with the tab's name ("Library", "Discover", "Classes", "You") is the first thing on the page, leading-aligned at the gutter, top = `env(safe-area-inset-top) + 8`. It scrolls away with the content; nothing collapses into an inline title. Any action a root screen needs goes in its content (a row or a button), never in a top bar.
 - **Status-bar fade** (all screens): a fixed, non-interactive layer at the top, height `env(safe-area-inset-top) + 22px`, `linear-gradient(var(--bg) 62%, transparent)`, so scrolled content fades out under the clock instead of colliding with it. No glass, no blur, no separator line. It is invisible while the page is at the top, so the title is never covered, and fades in with the scroll over the first 32 px (opacity follows the scroll position, no timed animation). On a screen whose hero image is at the top (Recipe detail), it starts only once the image has scrolled past.
-- **Pushed screens:** a row 44 tall at `env(safe-area-inset-top)`. Leading: back button (glass circle 44, `chevron-left` 20, `--label`). Center (optional): inline title (Headline), truncated with an ellipsis. Trailing: up to 2 toolbar buttons. The buttons float over the content; the row never gets a background. Only the status-bar fade sits behind it.
-- **Toolbar buttons** (pushed screens and sheets only): glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
+- **Pushed screens:** nothing at the top either. Back and the screen's actions live in the **action bar** at the bottom (3.16), where the tab bar would be. If the screen needs a visible name (Class detail), it is a heading in the content (Title 1, at the Large Title position), not a bar.
+- **Toolbar buttons** (sheets only): glass circle 44 with a 20 px icon in `--label` (not tint). Two related buttons can share one glass capsule (88 × 44) with a hairline between them. The primary action of a sheet uses a `--tint-text` filled circle with an `--on-tint` checkmark.
 - Badges on toolbar buttons: red `--red` capsule, min 18 × 18, Caption 2 600 white, top-right offset −4/−4; "9+" above 9.
 
 ### 3.3 Inset grouped list
@@ -232,11 +235,13 @@ The main container in the app. Recipe lists, queue, settings, forms, account and
 
 ### 3.5 Search field
 
-Capsule, height 36 (inside a 44 hit area), `--fill`, magnifying glass 17 `--label-2` at 10 px from the left, Body text, placeholder in `--label-2` (see 8). While focused, a **Cancel** text button slides in on the right. A clear (×) button appears when there is text. Placed directly under the Large Title, and it scrolls with it.
+Capsule, height **44**, `--fill`, magnifying glass 17 `--label-2` at 14 px from the left (text starts at 40), Body text, placeholder in `--label-2` (see 8). While focused, a **Cancel** text button slides in on the right. A clear (×) button appears when there is text. Placed directly under the Large Title, and it scrolls with it.
+
+**Control height and position (all screens).** Every single-line text box (search fields, the Add link field) and every segmented control is **44 tall**, so controls and text boxes line up. The first control under a Large Title sits **8 below the title**: top = `env(safe-area-inset-top) + 8 + 41 + 8` (116 px on a 393 × 852 iPhone), on Library, Discover and Add alike. On pushed screens without a Large Title (Class detail) the first control is placed at the same 116 px.
 
 ### 3.6 Segmented control
 
-Capsule, height 32, `--fill` background, padding 2. Segments are of equal width, label Footnote 13 / weight 500. The selected segment is a `--segment-thumb` capsule (`--surface` in light mode, `#636366` in dark mode, where `--surface` would vanish into the track) with `0 1px 3px rgba(0,0,0,.12)`, sliding 250 ms. Maximum of 4 segments; use a menu beyond that. Accessible as `role="tablist"` (if it switches views) or `role="radiogroup"` (if it filters).
+Capsule, height **44** (same as text boxes, see 3.5), `--fill` background, padding 3. Segments are of equal width, label Subheadline 15 / weight 500. The selected segment is a `--segment-thumb` capsule (`--surface` in light mode, `#636366` in dark mode, where `--surface` would vanish into the track) with `0 1px 3px rgba(0,0,0,.12)`, sliding 250 ms. Maximum of 4 segments; use a menu beyond that. Accessible as `role="tablist"` (if it switches views) or `role="radiogroup"` (if it filters).
 
 ### 3.7 Filter chips and menus
 
@@ -293,7 +298,7 @@ iOS Settings style: fields live inside grouped rows, not as separate boxes.
 ### 3.13 Media
 
 - Thumbnails: `object-fit: cover`, `--r-media`, `--surface-2` placeholder with a centered `soup` icon in `--label-3`.
-- **Recipe hero:** full-bleed image under the transparent nav bar, height 300 + safe-area top, with a gradient `rgba(0,0,0,.35) → transparent` across the top 120 px so the glass buttons stay readable. Pulling down stretches the image (scale from its top). Without an image: `--surface-2` with a 48 px icon, height 200.
+- **Recipe hero:** full-bleed image under the transparent nav bar, height 300 + safe-area top, with a gradient `rgba(0,0,0,.35) → transparent` across the top 120 px so the status bar and build label stay readable. Pulling down stretches the image (scale from its top). Without an image: `--surface-2` with a 48 px icon, height 200.
 - Images lazy-load with a 200 ms fade-in.
 
 ### 3.14 Queue status card
@@ -306,6 +311,16 @@ Shown in Library (4.1) only while at least one job is pending or processing; it 
 - Subtitle, by the user's best position among their own jobs (`is_mine`): "Yours is being extracted" / "Yours is next" / "Yours is 4th in line". With no job of theirs: "From other families".
 - Tap: switches to the Add tab (4.5), which shows the full queue.
 - `role="status"` on the text, so changes are announced.
+
+### 3.16 Action bar (pushed screens)
+
+Replaces the top bar on every pushed screen: back and actions sit at the bottom, in the same place and shape as the tab bar.
+
+- Position and look: same as the tab bar (3.1): fixed, left/right 16, bottom `max(env(safe-area-inset-bottom), 12px)`, height 62, glass, radius 31. Padding 0 8 0 4.
+- **Leading: back button.** A capsule 54 tall: `chevron-left` 24 + the parent screen's name in Headline (`--label`), e.g. "‹ Library", "‹ Classes", "‹ You". Padding 0 16 0 10. `aria-label` is "Back to Library" etc.
+- **Trailing: up to 3 icon buttons**, 48 × 54 hit area, icon 24 in `--label` (a selected state, e.g. favorited, uses the filled icon in `--tint`), gap 4. The last one is **More** (`ellipsis`) when the screen has a menu; its menu (3.7) opens upward from the bar.
+- Scroll areas get bottom padding of 62 + bottom offset + 16, as with the tab bar.
+- Sheets keep their own header (3.8); full-screen modes (Cook mode, presentation) keep their own controls.
 
 ### 3.15 Build label
 
@@ -323,7 +338,7 @@ The short git commit of the running build, so you can tell at a glance which ver
 Navigation map:
 
 ```
-Tab bar:  Library ──── Recipe detail ── Cook mode (full screen)
+Tab bar:  Library ──── Recipe detail ── Instagram posts
           Discover ─── Recipe detail
           Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
@@ -346,18 +361,30 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 
 ### 4.2 Recipe detail (pushed)
 
-1. **Hero** (3.13) with nav bar buttons: back; trailing capsule **Favorite** (heart) + **Share**; then a **More** button (`ellipsis`) whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
+1. **Hero** (3.13) with nothing over it except the status bar and build label.
+   **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
 2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)".
-3. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
-4. **Cook button:** Filled, full width, `chef-hat` icon + "Start cooking" → Cook mode.
+3. **Watch on Instagram** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch on Instagram" (Headline); subtitle "Found in 3 posts" (Subheadline `--label-2`); chevron. Pushes **Instagram posts** (4.2.1).
+4. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
 5. **Your rating:** grouped row: "Your rating" (Body) on the left; 5 star buttons on the right (44 hit area each, star 24, `--tint`, outline when empty).
 6. **Ingredients** (Title 3 heading, stepper on the right "4 servings"). Group rows: amount (Body 600, width 84, tappable when convertible or missing → unit sheet / amount sheet at medium detent) | name (Body) | kcal (Subheadline `--label-2`, right-aligned, "—" when missing). Footer: "Amounts update with the number of servings."
 7. **Nutrition** (Title 3 "Per portion", with the kcal figure on the right in Title 2 rounded). Card with 3 rows: label (Subheadline, width 72) | 6 px capsule bar on `--fill` (protein `--green`, carbs `--tint`, fat `--indigo`) | "17 g · 13%" (Subheadline, right, tabular). Allergens as tag chips under the bars.
 8. **Steps** (Title 3). Each step: number in a 28 px `--tint-soft` circle (Footnote 700 rounded, `--tint-text`) + Callout text, line-height 1.45, gap 16 between steps. Steps sit directly on the background in this section (no group), so long text reads like an article.
-9. **Sources:** grouped row "Found in 3 Instagram posts" + chevron → sources sheet (medium) listing post links (Body, `--tint-text`, `external-link` trailing).
-10. **Delete recipe** (owner/admin only): a separate group with one centered destructive row, then an alert to confirm.
+9. **Delete recipe** (owner/admin only): a separate group with one centered destructive row, then an alert to confirm.
 
-### 4.3 Cook mode (full screen)
+### 4.2.1 Instagram posts (pushed from Recipe detail)
+
+The page that lists the posts a recipe was found in.
+
+- **Heading:** "Instagram posts" (Title 1, at the Large Title position), then Subheadline `--label-2`: "Perfect Carbonara was found in 3 posts. Tap one to watch it in Instagram."
+- **Posts:** one grouped list, 20 below. Row: a 64 × 96 portrait thumbnail (`--r-media`, the post's screenshot, `--surface-2` placeholder) with a 32 px `--scrim` circle and a filled `play` 16 in white; title = short URL (Headline, one line, ellipsis); subtitle "Reel · 1:12 · added Nov 12" (Subheadline `--label-2`); the post the recipe was first extracted from gets a "First found" tag chip (`--tint-soft` / `--tint-text`); trailing `external-link` 20 `--label-3`. Separators start at 92.
+- Tap opens the post in Instagram (a normal link, which iOS hands to the Instagram app when installed).
+- **Footer:** "Opens in the Instagram app. Recipetor keeps only the link and the recipe it found."
+- **Action bar** (3.16): "‹ Recipe", no trailing buttons.
+
+### 4.3 Cook mode (full screen, on hold)
+
+> **On hold (2026-12-04):** the "Start cooking" button was removed from Recipe detail, so Cook mode has no entry point. Keep this section for later; do not build it until an entry point is decided.
 
 - Full-screen modal, `--bg`, keeps the screen awake (`navigator.wakeLock` where supported).
 - Top: close button (glass, `x`), step counter "Step 2 of 7" (Headline, centered), ingredients button (`list`) opening a medium sheet with the scaled ingredient list.
@@ -381,9 +408,9 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 **Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; no sheet opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** opens the Sign In sheet and returns to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
 
 - **Large Title:** "Add".
-- **Segmented** (12 below the title): **From link | Type freely**.
-- **From link:** group with one full-width text row (type `url`, placeholder "Paste an Instagram link", no autocorrect or capitals, no Paste button: people paste with the system menu). It accepts the link as phones copy it: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), and on `m.instagram.com` or `instagr.am`. Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
-- **Type freely:** grouped multiline (min-height 200, auto-growing, placeholder "Type the recipe any way you like: name, ingredients, steps…"). Footer: "No need to format it. We'll sort it into ingredients and steps." Filled **Create recipe**.
+- **Segmented** (8 below the title, aligned with the search fields on Library and Discover, 3.5): **From link | Type freely**.
+- **From link** (16 below the segmented control): a text box with the search-field look (3.5): capsule 44, `--fill`, leading `link` 17 `--label-2`, type `url`, placeholder "Paste an Instagram link", no autocorrect or capitals, no Paste button: people paste with the system menu. It accepts the link as phones copy it: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), and on `m.instagram.com` or `instagr.am`. Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
+- **Type freely:** multiline text box, `--fill` background, `--r-field` corners (min-height 200, auto-growing, placeholder "Type the recipe any way you like: name, ingredients, steps…"). Footer: "No need to format it. We'll sort it into ingredients and steps." Filled **Create recipe**.
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
 - Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).
 - Outcomes (rules in 6): new → clear the field and stay on Add; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → stay and scroll to that job (you become a watcher); already saved → push the recipe; already failed → alert "Link already tried".
@@ -423,37 +450,38 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 
 ### 4.9 Discover (tab)
 
-- Large Title "Discover", search field "Search shared recipes".
-- **Section "From other families":** horizontal carousel of cards (width 260, `--surface`, `--r-group`, image 160 tall on top, then title Headline 2 lines + Subheadline credit "by the Silva family"). Scroll snap, gutters 16, gap 12.
-- **Section "Popular this week" / "New":** grouped recipe rows (3.3) with a trailing **Save** Small Tinted button instead of the heart.
+- Large Title "Discover", no toolbar (3.2). Search field "Search shared recipes", 8 below the title.
+- **Section "From other families"** (header 20 below the search): horizontal carousel of cards (width 260, `--surface`, `--r-group`, image 160 tall on top, then title Headline 2 lines + Subheadline `--label-2` credit "by the Silva family", padding 12 16 16). Scroll snap, gutters 16, gap 12, scrollbar hidden; the next card peeks in from the right.
+- **Section "Popular this week"** (32 below; a "New" section may follow with the same look): grouped recipe rows (3.3: thumbnail, title, meta, rating line) with a trailing **Save** Small Tinted button instead of the heart. Once saved, the button becomes Small Gray **Saved**; tapping it again unsaves.
 - Tapping a card or row pushes Recipe detail (read-only for others' recipes).
 
 ### 4.10 Classes (tab)
 
 - Large Title "Classes". No toolbar (3.2).
 - Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
-- Section header "YOUR CLASSES", then a grouped list of classes: leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- A grouped list of classes (20 below the title, no section header): leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
 - 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) and a `--tint-text` Body label, no chevron (they open sheets).
 - Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
 - **Create a class** and **Join a class** are sheets (medium detent), forms per 3.9. Join: one text row for the code (`autocapitalize="characters"`), Filled **Join**. Create: name, description, a switch "Approve new families", Filled **Create**.
 
 ### 4.11 Class detail (pushed)
 
-- Inline title = class name. Toolbar: **Settings** (`settings`, admin only), **More** (Share code, Leave class).
-- **Segmented:** Cook-Alongs | Gallery | Families (with "(2)" pending count for admins).
+- **Heading:** the class name in Title 1, at the Large Title position (`env(safe-area-inset-top) + 8`), one line with an ellipsis. The segmented control sits 8 below it, at the same 116 px as the first control on root screens (3.5).
+- **Action bar** (3.16): "‹ Classes"; trailing **Share code** (`share`), **Settings** (`settings`, admin only), **More** (Leave class).
+- **Segmented** (44 tall, top at the same 116 px as the first control on root screens, 3.5): Cook-Alongs | Gallery | Families (with "(2)" pending count for admins).
 - **Cook-Alongs:** grouped list (title, due date subtitle, "5 cooks" trailing). Admin: Filled **New Cook-Along** at the top → sheet (Title, Prompt, Due date picker). Tapping one opens the cook-along: prompt card + photo grid + Filled **Share a cook** → sheet (Cook-Along picker, Who cooked?, Recipe picker, Note, Photo).
-- **Gallery:** 3-column photo grid, gap 2, square, tap = full-screen viewer; toolbar **Present** opens Presentation mode (full screen, black, swipe between photos, close / previous / next glass buttons). **Class cookbook** opens a pushed list of the recipes shared to the class.
+- **Gallery:** 3-column photo grid, gap 2, square, tap = full-screen viewer; a **Present** button above the grid opens Presentation mode (full screen, black, swipe between photos, close / previous / next glass buttons). **Class cookbook** opens a pushed list of the recipes shared to the class.
 - **Families:** sections YOUR CHILDREN (rows + "Add child"), REQUESTS TO JOIN (admin: rows with Small **Approve** Filled + **Decline** Gray), MEMBERS (rows with an "Admin" chip).
 - **Settings** (admin, pushed): groups Class details (name, description), Joining (switch "Accept new families", class code row with a **Copy** button, **Reset code**), Archive (destructive row, with an alert).
 - Waiting for approval (non-admin): an empty state "Waiting for approval" / "The class admin will let you in soon."
 
 ### 4.12 Notifications (pushed from You)
 
-Grouped list, sectioned by day. Row: leading 30 tile icon (`--tint-soft` + `--tint`), title (Body, 2 lines), subtitle (Footnote time-ago `--label-2`); unread rows show an 8 px `--tint` dot on the leading edge. Toolbar text button **Mark all read**. Empty: "You're all caught up".
+Grouped list, sectioned by day. Row: leading 30 tile icon (`--tint-soft` + `--tint`), title (Body, 2 lines), subtitle (Footnote time-ago `--label-2`); unread rows show an 8 px `--tint` dot on the leading edge. Action bar (3.16): "‹ You"; trailing **Mark all read** (`check-check`). Empty: "You're all caught up".
 
 ### 4.13 Public recipe (`/r/:id`, opened from a shared link)
 
-Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glass banner at the bottom (like a Smart App Banner): app icon 36 + "Recipetor" (Headline) / "Save it to your library" (Footnote) + Small Filled **Open**. Toolbar: Share; More → Report recipe (sheet: reason picker + note + Filled **Send report**).
+Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glass banner at the bottom (like a Smart App Banner): app icon 36 + "Recipetor" (Headline) / "Save it to your library" (Footnote) + Small Filled **Open**. Action bar (3.16) without a back button (it is an entry page): trailing Share; More → Report recipe (sheet: reason picker + note + Filled **Send report**). The Open banner sits above it.
 
 ### 4.14 Join (`/join/:code`)
 
@@ -461,7 +489,7 @@ Centered gate card: class name (Title 2), "You've been invited to join" (Subhead
 
 ### 4.15 Privacy (`/privacy` and You → Privacy)
 
-Reading screen: inline title "Privacy". Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
+Reading screen: heading "Privacy" (Title 1) and the action bar (3.16). Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
 
 ### 4.16 Admin reports (`/admin/reports`, admin only)
 
@@ -477,7 +505,7 @@ An admin web page, not linked from the app (see 6.3). Like every page Recipetor 
 
 ### 4.19 Share from Instagram (`/share-setup`, pushed from You or Add)
 
-Reading screen (as 4.15), inline title "Share from Instagram", with a Segmented **iPhone | Android** under the bar (set from the device; tablist role). Numbered steps (Callout, 6 between items) under Title 3 headings; notes in `--label-2`.
+Reading screen (as 4.15), heading "Share from Instagram" and action bar "‹ You" (3.16), with a Segmented **iPhone | Android** 8 below the heading (set from the device; tablist role). Numbered steps (Callout, 6 between items) under Title 3 headings; notes in `--label-2`.
 
 - **Android:** Install the app (Chrome, ⋮ → Add to Home screen → Install), Share a post (Instagram Share → Share to… → Recipetor; the link goes straight into the queue), and "Recipetor isn't in the list?" (only installed apps appear; reinstall if it was installed before sharing existed).
 - **iPhone:** web apps can't appear in the iPhone share sheet, so the screen explains an Apple Shortcut, **Add to Recipetor**: Show in Share Sheet (URLs and Text) → **URL Encode** (Shortcut Input) → **URL** (`<origin>/share?url=` + URL Encoded Text) → **Open URLs**. The address is shown in a monospace box (`--surface`, radius `--r-field`) with a Tinted **Copy address** button that reads "Copied" for 2 s. Then: Share a post (Instagram Share → Share to… → Add to Recipetor). Note: it opens in Safari, which keeps its own sign-in, separate from the Home Screen app.
@@ -581,6 +609,8 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - **Custom tags:** still session-local; not shared or persisted per user.
 - Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
+- Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
+- Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
 - Resolved 2026-12-04: the app icon has a dark mode version, chosen when the app is installed in dark mode (see 2.7).
 - Resolved 2026-12-04: the status-bar fade is invisible at the top of a page and fades in over the first 32 px of scrolling, so it never covers the title (see 3.2).

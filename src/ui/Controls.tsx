@@ -158,7 +158,7 @@ export function Segmented<T extends string>({
       <span
         className="ui-segment-thumb"
         aria-hidden="true"
-        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {options.map((o) => {
         const on = o.value === value;
@@ -208,12 +208,17 @@ export function Menu({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number }>({ top: 0, left: 0 });
 
   useLayoutEffect(() => {
     const r = anchor.getBoundingClientRect();
     const width = Math.max(220, ref.current?.offsetWidth ?? 220);
-    setPos({ top: r.bottom + 8, left: Math.min(r.left, window.innerWidth - width - 16) });
+    const height = ref.current?.offsetHeight ?? 0;
+    const left = Math.min(r.left, window.innerWidth - width - 16);
+    // Below the anchor, or upward when there is no room (menus in the bottom action bar, DESIGN.md 3.16).
+    if (r.bottom + 8 + height > window.innerHeight - 8 && r.top > window.innerHeight / 2) {
+      setPos({ bottom: window.innerHeight - r.top + 8, left });
+    } else setPos({ top: r.bottom + 8, left });
     ref.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
   }, [anchor]);
 
@@ -243,7 +248,7 @@ export function Menu({
       className="ui-menu ui-glass ui-root"
       role="menu"
       aria-label={label}
-      style={{ top: pos.top, left: pos.left }}
+      style={{ top: pos.top, bottom: pos.bottom, left: pos.left, transformOrigin: pos.bottom !== undefined ? "bottom left" : undefined }}
       onKeyDown={onKeyDown}
     >
       {items.map((item) => (

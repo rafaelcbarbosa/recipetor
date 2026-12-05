@@ -19,6 +19,7 @@ import {
   Menu,
   MultilineRow,
   PickerRow,
+  ActionButton,
   PushedNavBar,
   Row,
   Section,
@@ -223,7 +224,6 @@ export function ClassDetailScreen({
 
   const canShareCode = Boolean(current.joinLink || current.joinCode);
   const menuItems = [
-    ...(canShareCode ? [{ value: "share", label: "Share code" }] : []),
     { value: "cookbook", label: "Class cookbook" },
     { value: "library", label: "Your recipes" },
     { value: "leave", label: "Leave class", destructive: true, groupStart: true },
@@ -236,9 +236,10 @@ export function ClassDetailScreen({
         onBack={onBack}
         trailing={
           <>
-            {isAdmin && <ToolbarButton icon="settings" label="Class settings" onClick={() => setShowSettings(true)} />}
+            {canShareCode && <ActionButton icon="share" label="Share code" onClick={() => void shareCode(current)} />}
+            {isAdmin && <ActionButton icon="settings" label="Class settings" onClick={() => setShowSettings(true)} />}
             <span ref={moreRef} className="ui-menu-anchor">
-              <ToolbarButton icon="ellipsis" label="More" onClick={() => setMenuOpen((open) => !open)} />
+              <ActionButton icon="ellipsis" label="More" onClick={() => setMenuOpen((open) => !open)} />
             </span>
           </>
         }
@@ -250,19 +251,13 @@ export function ClassDetailScreen({
           items={menuItems}
           onSelect={(value) => {
             setMenuOpen(false);
-            if (value === "share") void shareCode(current);
-            else if (value === "cookbook") setShowCookbook(true);
+            if (value === "cookbook") setShowCookbook(true);
             else if (value === "library") onOpenLibrary();
             else if (value === "leave") void leave();
           }}
           onClose={() => setMenuOpen(false)}
         />
       )}
-
-      <p className="class-subtitle">
-        {current.memberCount} {current.memberCount === 1 ? "family" : "families"}
-        {current.archived ? " · Archived: you can still read the cookbook and gallery" : ""}
-      </p>
 
       <div className="class-tabs">
         <Segmented
@@ -277,6 +272,10 @@ export function ClassDetailScreen({
           ]}
         />
       </div>
+      <p className="class-subtitle">
+        {current.memberCount} {current.memberCount === 1 ? "family" : "families"}
+        {current.archived ? " · Archived: you can still read the cookbook and gallery" : ""}
+      </p>
 
       {error && <p className="ui-section-footer is-error class-error" role="alert">{error}</p>}
 

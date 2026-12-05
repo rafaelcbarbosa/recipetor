@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ActionButton,
   AddTagChip,
   Alert,
   Button,
@@ -32,8 +33,6 @@ import {
   TagChip,
   TextRow,
   Toast,
-  ToolbarButton,
-  ToolbarGroup,
   YouChip,
 } from "./index";
 
@@ -68,10 +67,10 @@ export default function Gallery() {
           title="Creamy tomato pasta with a long name"
           onBack={() => setPushed(false)}
           trailing={
-            <ToolbarGroup>
-              <ToolbarButton bare icon="heart" label="Favorite" />
-              <ToolbarButton bare icon="share" label="Share" />
-            </ToolbarGroup>
+            <>
+              <ActionButton icon="heart" label="Favorite" selected={false} />
+              <ActionButton icon="share" label="Share" />
+            </>
           }
         />
       ) : (

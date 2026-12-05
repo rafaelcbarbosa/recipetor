@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { bindStatusFade } from "./statusFade";
 
@@ -65,31 +65,91 @@ export function LargeTitleHeader({ title }: { title: string }) {
   return <h1 className="ui-large-title">{title}</h1>;
 }
 
+/** The name of the screen "back" returns to, for the action bar's back button (DESIGN.md 3.16). */
+export const BackLabelContext = createContext("Back");
+
 /**
- * Pushed screen bar: back, optional inline title, up to two trailing buttons. The buttons float over
- * the content; the row never gets a background (only the status-bar fade sits behind it).
+ * Action bar (DESIGN.md 3.16): on pushed screens, back and the screen's actions sit at the bottom,
+ * in the tab bar's place and shape. Leading: "‹ Parent"; trailing: up to 3 ActionButtons.
+ * Without onBack (an entry page such as a shared recipe), only the actions show.
+ */
+export function ActionBar({
+  onBack,
+  backLabel,
+  children,
+}: {
+  onBack?: () => void;
+  backLabel?: string;
+  children?: ReactNode;
+}) {
+  const parent = useContext(BackLabelContext);
+  const label = backLabel ?? parent;
+  return (
+    <div className="ui-actionbar ui-glass" role="toolbar" aria-label="Actions">
+      {onBack && (
+        <button type="button" className="ui-actionbar-back ui-press" aria-label={`Back to ${label}`} onClick={onBack}>
+          <Icon name="chevron-left" size={24} />
+          <span>{label}</span>
+        </button>
+      )}
+      <div className="ui-actionbar-trail">{children}</div>
+    </div>
+  );
+}
+
+/** An icon button in the action bar: 48 × 54, icon 24; `selected` shows the filled icon in tint. */
+export function ActionButton({
+  icon,
+  label,
+  onClick,
+  selected,
+  badge = 0,
+}: {
+  icon: IconName;
+  label: string;
+  onClick?: () => void;
+  selected?: boolean;
+  badge?: number;
+}) {
+  return (
+    <button
+      type="button"
+      className={`ui-action-btn ui-press${selected ? " is-selected" : ""}`}
+      aria-label={badge > 0 ? `${label}, ${badge}` : label}
+      aria-pressed={selected === undefined ? undefined : selected}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={24} filled={selected} />
+      <Badge count={badge} />
+    </button>
+  );
+}
+
+/**
+ * Pushed screen chrome (DESIGN.md 3.2, 3.16): nothing at the top. The screen's name is a Title 1
+ * heading at the Large Title position (`hideTitle` when the content has its own), and back plus up
+ * to 3 actions sit in the action bar at the bottom.
  */
 export function PushedNavBar({
   title,
   onBack,
   trailing,
-  backLabel = "Back",
+  backLabel,
+  hideTitle = false,
 }: {
   title: string;
-  onBack: () => void;
+  onBack?: () => void;
   trailing?: ReactNode;
   backLabel?: string;
+  hideTitle?: boolean;
 }) {
   return (
-    <div className="ui-nav">
-      <div className="ui-nav-lead">
-        <ToolbarButton icon="chevron-left" label={backLabel} onClick={onBack} />
-      </div>
-      <h1 className="ui-nav-title">
-        {title}
-      </h1>
-      <div className="ui-nav-trail">{trailing}</div>
-    </div>
+    <>
+      {!hideTitle && <h1 className="ui-pushed-title">{title}</h1>}
+      <ActionBar onBack={onBack} backLabel={backLabel}>
+        {trailing}
+      </ActionBar>
+    </>
   );
 }
 

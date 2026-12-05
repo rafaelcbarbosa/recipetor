@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import {
+  backTitle,
   currentPath,
   depth as stackDepth,
   initialNav,
@@ -175,6 +176,7 @@ export function useNavigation(handlers: InTabHandlers) {
     tab: state.tab,
     outside: state.outside,
     depth: stackDepth(state),
+    backTitle: backTitle(state),
     lastKind: kindRef,
     navigate,
     back,

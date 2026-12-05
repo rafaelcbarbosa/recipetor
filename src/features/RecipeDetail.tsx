@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ActionBar,
+  ActionButton,
   AddTagChip,
   Alert,
-  Button,
   Icon,
   Menu,
   PickerRow,
@@ -13,30 +14,16 @@ import {
   Stepper,
   TagChip,
   TextRow,
-  ToolbarButton,
-  ToolbarGroup,
   type MenuItem,
 } from "../ui";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
-import { formatKcal, formatQuantity, pluralize, recipeBaseServings, shortenUrl, type Recipe } from "../lib/recipe";
+import { formatKcal, formatQuantity, pluralize, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
 import { ReportSheet } from "./ReportSheet";
 
 type IngredientSheet = { index: number; mode: "unit" | "quantity" };
 
 const NO_UNIT = "No unit";
 const UNIT_OPTIONS = [NO_UNIT, ...UNIT_GROUPS.flatMap((group) => group.units)];
-
-/** True once the page has scrolled past `threshold` px. */
-function useScrolledPast(threshold: number) {
-  const [past, setPast] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setPast(window.scrollY > threshold);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [threshold]);
-  return past;
-}
 
 /**
  * Recipe detail (DESIGN.md 4.2). Data and saving stay in App; this screen owns its menus and sheets.
@@ -54,7 +41,7 @@ export function RecipeDetail({
   onShare,
   onEdit,
   onVisibility,
-  onCook,
+  onOpenPosts,
   onRate,
   onAddTag,
   onSaveIngredient,
@@ -72,12 +59,14 @@ export function RecipeDetail({
   extraTags: string[];
   signedIn: boolean;
   onServingsChange: (servings: number) => void;
-  onBack: () => void;
+  /** Absent on an entry page (a shared recipe opened from a link, DESIGN.md 4.13). */
+  onBack?: () => void;
   onToggleFavorite: () => void;
   onShare: () => void;
   onEdit: () => void;
   onVisibility: () => void;
-  onCook: () => void;
+  /** Pushes Instagram posts (DESIGN.md 4.2.1); without it the Watch on Instagram row is hidden. */
+  onOpenPosts?: () => void;
   onRate: (rating: number) => void;
   onAddTag: (tag: string) => Promise<string | null>;
   onSaveIngredient: (index: number, changes: { amount?: number | null; unit?: string }) => Promise<string | null>;
@@ -91,13 +80,11 @@ export function RecipeDetail({
   /** Extra content at the end of the screen (the public page's banner). */
   footer?: ReactNode;
 }) {
-  const scrolled = useScrolledPast(240);
   const moreRef = useRef<HTMLSpanElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [tagSheet, setTagSheet] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [tagError, setTagError] = useState("");
-  const [sourcesSheet, setSourcesSheet] = useState(false);
   const [reportSheet, setReportSheet] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [ingredientSheet, setIngredientSheet] = useState<IngredientSheet | null>(null);
@@ -119,7 +106,7 @@ export function RecipeDetail({
       ),
     [recipe.dietTags, recipe.customTags, extraTags],
   );
-  const sources = recipe.sourceUrls?.length ? recipe.sourceUrls : (recipe.sourcePosts ?? []);
+  const sources = recipeSources(recipe);
 
   // Per-portion nutrition stays fixed when servings change (DESIGN.md 6.2).
   const totals = recipe.nutritionPerPortion ?? recipe.totals ?? null;
@@ -219,27 +206,21 @@ export function RecipeDetail({
 
   return (
     <div className="recipe-detail ui-root">
-      <div className={`ui-nav recipe-nav${scrolled ? " is-scrolled" : ""}`}>
-        <div className="ui-nav-lead">
-          <ToolbarButton icon="chevron-left" label="Back" onClick={onBack} />
-        </div>
-        <div className="ui-nav-title" aria-hidden={!scrolled}>
-          {recipe.title}
-        </div>
-        <div className="ui-nav-trail">
-          <ToolbarGroup>
-            <ToolbarButton bare label={favorite ? "Remove from favorites" : "Add to favorites"} onClick={onToggleFavorite}>
-              <Icon name="heart" size={20} filled={favorite} className={favorite ? "recipe-nav-fav" : undefined} />
-            </ToolbarButton>
-            <ToolbarButton bare icon="share" label="Share" onClick={onShare} />
-          </ToolbarGroup>
-          {menuItems.length > 0 && (
-            <span ref={moreRef} className="ui-menu-anchor">
-              <ToolbarButton icon="ellipsis" label="More" onClick={() => setMoreOpen((open) => !open)} />
-            </span>
-          )}
-        </div>
-      </div>
+      {/* Action bar (DESIGN.md 3.16): nothing over the hero; back and actions sit at the bottom. */}
+      <ActionBar onBack={onBack}>
+        <ActionButton
+          icon="heart"
+          label={favorite ? "Remove from favorites" : "Add to favorites"}
+          selected={favorite}
+          onClick={onToggleFavorite}
+        />
+        <ActionButton icon="share" label="Share" onClick={onShare} />
+        {menuItems.length > 0 && (
+          <span ref={moreRef} className="ui-menu-anchor">
+            <ActionButton icon="ellipsis" label="More" onClick={() => setMoreOpen((open) => !open)} />
+          </span>
+        )}
+      </ActionBar>
       {moreOpen && moreRef.current && (
         <Menu anchor={moreRef.current} label="More" items={menuItems} onSelect={onMenu} onClose={() => setMoreOpen(false)} />
       )}
@@ -254,6 +235,21 @@ export function RecipeDetail({
         {credit && <p className="recipe-credit">{credit}</p>}
         {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
+
+      {onOpenPosts && sources.length > 0 && (
+        <div className="recipe-watch">
+          <Section>
+            <Row
+            icon="play"
+            headline
+            title="Watch on Instagram"
+            subtitle={`Found in ${sources.length} ${pluralize(sources.length, "post")}`}
+            chevron
+            onClick={onOpenPosts}
+            />
+          </Section>
+        </div>
+      )}
 
       <div className="ui-tags recipe-tags">
         {meal && <TagChip meal>{meal}</TagChip>}
@@ -270,12 +266,6 @@ export function RecipeDetail({
             }}
           />
         )}
-      </div>
-
-      <div className="recipe-cook">
-        <Button block icon="chef-hat" onClick={onCook}>
-          Start cooking
-        </Button>
       </div>
 
       {!readOnly && (
@@ -409,16 +399,6 @@ export function RecipeDetail({
         ))}
       </ol>
 
-      {sources.length > 0 && (
-        <Section>
-          <Row
-            title={`Found in ${sources.length} Instagram ${pluralize(sources.length, "post")}`}
-            chevron
-            onClick={() => setSourcesSheet(true)}
-          />
-        </Section>
-      )}
-
       {recipe.canDelete && !readOnly && (
         <Section>
           <Row title="Delete recipe" destructive centered onClick={() => setConfirmDelete(true)} />
@@ -445,21 +425,6 @@ export function RecipeDetail({
               enterKeyHint="done"
               error={Boolean(tagError)}
             />
-          </Section>
-        </Sheet>
-      )}
-
-      {sourcesSheet && (
-        <Sheet title="Instagram Posts" detent="medium" grouped onClose={() => setSourcesSheet(false)}>
-          <Section>
-            {sources.map((url) => (
-              <li className="ui-row-item" key={url}>
-                <a className="ui-row recipe-source" href={url} target="_blank" rel="noreferrer">
-                  <span className="ui-row-text">{shortenUrl(url)}</span>
-                  <Icon name="external-link" size={17} />
-                </a>
-              </li>
-            ))}
           </Section>
         </Sheet>
       )}

@@ -148,7 +148,7 @@ export function ClassesScreen({
         />
       ) : (
         <>
-        <Section header="Your classes">
+        <Section>
           {classes.map((item) => {
             const pending = item.status === "pending";
             const count = item.role === "admin" ? item.pendingApprovals : 0;

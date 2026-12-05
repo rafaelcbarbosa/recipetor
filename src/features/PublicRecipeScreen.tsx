@@ -3,7 +3,7 @@ import { apiFetch, type PublicRecipe } from "../lib/api";
 import type { Nutrition, Recipe } from "../lib/recipe";
 import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
 import { RecipeDetail } from "./RecipeDetail";
-import { CookModeOverlay } from "./RecipeTools";
+import { InstagramPostsScreen } from "./InstagramPostsScreen";
 
 /** The public recipe in the shape the shared recipe screen uses; never editable here. */
 function asRecipe(recipe: PublicRecipe): Recipe {
@@ -43,7 +43,8 @@ export function PublicRecipeScreen({
 }: {
   recipeId: string;
   token: string | null;
-  onBack: () => void;
+  /** Absent when the page was opened from a link: an entry page has no back button (DESIGN.md 4.13). */
+  onBack?: () => void;
   onNeedAuth: () => void;
   onOpenPrivacy: () => void;
   onNotice?: (message: string) => void;
@@ -52,7 +53,7 @@ export function PublicRecipeScreen({
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [servings, setServings] = useState<number | null>(null);
-  const [cooking, setCooking] = useState(false);
+  const [showPosts, setShowPosts] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -125,6 +126,7 @@ export function PublicRecipeScreen({
 
   const base = recipe.baseServings ?? 1;
   const current = servings ?? base;
+  if (showPosts) return <InstagramPostsScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
   const credit = (
     <>
       {recipe.sharedBy || "Shared by a family"}
@@ -155,7 +157,7 @@ export function PublicRecipeScreen({
         onShare={() => void share()}
         onEdit={() => undefined}
         onVisibility={() => undefined}
-        onCook={() => setCooking(true)}
+        onOpenPosts={() => setShowPosts(true)}
         onRate={() => undefined}
         onAddTag={async () => null}
         onSaveIngredient={async () => null}
@@ -184,16 +186,6 @@ export function PublicRecipeScreen({
           </>
         }
       />
-      {cooking && (
-        <CookModeOverlay
-          title={recipe.title}
-          ingredients={recipe.ingredients}
-          steps={recipe.steps}
-          scale={base > 0 ? current / base : 1}
-          servings={current}
-          onClose={() => setCooking(false)}
-        />
-      )}
     </>
   );
 }

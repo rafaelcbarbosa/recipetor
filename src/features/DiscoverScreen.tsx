@@ -147,7 +147,7 @@ export function DiscoverScreen({
                 ratingCount={recipe.ratingCount}
                 onOpen={() => onOpenRecipe(recipe.id)}
                 trailing={
-                  <Button kind="tinted" small busy={saving === recipe.id} onClick={() => void toggleSave(recipe)}>
+                  <Button kind={recipe.isFavorite ? "gray" : "tinted"} small busy={saving === recipe.id} onClick={() => void toggleSave(recipe)}>
                     {recipe.isFavorite ? "Saved" : "Save"}
                   </Button>
                 }

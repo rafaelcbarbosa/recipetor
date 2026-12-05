@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, type Notification } from "../lib/api";
 import { groupByDay, timeAgo } from "../lib/time";
-import { Button, EmptyState, Icon, PullToRefresh, PushedNavBar, Section, SkeletonRows, type IconName } from "../ui";
+import { ActionButton, EmptyState, Icon, PullToRefresh, PushedNavBar, Section, SkeletonRows, type IconName } from "../ui";
 
 const LABELS: Record<string, string> = {
   join_request: "New request to join",
@@ -72,11 +72,7 @@ export function NotificationsScreen({
         title="Notifications"
         onBack={onBack}
         trailing={
-          unread ? (
-            <Button kind="text" main onClick={() => void markAll()}>
-              Mark all read
-            </Button>
-          ) : undefined
+          unread ? <ActionButton icon="check-check" label="Mark all read" onClick={() => void markAll()} /> : undefined
         }
       />
       <PullToRefresh onRefresh={load} />

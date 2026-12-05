@@ -21,22 +21,40 @@
 
 :where(.ui-root) :focus-visible { outline: 2px solid var(--tint-text); outline-offset: 2px; }
 
-/* ---------- 3.2 Navigation (no top bars on root screens) ---------- */
-/* Pushed screens: a 44 px row of floating buttons. It never gets a background; only the status-bar fade is behind it. */
-.ui-nav {
-  position: sticky; top: 0; z-index: 20;
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
-  min-height: 44px;
-  padding: env(safe-area-inset-top) 16px 0;
+/* ---------- 3.2 Navigation (no top bars on any screen) ---------- */
+:root { --bar-clearance: calc(62px + max(env(safe-area-inset-bottom), 12px) + 16px); }
+/* Pushed screens: the screen's name is a Title 1 heading at the Large Title position (DESIGN.md 3.2). */
+.ui-pushed-title {
+  margin: 0; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-title1); line-height: var(--lh-large); letter-spacing: var(--ls-title1); font-weight: 700;
 }
-.ui-nav-lead { display: flex; gap: 8px; justify-self: start; }
-.ui-nav-trail { display: flex; gap: 8px; justify-self: end; align-items: center; }
-.ui-nav-title {
-  margin: 0;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+/* ---------- 3.16 Action bar: back and actions at the bottom of pushed screens ---------- */
+.ui-actionbar {
+  position: fixed; z-index: 30;
+  left: 16px; right: 16px; bottom: max(env(safe-area-inset-bottom), 12px);
+  max-width: 560px; margin: 0 auto;
+  display: flex; align-items: center; gap: 4px;
+  height: 62px; padding: 0 8px 0 4px; border-radius: var(--r-capsule);
+}
+.ui-actionbar-back {
+  display: inline-flex; align-items: center; gap: 2px; min-width: 0;
+  height: 54px; padding: 0 16px 0 10px; border: 0; border-radius: var(--r-capsule);
+  background: none; color: var(--label); cursor: pointer;
   font-size: var(--fs-headline); line-height: var(--lh-headline); letter-spacing: var(--ls-headline); font-weight: 600;
-  opacity: 1; transition: opacity 200ms;
 }
+.ui-actionbar-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-actionbar-back > svg { flex: none; }
+.ui-actionbar-trail { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.ui-action-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 54px; padding: 0; border: 0; border-radius: var(--r-capsule);
+  background: none; color: var(--label); cursor: pointer; transition: opacity 100ms;
+}
+.ui-action-btn.is-selected { color: var(--tint); }
+.ui-action-btn .ui-badge { top: 6px; right: 4px; }
+.ui-actionbar-back:active, .ui-action-btn:active { opacity: 0.6; }
+.ui-actionbar { view-transition-name: ui-actionbar; }
 /* Root screens: the Large Title is the first thing on the page and scrolls away with it. */
 .ui-large-title {
   margin: 0; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
@@ -214,39 +232,39 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 .ui-btn-stack { display: flex; flex-direction: column; gap: 12px; }
 
 /* ---------- 3.5 Search field ---------- */
-.ui-search { display: flex; align-items: center; gap: 8px; padding: 4px 16px; }
+/* 44 tall like every text box and segmented control; the first control sits 8 below the Large Title (DESIGN.md 3.5). */
+.ui-search { display: flex; align-items: center; gap: 8px; padding: 0 16px 4px; }
 .ui-search-field {
-  position: relative; flex: 1; display: flex; align-items: center; height: 36px;
+  position: relative; flex: 1; display: flex; align-items: center; height: 44px;
   border-radius: var(--r-capsule); background: var(--fill); color: var(--label-2);
 }
-.ui-search-field > svg { position: absolute; left: 8px; pointer-events: none; }
+.ui-search-field > svg { position: absolute; left: 14px; pointer-events: none; }
 .ui-search-field input {
-  width: 100%; height: 100%; padding: 0 32px 0 32px; border: 0; background: none; color: var(--label);
+  width: 100%; height: 100%; padding: 0 40px 0 40px; border: 0; background: none; color: var(--label);
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
   -webkit-appearance: none; appearance: none; outline: none;
 }
 .ui-search-field input::placeholder { color: var(--label-2); }
 .ui-search-field input::-webkit-search-cancel-button { display: none; }
 .ui-search-clear {
-  position: absolute; right: 0; width: 36px; height: 36px; padding: 0; border: 0; background: none;
+  position: absolute; right: 2px; width: 40px; height: 40px; padding: 0; border: 0; background: none;
   color: var(--label-2); display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 
 /* ---------- 3.6 Segmented control ---------- */
 .ui-segmented {
   position: relative; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column;
-  height: 32px; padding: 2px; border-radius: var(--r-capsule); background: var(--fill);
+  height: 44px; padding: 3px; border-radius: var(--r-capsule); background: var(--fill);
 }
 .ui-segment-thumb {
-  position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: var(--r-capsule);
+  position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: var(--r-capsule);
   background: var(--segment-thumb); box-shadow: var(--segment-shadow);
   transition: transform 250ms cubic-bezier(.32, .72, 0, 1);
 }
 .ui-segment {
   position: relative; z-index: 1; border: 0; background: none; color: var(--label); cursor: pointer;
-  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote); font-weight: 500;
+  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead); font-weight: 500;
 }
-.ui-segment::after { content: ""; position: absolute; inset: -6px 0; }
 
 /* ---------- 3.7 Filter chips and menus ---------- */
 .ui-chip-row {
@@ -525,7 +543,6 @@ html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in;
 }
 
 /* 44 px hit areas for compact controls (DESIGN.md 8). */
-.ui-search-field input { height: 44px; margin-block: -4px; }
 .ui-tag.is-add { position: relative; }
 .ui-tag.is-add::after { content: ""; position: absolute; inset: -8px -2px; }
 @media (prefers-reduced-motion: reduce) {

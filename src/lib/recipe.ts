@@ -53,6 +53,18 @@ export type Recipe = {
   isExample?: boolean;
 };
 
+/** The Instagram posts a recipe was found in, first found first (DESIGN.md 4.2.1). */
+export function recipeSources(recipe: Pick<Recipe, "sourceUrls" | "sourcePosts">): string[] {
+  return recipe.sourceUrls?.length ? recipe.sourceUrls : (recipe.sourcePosts ?? []);
+}
+
+/** "Reel", "Video" or "Post", from an Instagram link's path. */
+export function instagramPostKind(url: string): "Reel" | "Video" | "Post" {
+  if (/\/reels?\//.test(url)) return "Reel";
+  if (/\/tv\//.test(url)) return "Video";
+  return "Post";
+}
+
 export type HistoryEntry = Recipe & { action: string; createdAt: string };
 
 const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
