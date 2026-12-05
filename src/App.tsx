@@ -56,7 +56,7 @@ import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
 import { ShareSetupScreen } from "./features/ShareSetupScreen";
 import { VisibilitySheet } from "./features/RecipeTools";
-import { InstagramPostsScreen } from "./features/InstagramPostsScreen";
+import { OriginalVideosScreen } from "./features/OriginalVideosScreen";
 import {
   pluralize,
   recipeBaseServings,
@@ -161,7 +161,7 @@ function App() {
   const [classBadge, setClassBadge] = useState(0);
   const [youBadge, setYouBadge] = useState(0);
   const [showVisibility, setShowVisibility] = useState(false);
-  /** Instagram posts (DESIGN.md 4.2.1), pushed over Recipe detail in Library. */
+  /** Original videos (DESIGN.md 4.2.1), pushed over Recipe detail in Library. */
   const [showPosts, setShowPosts] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
   const [user, setUser] = useState<User | null>(null);
@@ -1728,7 +1728,7 @@ function App() {
     ) : null;
 
   const detailView = detail && showPosts ? (
-    <InstagramPostsScreen recipe={detail} onBack={() => nav.back()} />
+    <OriginalVideosScreen recipe={detail} onBack={() => nav.back()} />
   ) : detail ? (
     <RecipeDetail
       key={detail.id}

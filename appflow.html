@@ -45,7 +45,7 @@
             The center Add tab needs an account with a verified email: signed out, it switches to the You tab to sign in. Sharing a post from Instagram (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
             your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
             Add tab. The You tab holds the profile, notifications, history, the Share from Instagram guide, privacy, admin reports and sign out; sign in and create
-            account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, Watch on Instagram (the Instagram posts page, which opens a post in the Instagram app), servings, rate. Cook mode is on hold: Recipe detail has no Start cooking button. The
+            account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, Watch the original videos (the Original videos page, which opens each video in the app it came from: Instagram, Facebook, TikTok, YouTube), servings, rate. Cook mode is on hold: Recipe detail has no Start cooking button. The
             Classes tab: join with a code or create a class (rows under the list), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
             /telemetry, which the app does not link to.
             Installed on the Home Screen, long-press shortcuts open Add, Discover or Classes. Push notifications (a switch on Notifications, signed in; on iPhone and iPad only from the Home Screen) open the class or Notifications in its own tab, and the app icon shows the unread count. A new build shows “New version ready” above the tab bar and updates when tapped.
@@ -62,7 +62,7 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/features/RecipeDetail.tsx</code>; Instagram posts in <code>src/features/InstagramPostsScreen.tsx</code>; queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
+            <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/features/RecipeDetail.tsx</code>; Original videos in <code>src/features/OriginalVideosScreen.tsx</code> (labels in <code>src/lib/recipe.ts</code>, "Added by" from <code>server/recipe-store.js</code>); queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar, sidebar (wide layout), action bar (back and actions on pushed screens), status-bar fade and build label in <code>src/ui/Nav.tsx</code>; the wide layout's columns in <code>src/App.tsx</code> and <code>src/lib/useWideLayout.ts</code>; build commit from <code>vite.config.ts</code></li>
             <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; Share from Instagram guide in <code>src/features/ShareSetupScreen.tsx</code> (share target in <code>public/manifest.webmanifest</code>, <code>/share</code> handled at the top of <code>src/App.tsx</code>); sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
@@ -174,7 +174,7 @@
         // Find & cook
         { id: "search", x: 320, y: 348, w: 150, h: 56, text: "Search, Favorites 🔒 & filter chips" },
         { id: "detail", x: 534, y: 348, w: 150, h: 56, style: "strong", text: "Recipe detail" },
-        { id: "posts", x: 748, y: 348, w: 150, h: 56, text: "Watch on Instagram: posts → Instagram app" },
+        { id: "posts", x: 748, y: 348, w: 150, h: 56, text: "Watch the original videos → Instagram, Facebook… app" },
         { id: "servings", x: 962, y: 348, w: 150, h: 56, text: "Set servings, units & amounts" },
         { id: "rate", x: 1176, y: 348, w: 150, h: 56, text: "Rate it, ♥ it" },
         { id: "detailTools", x: 748, y: 428, w: 364, h: 56, kind: "sheet", text: "Share · add tag · edit 🔒 · who can see it · delete (owner or admin)" },

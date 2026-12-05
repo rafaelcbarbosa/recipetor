@@ -12,14 +12,14 @@
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
 - A gray **build label** with the short git commit shows at the top right of every screen (3.15).
-- **Recipe detail:** "Watch on Instagram" moves near the top and opens a new **Instagram posts** page (4.2, 4.2.1). Classes drops its "YOUR CLASSES" header (4.10).
+- **Recipe detail:** "Watch the original videos" (with "Added by {name}") moves near the top and opens a new **Original videos** page for Instagram, Facebook and other sources (4.2, 4.2.1). Classes drops its "YOUR CLASSES" header (4.10).
 - **Pushed screens have no top controls.** Back and actions move to an **action bar** at the bottom, in the tab bar's place (3.2, 3.16; Recipe detail 4.2, Class detail 4.11).
 - **iPad and desktop:** a wide layout that matches the phone design: sidebar with the five destinations, list column, detail pane (4.20).
 - **Safari controls:** how the layout behaves when iOS shows its minimal browser controls (5.1).
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 - **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share from Instagram, Classes, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -342,7 +342,7 @@ The short git commit of the running build, so you can tell at a glance which ver
 Navigation map:
 
 ```
-Tab bar:  Library ──── Recipe detail ── Instagram posts
+Tab bar:  Library ──── Recipe detail ── Original videos
           Discover ─── Recipe detail
           Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
@@ -368,7 +368,7 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 1. **Hero** (3.13) with nothing over it except the status bar and build label.
    **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
 2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)".
-3. **Watch on Instagram** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch on Instagram" (Headline); subtitle "Found in 3 posts" (Subheadline `--label-2`); chevron. Pushes **Instagram posts** (4.2.1).
+3. **Watch the original videos** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch the original videos" (Headline); subtitle "Added by {display name}" (Subheadline `--label-2`), the registered user who added the recipe; chevron. The name is "you" on your own recipes, the person's display name for classmates who see the recipe through a shared class, and "a family" everywhere else (public recipes stay anonymous, as on Discover, 4.9). Old recipes that nobody added say "Found in 3 videos" instead. Pushes **Original videos** (4.2.1). The wording names no platform, because sources can be Instagram, Facebook or other apps.
 4. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
 5. **Your rating:** grouped row: "Your rating" (Body) on the left; 5 star buttons on the right (44 hit area each, star 24, `--tint`, outline when empty).
 6. **Ingredients** (Title 3 heading, stepper on the right "4 servings"). Group rows: amount (Body 600, width 84, tappable when convertible or missing → unit sheet / amount sheet at medium detent) | name (Body) | kcal (Subheadline `--label-2`, right-aligned, "—" when missing). Footer: "Amounts update with the number of servings."
@@ -376,14 +376,14 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 8. **Steps** (Title 3). Each step: number in a 28 px `--tint-soft` circle (Footnote 700 rounded, `--tint-text`) + Callout text, line-height 1.45, gap 16 between steps. Steps sit directly on the background in this section (no group), so long text reads like an article.
 9. **Delete recipe** (owner/admin only): a separate group with one centered destructive row, then an alert to confirm.
 
-### 4.2.1 Instagram posts (pushed from Recipe detail)
+### 4.2.1 Original videos (pushed from Recipe detail)
 
-The page that lists the posts a recipe was found in.
+The page that lists the posts and videos a recipe was found in, from any source (Instagram, Facebook, other apps).
 
-- **Heading:** "Instagram posts" (Title 1, at the Large Title position), then Subheadline `--label-2`: "Perfect Carbonara was found in 3 posts. Tap one to watch it in Instagram."
-- **Posts:** one grouped list, 20 below. Row: a 64 × 96 portrait thumbnail (`--r-media`, the post's screenshot, `--surface-2` placeholder) with a 32 px `--scrim` circle and a filled `play` 16 in white; title = short URL (Headline, one line, ellipsis); subtitle "Reel · 1:12 · added Nov 12" (Subheadline `--label-2`); the post the recipe was first extracted from gets a "First found" tag chip (`--tint-soft` / `--tint-text`); trailing `external-link` 20 `--label-3`. Separators start at 92.
-- Tap opens the post in Instagram (a normal link, which iOS hands to the Instagram app when installed).
-- **Footer:** "Opens in the Instagram app. Recipetor keeps only the link and the recipe it found."
+- **Heading:** "Original videos" (Title 1, at the Large Title position), then Subheadline `--label-2`: "Perfect Carbonara was found in 3 videos and added by {display name}. Tap one to watch it in the app it came from."
+- **Posts:** one grouped list, 20 below. Row: a 64 × 96 portrait thumbnail (`--r-media`, the post's screenshot, `--surface-2` placeholder) with a 32 px `--scrim` circle and a filled `play` 16 in white; title = short URL (Headline, one line, ellipsis); subtitle "{Source} {type} · {length} · added {date}" (length and date only when known; the date drops the year inside the current year), e.g. "Instagram reel · 1:12 · added Nov 12", "Facebook reel · 1:05 · added Nov 28" (Subheadline `--label-2`); the post the recipe was first extracted from gets a "First found" tag chip (`--tint-soft` / `--tint-text`); trailing `external-link` 20 `--label-3`. Separators start at 92.
+- Tap opens the post where it lives (a normal link with `target="_blank"`, which iOS hands to the Instagram or Facebook app when installed).
+- **Footer:** "Opens in Instagram, Facebook or whichever app the video came from. Recipetor keeps only the link and the recipe it found."
 - **Action bar** (3.16): "‹ Recipe", no trailing buttons.
 
 ### 4.3 Cook mode (full screen, on hold)
@@ -531,11 +531,11 @@ Drawn in the canvas ("iPad & desktop"), matching the 2.2 phone design. Built 202
 - **List column** (360–440 wide, 0.5 px `--separator` right edge): the root screen of the selected destination exactly as on the phone (Large Title, 44-tall search, chips wrapping instead of scrolling, queue status card, grouped list), padding 24 16. The selected row is highlighted with `--tint-soft`.
 - **Detail pane** (the rest, content max-width 760, centered, padding 24 32): the pushed screen for the selected row. Recipe detail on wide screens:
   - Hero as a rounded card (`--r-group`, 260 tall), not full-bleed.
-  - Title 1, meta line, then **Watch on Instagram** and **Your rating** side by side (each a one-row group, wrapping under each other when narrow), then tags.
+  - Title 1, meta line, then **Watch the original videos** and **Your rating** side by side (each a one-row group, wrapping under each other when narrow), then tags.
   - **Ingredients** and **Steps** side by side (wrapping to one column when narrow).
   - **Action bar** (3.16) floats at the bottom right of the pane, without a back button (the list stays visible): Favorite, Share, More.
 - **Narrower windows (768–1179 px, iPad portrait):** the sidebar keeps only the app mark and the icons (76 wide; labels become tooltips, badges sit on the icons) and the list column is 360, so the detail pane stays at least about phone width; there it takes the phone's 16 px gutters.
-- **Picking a row** in the list column replaces the pane's page instead of stacking another one; the row stays highlighted. Pages opened from inside the pane (Instagram posts from a recipe) push as usual and show back. Before anything is picked, the pane shows an empty state for the tab ("Choose a recipe", "Choose a class"…).
+- **Picking a row** in the list column replaces the pane's page instead of stacking another one; the row stays highlighted. Pages opened from inside the pane (Original videos from a recipe) push as usual and show back. Before anything is picked, the pane shows an empty state for the tab ("Choose a recipe", "Choose a class"…).
 - No top bars anywhere; the build label (3.15) sits at the top right of the window (right 16, top 8).
 - Both themes, like the phone.
 
@@ -557,7 +557,7 @@ Recipetor stays a web app. These rules close the gap with native apps.
 - **If iOS shows Safari controls (minimal UI).** With `display: "standalone"` and every page inside the manifest `scope`, a Home Screen app has no browser controls, and that is the target. iOS adds controls when the manifest says `minimal-ui` or `browser`, or after a navigation leaves the scope (a sign-in redirect, an outside link): the site address at the top (about 113 px including the status bar, with a menu button) and, at the bottom, a back button and a Share / Reload / Open-in-Safari capsule (about 84 px). The layout must still work then (canvas page **With Safari controls**: every phone screen drawn this way):
   - Position everything from the **viewport**, never from fixed screen sizes: the tab bar's `bottom: max(env(safe-area-inset-bottom), 12px)` already puts it above Safari's bottom controls, and the Large Title starts 8 below the top of the viewport.
   - Do not draw any control at the very bottom of the screen that relies on being below the tab bar.
-  - Open outside links (Instagram posts) with `target="_blank"` so they leave the app instead of pulling it out of scope.
+  - Open outside links (original videos) with `target="_blank"` so they leave the app instead of pulling it out of scope.
 - Build commit: `vite.config.ts` defines `__COMMIT__` from `git rev-parse --short HEAD` at build time, for the build label (3.15). The server builds after its git pull, so the label always matches the deployed commit.
 
 ### 5.2 Behaviour
@@ -631,7 +631,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 
 ## 7. Data these screens need
 
-- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[], can_delete.
+- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[{url, platform (instagram, facebook, other), type, duration_s, thumbnail_url, added_at, first_found}], added_by {user_id, display_name}, can_delete. `added_by` is always set, because only registered users can add recipes. It shows the account's display name only, never a child's name; on public pages (4.13) the user can choose to appear as "a Recipetor family" instead.
 - **Per user:** is_favorite, my_rating (1–5 or none), history entries.
 - **Queue job:** id, url, thumbnail_url (post screenshot, kept on failures too), logs, status (pending, processing, completed, failed), stage, stage_label, progress, position, is_mine, can_retry, recipe_id, error, started_at, updated_at.
 - **Watchers:** job_id, user_id. The creator is always a watcher.

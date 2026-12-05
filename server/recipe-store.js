@@ -329,6 +329,8 @@ function toRecipe(row, sourceRows, userId = null, isAdmin = false) {
       ? null
       : sourceUrls.length > 1 ? `${sourceUrls.length} Instagram sources` : "Instagram",
     sourceUrls,
+    // When each link was added, in the same order (Original videos, DESIGN.md 4.2.1).
+    sourceAddedAt: sourceRows.map((source) => source.created_at ?? null),
     sourcePosts: sourceUrls,
     sourceCount: sourceUrls.length,
     ratingAvg: row.rating_avg ?? 0,
@@ -1282,8 +1284,9 @@ export function createRecipeStore(
 
   const recipeById = db.prepare("SELECT * FROM recipes WHERE id = ?");
   const sourcesByRecipe = db.prepare(
-    "SELECT url FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC",
+    "SELECT url, created_at FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC",
   );
+  const displayNameById = db.prepare("SELECT display_name FROM users WHERE id = ?");
   const classMembershipForRecipe = db.prepare(
     `SELECT 1 FROM recipe_classes rc
      JOIN class_members cm ON cm.class_id = rc.class_id
@@ -1313,11 +1316,26 @@ export function createRecipeStore(
     };
   }
 
+  /**
+   * "Added by" on Recipe detail (DESIGN.md 4.2): "you" on your own recipes; the person's name for
+   * classmates who see it through a shared class; otherwise "a family", as on Discover, so a public
+   * recipe never names who added it. Null for old recipes that nobody added.
+   */
+  function addedByFor(row, userId) {
+    if (!row.user_id) return null;
+    if (userId && row.user_id === userId) return "you";
+    if (userId && row.visibility === "class" && classMembershipForRecipe.get(row.id, userId)) {
+      return displayNameById.get(row.user_id)?.display_name?.trim() || "a family";
+    }
+    return "a family";
+  }
+
   function getRecipe(id, userId = null, isAdmin = false) {
     const row = recipeById.get(id);
     if (!row) return null;
     if (!canViewRecipe(row, userId, isAdmin)) return null;
-    return decorateRecipe(toRecipe(row, sourcesByRecipe.all(id), userId, isAdmin), userId);
+    const recipe = decorateRecipe(toRecipe(row, sourcesByRecipe.all(id), userId, isAdmin), userId);
+    return { ...recipe, addedBy: addedByFor(row, userId) };
   }
 
   // Internal raw row access for owner checks and migrations.

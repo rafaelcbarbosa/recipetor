@@ -3,7 +3,7 @@ import { apiFetch, type PublicRecipe } from "../lib/api";
 import type { Nutrition, Recipe } from "../lib/recipe";
 import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
 import { RecipeDetail } from "./RecipeDetail";
-import { InstagramPostsScreen } from "./InstagramPostsScreen";
+import { OriginalVideosScreen } from "./OriginalVideosScreen";
 
 /** The public recipe in the shape the shared recipe screen uses; never editable here. */
 function asRecipe(recipe: PublicRecipe): Recipe {
@@ -25,6 +25,8 @@ function asRecipe(recipe: PublicRecipe): Recipe {
     ratingAvg: recipe.ratingAvg,
     ratingCount: recipe.ratingCount,
     sourceUrls: recipe.sourceUrl ? [recipe.sourceUrl] : [],
+    // Public recipes never name who added them (DESIGN.md 4.9).
+    addedBy: "a family",
     visibility: "public",
     canEdit: false,
     canDelete: false,
@@ -126,7 +128,7 @@ export function PublicRecipeScreen({
 
   const base = recipe.baseServings ?? 1;
   const current = servings ?? base;
-  if (showPosts) return <InstagramPostsScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
+  if (showPosts) return <OriginalVideosScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
   const credit = (
     <>
       {recipe.sharedBy || "Shared by a family"}

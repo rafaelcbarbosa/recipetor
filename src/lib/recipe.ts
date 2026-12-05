@@ -36,7 +36,11 @@ export type Recipe = {
   nutritionPerPortion?: Nutrition | null;
   source?: string;
   sourceUrls?: string[];
+  /** When each of sourceUrls was added (ISO), same order. */
+  sourceAddedAt?: (string | null)[];
   sourcePosts?: string[];
+  /** "you", a classmate's name, or "a family"; null when nobody added it (DESIGN.md 4.2). */
+  addedBy?: string | null;
   sourceCount?: number;
   ratingAvg?: number;
   ratingCount?: number;
@@ -53,16 +57,47 @@ export type Recipe = {
   isExample?: boolean;
 };
 
-/** The Instagram posts a recipe was found in, first found first (DESIGN.md 4.2.1). */
+/** The posts and videos a recipe was found in, first found first (DESIGN.md 4.2.1). */
 export function recipeSources(recipe: Pick<Recipe, "sourceUrls" | "sourcePosts">): string[] {
   return recipe.sourceUrls?.length ? recipe.sourceUrls : (recipe.sourcePosts ?? []);
 }
 
-/** "Reel", "Video" or "Post", from an Instagram link's path. */
-export function instagramPostKind(url: string): "Reel" | "Video" | "Post" {
-  if (/\/reels?\//.test(url)) return "Reel";
-  if (/\/tv\//.test(url)) return "Video";
-  return "Post";
+/** "Instagram reel", "Facebook video", "TikTok video"…: where a link lives and what it is (DESIGN.md 4.2.1). */
+export function videoSourceLabel(url: string): string {
+  let host = "";
+  let path = "";
+  try {
+    const parsed = new URL(url);
+    host = parsed.hostname.toLowerCase().replace(/^(www|m|mobile|web)\./, "");
+    path = parsed.pathname.toLowerCase();
+  } catch {
+    return "Video";
+  }
+  if (host === "instagram.com" || host === "instagr.am") {
+    if (/\/reels?\//.test(path)) return "Instagram reel";
+    if (/\/tv\//.test(path)) return "Instagram video";
+    return "Instagram post";
+  }
+  if (host === "facebook.com" || host === "fb.com" || host === "fb.watch") {
+    if (/\/reels?\//.test(path)) return "Facebook reel";
+    if (host === "fb.watch" || /\/videos?\/|\/watch/.test(path)) return "Facebook video";
+    return "Facebook post";
+  }
+  if (host.endsWith("tiktok.com")) return "TikTok video";
+  if (host === "youtu.be" || host.endsWith("youtube.com")) return /\/shorts\//.test(path) ? "YouTube short" : "YouTube video";
+  return "Video";
+}
+
+/** "Nov 12", or "Nov 12, 2025" outside the current year. */
+export function shortDate(iso: string | null | undefined, today = new Date()) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+  });
 }
 
 export type HistoryEntry = Recipe & { action: string; createdAt: string };

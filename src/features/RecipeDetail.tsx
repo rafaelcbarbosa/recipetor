@@ -65,7 +65,7 @@ export function RecipeDetail({
   onShare: () => void;
   onEdit: () => void;
   onVisibility: () => void;
-  /** Pushes Instagram posts (DESIGN.md 4.2.1); without it the Watch on Instagram row is hidden. */
+  /** Pushes Original videos (DESIGN.md 4.2.1); without it the "Watch the original videos" row is hidden. */
   onOpenPosts?: () => void;
   onRate: (rating: number) => void;
   onAddTag: (tag: string) => Promise<string | null>;
@@ -236,7 +236,7 @@ export function RecipeDetail({
         {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
 
-      {/* Watch on Instagram, tags and rating; side by side on wide screens (DESIGN.md 4.20). */}
+      {/* Watch the original videos, tags and rating; side by side on wide screens (DESIGN.md 4.20). */}
       <div className="recipe-top">
       {onOpenPosts && sources.length > 0 && (
         <div className="recipe-watch">
@@ -244,8 +244,12 @@ export function RecipeDetail({
             <Row
             icon="play"
             headline
-            title="Watch on Instagram"
-            subtitle={`Found in ${sources.length} ${pluralize(sources.length, "post")}`}
+            title="Watch the original videos"
+            subtitle={
+              recipe.addedBy
+                ? `Added by ${recipe.addedBy}`
+                : `Found in ${sources.length} ${pluralize(sources.length, "video")}`
+            }
             chevron
             onClick={onOpenPosts}
             />

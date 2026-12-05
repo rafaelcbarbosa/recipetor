@@ -3181,7 +3181,7 @@ button.queue-row {
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
 }
 
-/* Watch on Instagram: 16 below the meta line, so the source videos are one tap away (DESIGN.md 4.2). */
+/* Watch the original videos: 16 below the meta line, so the source videos are one tap away (DESIGN.md 4.2). */
 .recipe-watch {
   margin-top: 16px;
 }
@@ -3194,23 +3194,23 @@ button.queue-row {
   padding: 16px 16px 24px;
 }
 
-/* ---------- Instagram posts (DESIGN.md 4.2.1) ---------- */
-.instagram-posts {
+/* ---------- Original videos (DESIGN.md 4.2.1) ---------- */
+.original-videos {
   padding-bottom: var(--bar-clearance);
 }
 
-.instagram-posts-intro {
+.original-videos-intro {
   margin: 0 16px 20px;
   color: var(--label-2);
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
 }
 
-.ui-row.instagram-post {
+.ui-row.original-video {
   gap: 12px;
   padding-block: 10px;
 }
 
-.instagram-post-thumb {
+.original-video-thumb {
   position: relative;
   flex: none;
   display: flex;
@@ -3223,7 +3223,7 @@ button.queue-row {
   background: var(--surface-2);
 }
 
-.instagram-post-thumb img {
+.original-video-thumb img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -3232,7 +3232,7 @@ button.queue-row {
   animation: ui-fade 200ms;
 }
 
-.instagram-post-play {
+.original-video-play {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -3245,13 +3245,13 @@ button.queue-row {
   color: var(--on-media);
 }
 
-.instagram-post-url {
+.original-video-url {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.instagram-post-first {
+.original-video-first {
   align-self: flex-start;
   margin-top: 6px;
   padding: 2px 8px;
@@ -3262,7 +3262,7 @@ button.queue-row {
   font-weight: 500;
 }
 
-.instagram-post-out {
+.original-video-out {
   color: var(--label-3);
 }
 

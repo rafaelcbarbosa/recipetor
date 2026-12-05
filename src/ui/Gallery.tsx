@@ -129,7 +129,7 @@ export default function Gallery() {
         <Row icon="clock" title="History" chevron onClick={() => setPushed(true)} />
         <Row icon="bell" title="Notifications" trailing="3" chevron onClick={() => undefined} />
         <Row title="instagram.com/p/D2kQ…" subtitle="Waiting · position 2" headline leading={<Spinner />} trailing={<YouChip />} />
-        <Row title="Found in 3 Instagram posts" chevron onClick={() => undefined} />
+        <Row title="Watch the original videos" subtitle="Added by Ana" chevron onClick={() => undefined} />
       </Section>
 
       <Section>

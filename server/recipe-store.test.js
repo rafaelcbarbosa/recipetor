@@ -474,3 +474,30 @@ test("hides old failures and caps completed jobs in the public queue", () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("Recipe detail names who added a recipe only to the people who should see it (DESIGN.md 4.2)", () => {
+  const { store, cleanup } = createTestStore();
+  try {
+    const owner = store.createUser("ana@example.com", "secret1", "Ana");
+    const classmate = store.createUser("ben@example.com", "secret1", "Ben");
+    const stranger = store.createUser("cy@example.com", "secret1", "Cy");
+    const saved = store.saveImported("https://www.instagram.com/reel/ADDED/", recipe, owner.id).recipe;
+
+    const mine = store.getRecipe(saved.id, owner.id);
+    assert.equal(mine.addedBy, "you");
+    assert.equal(mine.sourceAddedAt.length, 1);
+    assert.ok(!Number.isNaN(Date.parse(mine.sourceAddedAt[0])));
+
+    const created = store.classes.createClass(owner.id, { name: "Club", joinMode: "open" });
+    store.classes.joinClass(classmate.id, created.class.joinCode, ["Mia"]);
+    assert.equal(store.setRecipeVisibility(saved.id, "class", [created.class.id], owner.id).error, undefined);
+    assert.equal(store.getRecipe(saved.id, classmate.id).addedBy, "Ana", "a classmate sees the name");
+
+    store.setRecipeVisibility(saved.id, "public", [], owner.id);
+    assert.equal(store.getRecipe(saved.id, stranger.id).addedBy, "a family", "public recipes stay anonymous");
+    assert.equal(store.getRecipe(saved.id, null).addedBy, "a family");
+    assert.equal(store.getRecipe(saved.id, classmate.id).addedBy, "a family");
+  } finally {
+    cleanup();
+  }
+});
