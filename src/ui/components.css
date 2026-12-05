@@ -267,8 +267,11 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 }
 
 /* ---------- 3.7 Filter chips and menus ---------- */
+/* Scrolls sideways only: overflow-x alone would make the row scroll vertically too (the chips' taller
+   hit areas overflow it), so it could be dragged up and down on a phone (DESIGN.md 3.7). */
 .ui-chip-row {
-  display: flex; gap: 8px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 8px; padding: 4px 16px; scrollbar-width: none;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
 }
 .ui-chip-row::-webkit-scrollbar { display: none; }
 .ui-chip {

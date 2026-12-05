@@ -354,9 +354,9 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 1. No toolbar (3.2). Account is the You tab; Add is the center tab (3.1).
 2. **Large Title:** "Library".
 3. **Search field:** placeholder "Search recipes or ingredients", 8 below the title.
-4. **Filter chips:** **Favorites** (toggle chip, 3.7), then Meal, Cuisine, Diet, Allergens (scrolling row), directly under the search. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
+4. **Filter chips:** **Favorites** (toggle chip, 3.7), then Meal, Cuisine, Diet, Allergens (scrolling row), 12 below the search. The row scrolls sideways only, never up and down. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
 5. **Queue status card** (3.14), 12 below the chips, only while jobs are active.
-6. **Recipe list:** one inset grouped list of recipe rows (3.3), 24 below the chips or the status card. Section header with the count: "128 RECIPES" (with Favorites on: "12 FAVORITES").
+6. **Recipe list:** one inset grouped list of recipe rows (3.3); its section header starts 12 below the chips, so the chips sit midway between the search and the list, or 24 below the status card. Section header with the count: "128 RECIPES" (with Favorites on: "12 FAVORITES").
 7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from an Instagram link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites chip on while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
 
 ### 4.2 Recipe detail (pushed)

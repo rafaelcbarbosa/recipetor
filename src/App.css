@@ -2962,12 +2962,19 @@ button.queue-row {
 }
 
 /* Search 8 below the large title, chips directly under the search (DESIGN.md 4.1). */
+/* The chips sit 12 below the search field and 12 above what follows (the queue card or the recipe
+   list), so they are equidistant (DESIGN.md 4.1). */
 .library-root .ui-search {
-  padding-top: 0;
+  padding-block: 0;
 }
 
 .library-root .ui-chip-row {
   align-items: center;
+  padding-block: 12px;
+}
+
+.library-root .queue-card {
+  margin-top: 0;
 }
 
 /* The Clear text button keeps its 44 px hit area without making the chip row taller. */
@@ -2976,6 +2983,10 @@ button.queue-row {
 }
 
 .library-list {
+  margin-top: 0;
+}
+
+.library-root .queue-card + .library-list {
   margin-top: 24px;
 }
 
