@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   checkImportLink,
   emptyIngredient,
-  parseInstagramLink,
+  parseSourceLink,
   sharedLinkFrom,
   validateRecipeForm,
   type RecipeFormValues,
@@ -64,15 +64,18 @@ test("edit ignores ingredients and pads kid jobs to the steps", () => {
   assert.deepEqual(payload?.sourceUrls, ["https://www.instagram.com/p/A/"]);
 });
 
-test("import links must be Instagram posts or reels", () => {
+test("import links are Instagram, Facebook or TikTok posts and videos", () => {
   assert.deepEqual(checkImportLink("https://www.instagram.com/reel/ABC_1/?igsh=x"), {
-    url: "https://www.instagram.com/reel/ABC_1/?igsh=x",
+    url: "https://www.instagram.com/reel/ABC_1/",
   });
   assert.deepEqual(checkImportLink("instagram.com/p/XYZ"), { url: "https://www.instagram.com/p/XYZ/" });
   // As phones copy them: text around the link, the account name in the path, m. and instagr.am hosts.
   assert.deepEqual(checkImportLink("Watch this reel by @cook https://www.instagram.com/reel/R1/?igsh=abc"), {
-    url: "https://www.instagram.com/reel/R1/?igsh=abc",
+    url: "https://www.instagram.com/reel/R1/",
   });
+  assert.deepEqual(checkImportLink("Check this out! https://vm.tiktok.com/ZMabc123/ #recipe"), { url: "https://vm.tiktok.com/ZMabc123/" });
+  assert.deepEqual(checkImportLink("fb.watch/xYz_1/"), { url: "https://fb.watch/xYz_1/" });
+  assert.deepEqual(checkImportLink("https://www.facebook.com/share/r/1AbC2dE/?mibextid=x"), { url: "https://www.facebook.com/share/r/1AbC2dE/" });
   assert.deepEqual(checkImportLink("https://www.instagram.com/some.cook/reel/R2/"), {
     url: "https://www.instagram.com/reel/R2/",
   });
@@ -81,11 +84,16 @@ test("import links must be Instagram posts or reels", () => {
   assert.ok("error" in checkImportLink(""));
   assert.ok("error" in checkImportLink("https://www.instagram.com/someone/"));
   assert.ok("error" in checkImportLink("https://example.com/p/XYZ"));
-  assert.ok("error" in parseInstagramLink("https://example.com/p/XYZ"));
-  assert.deepEqual(parseInstagramLink("www.instagram.com/p/Q"), { url: "https://www.instagram.com/p/Q" });
+  assert.ok("error" in parseSourceLink("https://example.com/p/XYZ"));
+  assert.deepEqual(parseSourceLink("www.instagram.com/p/Q"), { url: "https://www.instagram.com/p/Q/" });
+  assert.deepEqual(parseSourceLink("https://www.tiktok.com/@cook/video/123"), { url: "https://www.tiktok.com/@cook/video/123" });
 });
 
-test("shared text yields the Instagram link inside it", () => {
+test("shared text yields the supported link inside it", () => {
+  assert.equal(
+    sharedLinkFrom(new URLSearchParams({ text: "Ana shared a video https://vm.tiktok.com/ZM1/ via https://example.com" })),
+    "https://vm.tiktok.com/ZM1/",
+  );
   const params = new URLSearchParams({ text: "Look at this https://www.instagram.com/reel/R1/?igsh=abc so good" });
   assert.equal(sharedLinkFrom(params), "https://www.instagram.com/reel/R1/?igsh=abc");
   assert.equal(sharedLinkFrom(new URLSearchParams({ url: "https://example.com/x" })), "https://example.com/x");

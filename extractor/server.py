@@ -69,7 +69,9 @@ JOB_TIMEOUT = float(os.getenv("RECIPE_JOB_TIMEOUT", "600"))
 
 DEFAULT_HOSTS = {
     "instagram.com", "www.instagram.com", "m.instagram.com",
-    "tiktok.com", "www.tiktok.com", "vm.tiktok.com",
+    "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com",
+    "mbasic.facebook.com", "fb.com", "www.fb.com", "fb.watch", "www.fb.watch",
+    "tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com",
     "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
 }
 _env_hosts = os.getenv("RECIPE_ALLOWED_HOSTS", "").strip()

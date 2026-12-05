@@ -1742,7 +1742,7 @@ test("editing rejects links already attached to another recipe", async () => {
     assert.equal(conflict.status, 400);
     assert.match((await conflict.json()).error, /already belongs/);
 
-    // Non-Instagram links are rejected.
+    // Links from unsupported sites are rejected.
     const bad = await request(baseUrl, `/api/recipes/${first.id}`, {
       method: "PATCH",
       token: owner.token,
@@ -1981,6 +1981,50 @@ test("the session tells the app whether the user is the site admin", async () =>
     const me = async (token) => (await (await request(baseUrl, "/api/auth/me", { token })).json()).user;
     assert.equal((await me(admin.token)).isSiteAdmin, true);
     assert.equal((await me(member.token)).isSiteAdmin, false);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("imports from Facebook and TikTok links, sending the extractor the canonical link (DESIGN.md 4.5)", async () => {
+  const { store, cleanup } = createTestStore();
+  const seen = [];
+  const { server, baseUrl } = await startServer(store, {
+    extractRecipe: async (url) => {
+      seen.push(url);
+      return { ...recipe, title: `Recipe ${seen.length}`, ingredients: [{ amount: seen.length, unit: "g", name: `item ${seen.length}` }] };
+    },
+  });
+  try {
+    const user = await createVerifiedUser(baseUrl, "sources@example.com");
+    const links = [
+      ["https://www.tiktok.com/@some.cook/video/7300000000000000001?is_from_webapp=1", "https://www.tiktok.com/@some.cook/video/7300000000000000001"],
+      ["https://www.facebook.com/somecook/videos/555/", "https://www.facebook.com/watch/?v=555"],
+    ];
+    for (const [pasted] of links) {
+      const response = await request(baseUrl, "/api/recipes/import", { method: "POST", token: user.token, body: { url: pasted } });
+      assert.equal(response.status, 202, pasted);
+    }
+    await waitForJobs(store, 2);
+    assert.deepEqual(seen.sort(), links.map(([, canonical]) => canonical).sort());
+
+    // The same Facebook video linked another way is already saved.
+    const again = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      token: user.token,
+      body: { url: "https://www.facebook.com/watch?v=555" },
+    });
+    assert.equal(again.status, 200);
+    assert.equal((await again.json()).reason, "source");
+
+    const unsupported = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      token: user.token,
+      body: { url: "https://www.youtube.com/watch?v=abc" },
+    });
+    assert.equal(unsupported.status, 400);
+    assert.match((await unsupported.json()).error, /Instagram, Facebook or TikTok/);
   } finally {
     await stopServer(server);
     cleanup();

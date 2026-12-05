@@ -207,7 +207,7 @@ function App() {
   } | null>(null);
 
   const [instagramLink, setInstagramLink] = useState(SHARED_LINK ?? "");
-  /** A link shared from Instagram goes straight into the queue once Add is open and signed in (DESIGN.md 4.5). */
+  /** A link shared from Instagram, Facebook or TikTok goes straight into the queue once Add is open and signed in (DESIGN.md 4.5). */
   const sharedLinkPending = useRef(Boolean(SHARED_LINK));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1229,7 +1229,7 @@ function App() {
               ? "This link was already saved. Opened it and added it to your favorites."
               : "This link was already saved. Here's the recipe."
             : result.duplicate
-              ? "Same recipe found. The new Instagram link was added to it."
+              ? "Same recipe found. The new link was added to it."
               : "Recipe extracted and saved to your recipe box.",
           { openDetail: true, switchTab: true },
         );
@@ -1587,9 +1587,9 @@ function App() {
                     autoCorrect="off"
                     spellCheck={false}
                     enterKeyHint="go"
-                    aria-label="Instagram link"
+                    aria-label="Link to a post or video"
                     aria-invalid={Boolean(addError) || undefined}
-                    placeholder="Paste an Instagram link"
+                    placeholder="Paste a link"
                     value={instagramLink}
                     onChange={(event) => {
                       setInstagramLink(event.target.value);
@@ -1598,7 +1598,7 @@ function App() {
                   />
                 </div>
               <p className={`ui-section-footer${addError ? " is-error" : ""}`}>
-                {addError || "Public Instagram posts and reels. We’ll turn it into a recipe you can cook."}
+                {addError || "Public Instagram, Facebook and TikTok posts and videos. We’ll turn it into a recipe you can cook."}
               </p>
             </div>
             <div className="add-sheet-action">
@@ -1839,7 +1839,7 @@ function App() {
               <EmptyStateV2
                 icon="soup"
                 title="No recipes yet"
-                message="Tap + to add one from an Instagram link."
+                message="Tap + to add one from a link."
                 actions={<Button onClick={openAddTab}>Add recipe</Button>}
               />
             )}

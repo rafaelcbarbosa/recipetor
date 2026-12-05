@@ -4,6 +4,8 @@
  * No React or DOM here, so it is tested with `node --test`.
  */
 
+import { checkImportLink, findImportLink } from "../../shared/import-link.js";
+
 export type IngredientDraft = { amount: string; unit: string; name: string; kcal: string };
 
 export type RecipeFormValues = {
@@ -125,49 +127,15 @@ export function validateRecipeForm(
   };
 }
 
-const INSTAGRAM_HOSTS = ["instagram.com", "www.instagram.com", "m.instagram.com"];
-
-/** A link to attach in Edit recipe: any Instagram URL, scheme optional. */
-export function parseInstagramLink(input: string): { url: string } | { error: string } {
-  const value = input.trim();
-  if (!value) return { error: "Paste an Instagram link." };
-  let parsed: URL;
-  try {
-    parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
-  } catch {
-    return { error: "That isn't a valid link." };
-  }
-  if (!INSTAGRAM_HOSTS.includes(parsed.hostname.toLowerCase())) return { error: "Use an Instagram post or reel link." };
-  return { url: parsed.href };
+/** A link to attach in Edit recipe: the same posts and videos Add accepts (shared/import-link.js). */
+export function parseSourceLink(input: string): { url: string } | { error: string } {
+  return checkImportLink(input);
 }
 
-/** A link to import from the Add sheet: a public Instagram post, reel or TV link. */
-export function checkImportLink(input: string): { url: string } | { error: string } {
-  const trimmed = input.trim();
-  if (!trimmed) return { error: "Paste an Instagram link first." };
-  // Phones often copy the link with text around it ("Watch this reel… https://…"), so pick the link out.
-  const value = trimmed.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:instagram\.com|instagr\.am)\/\S+/i)?.[0] ?? trimmed;
-  let url: URL;
-  try {
-    url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
-  } catch {
-    return { error: "That isn't a complete link. Paste the whole Instagram link." };
-  }
-  const host = url.hostname.toLowerCase();
-  if (!INSTAGRAM_HOSTS.includes(host) && host !== "instagr.am") {
-    return { error: "That doesn't look like an Instagram post or reel link." };
-  }
-  // Post and reel links, also with the account name first (instagram.com/name/reel/CODE/).
-  const post = url.pathname.match(/^\/(?:[A-Za-z0-9._]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/i);
-  if (!post) return { error: "That doesn't look like an Instagram post or reel link." };
-  const kind = post[1].toLowerCase() === "reels" ? "reel" : post[1].toLowerCase();
-  return { url: `https://www.instagram.com/${kind}/${post[2]}/${url.search}` };
-}
+/** A link to import from Add: a public Instagram, Facebook or TikTok post or video (DESIGN.md 4.5). */
+export { checkImportLink };
 
-/** Finds the first link in text shared to the app (share_target puts it in url, text or title). */
+/** Finds the link in text shared to the app (share_target puts it in url, text or title). */
 export function sharedLinkFrom(params: URLSearchParams): string {
-  const text = ["url", "text", "title"].map((key) => params.get(key) ?? "").join(" ");
-  const instagram = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/\S+/i);
-  if (instagram) return instagram[0];
-  return text.match(/https?:\/\/\S+/i)?.[0] ?? "";
+  return findImportLink(["url", "text", "title"].map((key) => params.get(key) ?? "").join(" "));
 }

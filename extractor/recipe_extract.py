@@ -454,12 +454,16 @@ def download_media(url: str, work: Path, meta: dict | None = None) -> list[Path]
 
     yt-dlp only understands videos. For Instagram carousels and photo posts it
     retries every slide and can spend minutes before failing, so try gallery-dl
-    first for anything that does not look like a video. Reels (/reel/, /tv/)
-    are always videos and keep the fast yt-dlp path.
+    first for anything that does not look like a video. Reels (/reel/, /tv/),
+    Facebook videos and TikTok videos are always videos and keep the fast
+    yt-dlp path.
     """
     meta = meta or {}
     looks_like_video = bool(meta.get("formats") or meta.get("duration"))
-    is_reel = any(segment in url for segment in ("/reel/", "/reels/", "/tv/"))
+    is_reel = any(
+        segment in url
+        for segment in ("/reel/", "/reels/", "/tv/", "/videos/", "/watch", "fb.watch/", "/video/", "vm.tiktok.com/", "vt.tiktok.com/", "/share/r/", "/share/v/")
+    )
     if looks_like_video or is_reel:
         try:
             return _download_with_ytdlp(url, work)

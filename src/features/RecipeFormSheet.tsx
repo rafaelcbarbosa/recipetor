@@ -2,7 +2,7 @@ import { useMemo, useState, type ChangeEvent } from "react";
 import { Alert, Button, Icon, MultilineRow, PickerRow, Row, Section, Sheet, Stepper, TextRow, Thumb } from "../ui";
 import {
   emptyIngredient,
-  parseInstagramLink,
+  parseSourceLink,
   validateRecipeForm,
   type IngredientDraft,
   type RecipeFormErrors,
@@ -96,7 +96,7 @@ export function RecipeFormSheet({
   }
 
   function addLink() {
-    const parsed = parseInstagramLink(newLink);
+    const parsed = parseSourceLink(newLink);
     if ("error" in parsed) {
       setLinkError(parsed.error);
       return;
@@ -366,7 +366,7 @@ export function RecipeFormSheet({
               </Section>
 
               <Section
-                header="Instagram links"
+                header="Original videos"
                 footer={linkError || "Future submissions of these links open this recipe."}
                 error={Boolean(linkError)}
               >
@@ -392,8 +392,8 @@ export function RecipeFormSheet({
                     <input
                       type="url"
                       inputMode="url"
-                      aria-label="Add Instagram link"
-                      placeholder="Add Instagram link"
+                      aria-label="Add a link"
+                      placeholder="Add a link"
                       enterKeyHint="done"
                       value={newLink}
                       onChange={(event) => {

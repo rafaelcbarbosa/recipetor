@@ -36,7 +36,7 @@ function friendlyError(payload) {
     return extractorError("No complete recipe found in this post.");
   }
   if (code === "POST_INACCESSIBLE") {
-    return extractorError("This Instagram post is private or unavailable.");
+    return extractorError("This post is private or unavailable.");
   }
   if (code === "TIMEOUT") {
     return extractorError("The recipe extractor timed out.");

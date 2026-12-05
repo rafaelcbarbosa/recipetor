@@ -205,7 +205,7 @@ export default function Gallery() {
       <EmptyState
         icon="soup"
         title="No recipes yet"
-        message="Tap + to add one from an Instagram link."
+        message="Tap + to add one from a link."
         actions={<Button>Add recipe</Button>}
       />
 
@@ -236,8 +236,8 @@ export default function Gallery() {
           onConfirm={sheet === "medium" ? () => setSheet(null) : undefined}
           footer={sheet === "large" ? <Button block onClick={() => setSheet(null)}>Add to queue</Button> : undefined}
         >
-          <Section footer="Public Instagram posts and reels. We'll turn it into a recipe you can cook.">
-            <TextRow label="Link" type="url" value="" onChange={() => undefined} placeholder="Paste an Instagram link" inputMode="url" />
+          <Section footer="Public Instagram, Facebook and TikTok posts and videos. We'll turn it into a recipe you can cook.">
+            <TextRow label="Link" type="url" value="" onChange={() => undefined} placeholder="Paste a link" inputMode="url" />
           </Section>
         </Sheet>
       )}

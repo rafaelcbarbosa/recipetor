@@ -45,7 +45,7 @@ function friendlyError(payload, stderrTail) {
     code === "NO_RECIPE" || code === "INCOMPLETE_RECIPE"
       ? "No complete recipe found in this post."
       : code === "POST_INACCESSIBLE"
-        ? "This Instagram post is private or unavailable."
+        ? "This post is private or unavailable."
         : detail || stderrTail || "The recipe extractor failed.",
   );
   if (code) error.code = code;

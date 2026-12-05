@@ -9,6 +9,7 @@ import { createPublicPageHandler } from "./public-page.js";
 import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, useHttpExtractor } from "./http-extractor.js";
 import { validateRecipeResult } from "./recipe-schema.js";
 import { filtersFromParams, matchesRecipe } from "../shared/recipe-filter.js";
+import { canonicalImportUrl, IMPORT_LINK_ERROR } from "../shared/import-link.js";
 import { createScriptExtractor, isScriptAvailable } from "./script-extractor.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -170,34 +171,11 @@ function denyAdmin(request, response) {
   return jsonResponse(response, 403, { error: "This account isn't the site admin." });
 }
 
-export function canonicalizeInstagramUrl(input) {
-  if (typeof input !== "string" || input.length > 2048) {
-    throw new HttpError(400, "Enter a valid Instagram post or reel link.");
-  }
-
-  let url;
-  try {
-    url = new URL(input);
-  } catch {
-    throw new HttpError(400, "Enter a valid Instagram post or reel link.");
-  }
-
-  // Phones share links with the account name first (/name/reel/CODE/) and on
-  // m.instagram.com or instagr.am; all of them name the same post.
-  const post = url.pathname.match(/^\/(?:[A-Za-z0-9._]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/i);
-  if (
-    url.protocol !== "https:" ||
-    !["instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am"].includes(url.hostname.toLowerCase()) ||
-    url.port ||
-    !post
-  ) {
-    throw new HttpError(400, "Use a public Instagram post or reel link.");
-  }
-
-  // Instagram's share sheet emits /reels/; normalize it so /reel/ and /reels/
-  // links for the same post deduplicate to one job.
-  const kind = post[1].toLowerCase() === "reels" ? "reel" : post[1].toLowerCase();
-  return `https://www.instagram.com/${kind}/${post[2]}/`;
+/** An import link in its canonical form (shared/import-link.js), or a 400 saying which links work. */
+export function canonicalizeImportUrl(input) {
+  const canonical = canonicalImportUrl(input);
+  if (!canonical) throw new HttpError(400, IMPORT_LINK_ERROR);
+  return canonical;
 }
 
 // Privacy-safe access metadata: a coarse device class parsed from the
@@ -793,7 +771,7 @@ export function createServer({
     if (pathname === "/api/recipes/import" && request.method === "POST") {
       checkSameOrigin(request);
       const body = await readJson(request);
-      const url = canonicalizeInstagramUrl(body?.url);
+      const url = canonicalizeImportUrl(body?.url);
       const userId = requireRecipeAuthor(request, response, store);
       if (!userId) return;
       console.log(`[import] URL: ${url}`);
@@ -1009,12 +987,12 @@ export function createServer({
       const url = urlSearchParams.get("url");
       if (!url) return jsonResponse(response, 400, { error: "URL parameter required." });
       try {
-        const canonicalUrl = canonicalizeInstagramUrl(url);
+        const canonicalUrl = canonicalizeImportUrl(url);
         const job = store.getExtractionJobByUrl(canonicalUrl);
         if (!job) return jsonResponse(response, 404, { error: "No extraction job found for this URL." });
         return jsonResponse(response, 200, { job: store.getPublicExtractionJob(job.id, extractUserId(request)) });
       } catch {
-        return jsonResponse(response, 400, { error: "Invalid Instagram URL." });
+        return jsonResponse(response, 400, { error: IMPORT_LINK_ERROR });
       }
     }
 
@@ -1051,7 +1029,7 @@ export function createServer({
       return jsonResponse(response, 200, { recipe: result.recipe });
     }
 
-    // Edit a recipe: fields, steps, and Instagram source links. Only the recipe
+    // Edit a recipe: fields, steps, and source links. Only the recipe
     // owner (or site admin) may edit; group admins cannot publish or edit
     // another family's recipe.
     const editMatch = pathname.match(/^\/api\/recipes\/([^/]+)$/);
@@ -1100,11 +1078,11 @@ export function createServer({
         const canonicalLinks = [];
         try {
           for (const url of Array.isArray(sourceUrls) ? sourceUrls : [sourceUrls]) {
-            canonicalLinks.push(canonicalizeInstagramUrl(url));
+            canonicalLinks.push(canonicalizeImportUrl(url));
           }
         } catch (error) {
           return jsonResponse(response, 400, {
-            error: error instanceof Error ? error.message : "Enter a valid Instagram post or reel link.",
+            error: error instanceof Error ? error.message : IMPORT_LINK_ERROR,
           });
         }
         const sourcesResult = store.updateRecipeSources(
@@ -1117,8 +1095,8 @@ export function createServer({
           const messages = {
             NOT_FOUND: "Recipe not found.",
             FORBIDDEN: "Only the recipe's creator can edit it.",
-            INVALID_LINK: "Enter a valid Instagram post or reel link.",
-            LINK_IN_USE: "That Instagram link already belongs to another recipe.",
+            INVALID_LINK: IMPORT_LINK_ERROR,
+            LINK_IN_USE: "That link already belongs to another recipe.",
           };
           return jsonResponse(
             response,

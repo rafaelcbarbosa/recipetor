@@ -43,7 +43,7 @@ export function jobStatusLine(job: QueueJob) {
   const textJob = job.kind === "text";
   if (job.stageLabel) return job.stageLabel;
   if (job.status === "pending") return "Waiting for your turn";
-  if (job.stage === "fetching") return textJob ? "Preparing text" : "Fetching from Instagram";
+  if (job.stage === "fetching") return textJob ? "Preparing text" : "Fetching the post";
   if (job.stage === "saving") return "Saving recipe";
   return textJob ? "Normalizing recipe" : "Extracting recipe";
 }

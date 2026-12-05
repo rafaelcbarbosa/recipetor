@@ -327,7 +327,7 @@ function toRecipe(row, sourceRows, userId = null, isAdmin = false) {
     nutritionPerPortion: totals,
     source: sourceUrls.length === 0
       ? null
-      : sourceUrls.length > 1 ? `${sourceUrls.length} Instagram sources` : "Instagram",
+      : sourceUrls.length > 1 ? `${sourceUrls.length} sources` : "Original video",
     sourceUrls,
     // When each link was added, in the same order (Original videos, DESIGN.md 4.2.1).
     sourceAddedAt: sourceRows.map((source) => source.created_at ?? null),
@@ -1819,7 +1819,7 @@ export function createRecipeStore(
     return { recipe: getRecipe(recipeId, userId, isAdmin) };
   }
 
-  // Replace the recipe's Instagram source links. Links already attached to a
+  // Replace the recipe's source links. Links already attached to a
   // different recipe are rejected so a link never points at two recipes.
   function updateRecipeSources(recipeId, urls, userId = null, isAdmin = false) {
     const row = recipeById.get(recipeId);

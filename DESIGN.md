@@ -361,7 +361,7 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 4. **Filter chips:** **Favorites** (toggle chip, 3.7), then Meal, Cuisine, Diet, Allergens (scrolling row), 12 below the search. The row scrolls sideways only, never up and down. Filters combine (AND). A "Clear" text button appears at the end when any filter is set.
 5. **Queue status card** (3.14), 12 below the chips, only while jobs are active.
 6. **Recipe list:** one inset grouped list of recipe rows (3.3); its section header starts 12 below the chips, so the chips sit midway between the search and the list, or 24 below the status card. Section header with the count: "128 RECIPES" (with Favorites on: "12 FAVORITES").
-7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from an Instagram link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites chip on while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
+7. **Empty states:** no recipes ("No recipes yet" / "Tap + to add one from a link." / button **Add recipe**); no results ("No results for “tofu”" / "Try another word or clear the filters."); Favorites chip on while signed out ("Sign in to see your favorites" / "Your favorites and history sync across devices." / **Sign in** filled + **Create account** tinted, stacked, width 240).
 
 ### 4.2 Recipe detail (pushed)
 
@@ -413,13 +413,13 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 
 - **Large Title:** "Add".
 - **Segmented** (8 below the title, aligned with the search fields on Library and Discover, 3.5): **From link | Type freely**.
-- **From link** (16 below the segmented control): a text box with the search-field look (3.5): capsule 44, `--fill`, leading `link` 17 `--label-2`, type `url`, placeholder "Paste an Instagram link", no autocorrect or capitals, no Paste button: people paste with the system menu. It accepts the link as phones copy it: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), and on `m.instagram.com` or `instagr.am`. Footer: "Public Instagram posts and reels. We'll turn it into a recipe you can cook." Filled **Add to queue**.
+- **From link** (16 below the segmented control): a text box with the search-field look (3.5): capsule 44, `--fill`, leading `link` 17 `--label-2`, type `url`, placeholder "Paste a link", no autocorrect or capitals, no Paste button: people paste with the system menu. It accepts **Instagram** posts, reels and videos, **Facebook** reels, videos, `fb.watch` and share links and posts, and **TikTok** videos and photo posts (including the short `vm.tiktok.com` links phones share), as phones copy them: with text around it, with the account name in the path (`instagram.com/name/reel/CODE/`), on `m.` hosts or `instagr.am`. The same post linked in different ways counts as one link (seen before). The rules live in `shared/import-link.js`, used by both the app and the server. Footer: "Public Instagram, Facebook and TikTok posts and videos. We'll turn it into a recipe you can cook." Wrong link: "That doesn't look like an Instagram, Facebook or TikTok post or video link." Filled **Add to queue**.
 - **Type freely:** multiline text box, `--fill` background, `--r-field` corners (min-height 200, auto-growing, placeholder "Type the recipe any way you like: name, ingredients, steps…"). Footer: "No need to format it. We'll sort it into ingredients and steps." Filled **Create recipe**.
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
 - Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).
 - Outcomes (rules in 6): new → clear the field and stay on Add; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → stay and scroll to that job (you become a watcher); already saved → push the recipe; already failed → alert "Link already tried".
 - Under **Add to queue** (From link only), 24 above the status line: a group with one row **Share from Instagram** (`share` tile, chevron) that pushes the guide (4.19).
-- **Sharing from Instagram:** the PWA's share target (`share_target` in the manifest, Android) and the iPhone shortcut both open `/share?url=…`, which becomes the Add tab with the link filled in. Signed in, the link is added to the queue at once, with the usual outcomes; signed out, the gate keeps the link and it is added as soon as the person signs in. The service worker doesn't cache `/share` pages.
+- **Sharing from Instagram, Facebook or TikTok:** the PWA's share target (`share_target` in the manifest, Android) and the iPhone shortcut both open `/share?url=…`, which becomes the Add tab with the link filled in. Signed in, the link is added to the queue at once, with the usual outcomes; signed out, the gate keeps the link and it is added as soon as the person signs in. The service worker doesn't cache `/share` pages.
 
 ### 4.6 Manual entry and Edit recipe (sheet, large)
 
@@ -431,7 +431,7 @@ Same form for both. Header: close, "New Recipe" / "Edit Recipe", confirm ✓.
 - **Photo** group (Edit): row with a 60 thumbnail + text buttons "Choose photo" / "Remove". Uploads are downscaled to 1024 px JPEG.
 - **Ingredients** group: one row per ingredient: amount (width 56, `inputmode="decimal"`), unit picker (width 72), name (flex), and a remove button (`minus-circle` 22 `--red`). Last row: text button "+ Add ingredient". Optional kcal goes in a second line, shown via the row's disclosure.
 - **Steps** group: multiline, one step per line; footer "One step per line."
-- **Instagram links** group (Edit): removable rows + "Add link" row.
+- **Original videos** group (Edit): removable rows + "Add a link" row; the same links Add accepts (4.5).
 - Errors appear as group footers in `--red` (3.9).
 
 ### 4.7 You (tab)

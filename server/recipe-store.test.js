@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { canonicalizeInstagramUrl, createServer } from "./index.js";
+import { canonicalizeImportUrl, createServer } from "./index.js";
 import { createRecipeStore } from "./recipe-store.js";
 
 const recipe = {
@@ -107,24 +107,24 @@ test("migrates an older database schema on startup", () => {
   }
 });
 
-test("canonicalizes public Instagram posts and rejects other hosts", () => {
+test("canonicalizes public Instagram, Facebook and TikTok links and rejects other hosts", () => {
   assert.equal(
-    canonicalizeInstagramUrl("https://www.instagram.com/reel/ABC123/?igsh=tracking#comment"),
+    canonicalizeImportUrl("https://www.instagram.com/reel/ABC123/?igsh=tracking#comment"),
     "https://www.instagram.com/reel/ABC123/",
   );
   assert.equal(
-    canonicalizeInstagramUrl("https://www.instagram.com/reels/ABC123/?igsh=tracking"),
+    canonicalizeImportUrl("https://www.instagram.com/reels/ABC123/?igsh=tracking"),
     "https://www.instagram.com/reel/ABC123/",
   );
   assert.equal(
-    canonicalizeInstagramUrl("https://www.instagram.com/some.cook/reel/ABC123/?igsh=x"),
+    canonicalizeImportUrl("https://www.instagram.com/some.cook/reel/ABC123/?igsh=x"),
     "https://www.instagram.com/reel/ABC123/",
   );
-  assert.equal(canonicalizeInstagramUrl("https://m.instagram.com/p/ABC123"), "https://www.instagram.com/p/ABC123/");
-  assert.equal(canonicalizeInstagramUrl("https://instagr.am/p/ABC123/"), "https://www.instagram.com/p/ABC123/");
-  assert.throws(() => canonicalizeInstagramUrl("https://example.com/reel/ABC123/"), /Instagram/);
-  assert.throws(() => canonicalizeInstagramUrl("http://instagram.com/p/ABC123/"), /Instagram/);
-  assert.throws(() => canonicalizeInstagramUrl("https://instagram.com/stories/user/123/"), /Instagram/);
+  assert.equal(canonicalizeImportUrl("https://m.instagram.com/p/ABC123"), "https://www.instagram.com/p/ABC123/");
+  assert.equal(canonicalizeImportUrl("https://instagr.am/p/ABC123/"), "https://www.instagram.com/p/ABC123/");
+  assert.throws(() => canonicalizeImportUrl("https://example.com/reel/ABC123/"), /Instagram/);
+  assert.throws(() => canonicalizeImportUrl("http://instagram.com/p/ABC123/"), /Instagram/);
+  assert.throws(() => canonicalizeImportUrl("https://instagram.com/stories/user/123/"), /Instagram/);
 });
 
 test("stores a recipe once and attaches matching recipes from another source", () => {
