@@ -48,7 +48,8 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/admin/reports") return { name: "adminReports" };
   if (pathname === "/share-setup") return { name: "shareSetup" };
   if (pathname === "/privacy") return { name: "privacy" };
-  const classMatch = pathname.match(/^\/classes\/([^/]+)\/?$/);
+  // "/approvals" comes from join-request emails; it opens the class.
+  const classMatch = pathname.match(/^\/classes\/([^/]+)(?:\/approvals)?\/?$/);
   if (classMatch) return { name: "class", id: decodeURIComponent(classMatch[1]) };
   const joinMatch = pathname.match(/^\/join\/([^/]+)\/?$/);
   if (joinMatch) return { name: "join", code: decodeURIComponent(joinMatch[1]) };
@@ -167,6 +168,14 @@ export function openFromRootNav(state: NavState, to: string): NavState {
   const tab = rootTab(to);
   if (tab || isOutsideOnly(to)) return navigateNav(state, to);
   const target = state.outside ? (homeTab(to) ?? state.tab) : state.tab;
+  const root = state.stacks[target][0];
+  return { tab: target, outside: null, stacks: { ...state.stacks, [target]: [root, to] } };
+}
+
+/** A notification opens its page in the tab it belongs to, on top of that tab's root (DESIGN.md 5.6). */
+export function openInHomeTabNav(state: NavState, to: string): NavState {
+  if (rootTab(to) || isOutsideOnly(to)) return navigateNav(state, to);
+  const target = homeTab(to) ?? state.tab;
   const root = state.stacks[target][0];
   return { tab: target, outside: null, stacks: { ...state.stacks, [target]: [root, to] } };
 }

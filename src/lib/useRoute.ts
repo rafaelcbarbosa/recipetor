@@ -7,6 +7,7 @@ import {
   initialNav,
   navigateNav,
   openFromRootNav,
+  openInHomeTabNav,
   parseRoute,
   popNav,
   selectTabNav,
@@ -143,6 +144,15 @@ export function useNavigation(handlers: InTabHandlers) {
     [apply],
   );
 
+  /** A tapped notification: its page in the tab it belongs to (DESIGN.md 5.6). */
+  const openInHomeTab = useCallback(
+    (to: string) => {
+      const next = openInHomeTabNav(stateRef.current, to);
+      withTransition("tab", () => apply(next, "tab"), false);
+    },
+    [apply],
+  );
+
   const back = useCallback(({ animate = true }: { animate?: boolean } = {}) => {
     withTransition("pop", () => void backNow(), animate);
   }, [backNow]);
@@ -192,6 +202,7 @@ export function useNavigation(handlers: InTabHandlers) {
     lastKind: kindRef,
     navigate,
     openFromRoot,
+    openInHomeTab,
     back,
     selectTab,
     transition,

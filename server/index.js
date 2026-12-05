@@ -761,6 +761,21 @@ export function createServer({
       if (!deleted) return jsonResponse(response, 404, { error: "User not found." });
       return jsonResponse(response, 200, { message: "Account deleted successfully" });
     }
+    // Push notifications (DESIGN.md 5.6): the public key the browser subscribes with, and this device's subscription.
+    if (pathname === "/api/push" && request.method === "GET") {
+      return jsonResponse(response, 200, { enabled: store.push.enabled, publicKey: store.push.enabled ? store.push.publicKey : null });
+    }
+    if (pathname === "/api/push/subscription" && (request.method === "POST" || request.method === "DELETE")) {
+      checkSameOrigin(request);
+      const userId = extractUserId(request);
+      if (!userId) return jsonResponse(response, 401, { error: "Sign in to turn on notifications." });
+      const body = await readJson(request);
+      if (request.method === "DELETE") return jsonResponse(response, 200, store.push.unsubscribe(userId, body?.endpoint));
+      if (!store.push.enabled) return jsonResponse(response, 503, { error: "Notifications aren't set up on this server." });
+      const result = store.push.subscribe(userId, body?.subscription);
+      if (result.error) return jsonResponse(response, 400, { error: "This browser sent a subscription Recipetor can't use." });
+      return jsonResponse(response, 200, result);
+    }
     if (pathname === "/api/recipes" && request.method === "GET") {
       const userId = extractUserId(request);
       const filters = filtersFromParams(url.searchParams);

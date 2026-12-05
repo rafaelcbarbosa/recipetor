@@ -1,13 +1,20 @@
 {
+  "id": "/",
   "name": "Recipetor",
   "short_name": "Recipetor",
   "description": "Family recipes, cooking classes and Cook-Alongs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#F2F2F7",
   "theme_color": "#F2F2F7",
+  "categories": [
+    "food",
+    "lifestyle"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
   "icons": [
     {
       "src": "/recipetor.svg",
@@ -32,6 +39,70 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add a recipe",
+      "short_name": "Add",
+      "description": "Paste a link or type a recipe",
+      "url": "/add",
+      "icons": [
+        {
+          "src": "/icons/shortcut-add.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Discover",
+      "short_name": "Discover",
+      "description": "Recipes shared by other families",
+      "url": "/discover",
+      "icons": [
+        {
+          "src": "/icons/shortcut-discover.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Classes",
+      "short_name": "Classes",
+      "description": "Your cooking classes",
+      "url": "/classes",
+      "icons": [
+        {
+          "src": "/icons/shortcut-classes.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/library-narrow.png",
+      "sizes": "1170x2532",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Your recipe library"
+    },
+    {
+      "src": "/screenshots/recipe-narrow.png",
+      "sizes": "1170x2532",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "A recipe with ingredients and steps"
+    },
+    {
+      "src": "/screenshots/library-wide.png",
+      "sizes": "2560x1600",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Library and recipe side by side on iPad and desktop"
     }
   ],
   "share_target": {

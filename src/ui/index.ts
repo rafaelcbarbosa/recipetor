@@ -47,6 +47,7 @@ export {
   StepProgress,
   TagChip,
   Toast,
+  UpdateBanner,
   YouChip,
 } from "./Feedback";
 export { Alert, isModalOpen, Sheet, useModal, type AlertAction } from "./Overlay";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backTitle, currentPath, openFromRootNav, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+import { backTitle, currentPath, openFromRootNav, openInHomeTabNav, parseRoute, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
 
 test("cold links land in the right place", () => {
   assert.equal(initialNav("/").tab, "library");
@@ -93,4 +93,18 @@ test("wide layout: opening from the list replaces the detail pane instead of sta
   assert.equal(currentPath(state), "/classes/b");
   state = openFromRootNav(initialNav("/you"), "/notifications");
   assert.deepEqual(state.stacks.you, ["/you", "/notifications"]);
+});
+
+test("a tapped notification opens its page in the tab it belongs to", () => {
+  let state = navigateNav(initialNav("/"), "/discover");
+  state = openInHomeTabNav(state, "/classes/c1");
+  assert.equal(state.tab, "classes");
+  assert.deepEqual(state.stacks.classes, ["/classes", "/classes/c1"]);
+  state = openInHomeTabNav(state, "/notifications");
+  assert.equal(state.tab, "you");
+  assert.deepEqual(state.stacks.you, ["/you", "/notifications"]);
+});
+
+test("join-request email links (/classes/:id/approvals) open the class", () => {
+  assert.deepEqual(parseRoute("/classes/abc/approvals"), { name: "class", id: "abc" });
 });

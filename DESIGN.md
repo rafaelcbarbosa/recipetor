@@ -1,6 +1,6 @@
 # Recipetor Design Spec
 
-**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-04).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-05).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
 **Changes in 2.2** (everything else is unchanged from 2.0):
 
@@ -17,6 +17,7 @@
 - **iPad and desktop:** a wide layout that matches the phone design: sidebar with the five destinations, list column, detail pane (4.20).
 - **Safari controls:** how the layout behaves when iOS shows its minimal browser controls (5.1).
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
+- **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 
 The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
@@ -286,6 +287,7 @@ iOS Settings style: fields live inside grouped rows, not as separate boxes.
 - **Progress bar:** capsule height 4, `--fill` track, `--tint` bar, animated width.
 - **Step progress** (Queue): 4 progress bars in a row, gap 4, with Caption 1 labels below; finished and current = `--tint`, upcoming = `--fill`; the current label is `--label` 600, the others `--label-2`.
 - **Toast / HUD:** glass capsule, top center at safe-area + 8, height 44, padding 0 16, icon 20 + Subheadline 600, auto-hides after 3 s, swipe up to dismiss, `role="status"`. Example: "Recipe ready: Carbonara" (tap opens the recipe).
+- **New version ready** (5.5): same capsule, but just above the tab bar or action bar (bottom = the bar's clearance − 4), because it stays until tapped: `rotate-cw` 20 in `--tint`, "New version ready", then "Update" in `--tint-text`. Tapping anywhere on it updates and reloads. Hidden while the connection banner or a toast shows.
 - **Connection banner:** same capsule, stays until a request succeeds, with a spinner and the message "Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few." (2 lines allowed, radius 22).
 - **Skeletons:** while a list loads for the first time, show 6 recipe rows with `--fill` blocks (thumbnail, 2 text bars) and a slow 1.2 s shimmer. Never a full-screen spinner.
 - **Empty state:** centered in the free space: icon 48 `--label-3`, Title 2, Subheadline `--label-2` (max 280 wide), optional Filled button (auto width). Examples are in section 4.
@@ -482,6 +484,12 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 
 Grouped list, sectioned by day. Row: leading 30 tile icon (`--tint-soft` + `--tint`), title (Body, 2 lines), subtitle (Footnote time-ago `--label-2`); unread rows show an 8 px `--tint` dot on the leading edge. Action bar (3.16): "‹ You"; trailing **Mark all read** (`check-check`). Empty: "You're all caught up".
 
+Above the list, a one-row group: **Notifications on this device** with a switch (5.6). Footer (Footnote `--label-2`) by case:
+- Can be turned on: "Join requests and class updates arrive even when Recipetor is closed."
+- Blocked in the system: switch disabled; "Notifications are blocked for Recipetor. Allow them in Settings › Notifications, or in your browser's site settings."
+- iPhone/iPad in Safari (not on the Home Screen): switch disabled; "To get notifications on iPhone or iPad, add Recipetor to your Home Screen: tap Share, then Add to Home Screen, and open it from there."
+- Browser without push: switch disabled; "This browser can't show notifications. Class updates still arrive by email."
+
 ### 4.13 Public recipe (`/r/:id`, opened from a shared link)
 
 Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glass banner at the bottom (like a Smart App Banner): app icon 36 + "Recipetor" (Headline) / "Save it to your library" (Footnote) + Small Filled **Open**. Action bar (3.16) without a back button (it is an entry page): trailing Share; More → Report recipe (sheet: reason picker + note + Filled **Send report**). The Open banner sits above it.
@@ -518,7 +526,7 @@ Reading screen (as 4.15), heading "Share from Instagram" and action bar "‹ You
 
 Drawn in the canvas ("iPad & desktop"), matching the 2.2 phone design. Built 2026-12-05.
 
-- **When:** viewport 768 px or wider. Below that, the phone layout.
+- **When:** viewport 768 px or wider and at least 500 tall. Below that, the phone layout (a phone turned sideways keeps it, centered at 480 max).
 - **Sidebar** (248 wide, `--bg`, 0.5 px `--separator` right edge, full height): app mark (32 × 32, radius 8, `#FF9500`) + "Recipetor" (Title 3), then the same five destinations as the tab bar (3.1), as 44-tall capsule rows: icon 24 + label (Body 500). Selected: `--fill` capsule, `--tint` filled icon and label. **Add** keeps its orange capsule icon. Classes and You keep their red badges, right-aligned. The sidebar replaces the tab bar; there is no tab bar on wide screens.
 - **List column** (360–440 wide, 0.5 px `--separator` right edge): the root screen of the selected destination exactly as on the phone (Large Title, 44-tall search, chips wrapping instead of scrolling, queue status card, grouped list), padding 24 16. The selected row is highlighted with `--tint-soft`.
 - **Detail pane** (the rest, content max-width 760, centered, padding 24 32): the pushed screen for the selected row. Recipe detail on wide screens:
@@ -540,8 +548,11 @@ Recipetor stays a web app. These rules close the gap with native apps.
 ### 5.1 Shell
 
 - `index.html`: `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, `apple-mobile-web-app-capable` = yes, `apple-mobile-web-app-status-bar-style` = `black-translucent`, `apple-mobile-web-app-title` = Recipetor, `apple-touch-icon` 180.
-- Manifest: `display: "standalone"`, `background_color` / `theme_color` = `--bg`, `orientation: "portrait"`, maskable icons, `share_target` (Android; iOS ignores it).
-- Splash screens: `apple-touch-startup-image` for the current iPhone sizes, light and dark (`--bg` with the centered app icon).
+- Manifest (a light and a dark copy, identical except colors and icons, 2.7): `id: "/"`, `display: "standalone"`, `background_color` / `theme_color` = `--bg`, maskable icons, `share_target` (Android; iOS ignores it). **No orientation lock**, so iPad and Android tablets can turn sideways into the wide layout (4.20).
+  - `launch_handler: focus-existing`: a share, shortcut or notification reuses the open Recipetor window instead of opening a second one.
+  - `shortcuts` (long-press the app icon, Android and desktop): Add a recipe, Discover, Classes. Icons: the tab glyph in white on `--tint`, full bleed.
+  - `screenshots` (Android's install sheet): Library and Recipe on a phone, Library with a recipe open on a wide screen, light mode.
+- Splash screens: `apple-touch-startup-image` for every current iPhone and iPad size, portrait and landscape, light and dark (`--bg` with the centered app icon: 120 on iPhone, 160 on iPad). `scripts/render-pwa-assets.mjs` renders them and writes the tags into `index.html`.
 - Height: use `100dvh` and `env(safe-area-inset-*)`. No `100vh`.
 - **If iOS shows Safari controls (minimal UI).** With `display: "standalone"` and every page inside the manifest `scope`, a Home Screen app has no browser controls, and that is the target. iOS adds controls when the manifest says `minimal-ui` or `browser`, or after a navigation leaves the scope (a sign-in redirect, an outside link): the site address at the top (about 113 px including the status bar, with a menu button) and, at the bottom, a back button and a Share / Reload / Open-in-Safari capsule (about 84 px). The layout must still work then (canvas page **With Safari controls**: every phone screen drawn this way):
   - Position everything from the **viewport**, never from fixed screen sizes: the tab bar's `bottom: max(env(safe-area-inset-bottom), 12px)` already puts it above Safari's bottom controls, and the Large Title starts 8 below the top of the viewport.
@@ -570,6 +581,19 @@ Recipetor stays a web app. These rules close the gap with native apps.
 ### 5.4 Offline
 
 The service worker caches the shell and recently opened recipes. When offline, show the connection banner (3.11), keep content on screen, and disable actions that need the server (40% opacity, with a footnote "Available when you're back online").
+
+### 5.5 App updates
+
+A new build installs in the background and **waits**. The app shows **New version ready** (3.11); tapping it switches to the new version and reloads once, so nothing changes under someone's finger mid-task. A page that loads while a new build is waiting is already the new version (pages load network-first), so the new build takes over quietly, without the banner. An app left open checks for a new build when it comes back to the front, at most every 10 minutes.
+
+### 5.6 Notifications on the device
+
+- **What arrives:** the same events as the Notifications screen (4.12) that are about someone else's action: join requests and families joining (class admins), approved, declined, removed, made admin. Title = the email subject ("New request to join Thursday Club"); text = its first sentence. Creating your own class sends nothing.
+- **Tap:** opens the class (or Notifications) in its own tab, in the window that is already open.
+- **App icon badge:** the unread count, set when a notification arrives and whenever the app loads the count; cleared on sign-out. Shows on iPhone/iPad Home Screen apps, Android Chrome and desktop.
+- **Where it works:** Android (any browser), desktop browsers, and iPhone/iPad from iOS 16.4 **only when opened from the Home Screen**. Ask for permission only when the switch is tapped, never on launch (iOS refuses a request that does not come from a tap).
+- **Sign-out** turns notifications off on that device; signing in again on a device that already allowed them keeps them on for the new account. Deleting the account removes all its devices.
+- Email keeps working as before; push is in addition, never instead.
 
 ---
 

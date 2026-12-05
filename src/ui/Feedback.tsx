@@ -73,6 +73,17 @@ export function Toast({
   );
 }
 
+/** A new version is installed and waiting (DESIGN.md 3.11, 5.5). Stays until tapped. */
+export function UpdateBanner({ onUpdate }: { onUpdate: () => void }) {
+  return (
+    <button type="button" className="ui-toast ui-glass ui-press is-update" role="status" onClick={onUpdate}>
+      <Icon name="rotate-cw" size={20} />
+      <span>New version ready</span>
+      <span className="ui-toast-action">Update</span>
+    </button>
+  );
+}
+
 /** Stays until a request succeeds (DESIGN.md 3.11). */
 export function ConnectionBanner() {
   return (

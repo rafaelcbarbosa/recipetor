@@ -76,7 +76,7 @@
   font-size: var(--fs-caption2); line-height: var(--lh-caption2); font-weight: 500;
 }
 .ui-build-label.is-on-media { color: rgba(255, 255, 255, .75); }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 500px) {
   .ui-build-label { right: 16px; top: 8px; }
 }
 
@@ -367,6 +367,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
   transition: transform 200ms cubic-bezier(.32, .72, 0, 1);
 }
 .ui-switch:checked { background: var(--green); }
+.ui-switch:disabled { opacity: 0.4; cursor: default; }
 .ui-switch:checked::after { transform: translateX(20px); }
 
 .ui-stepper {
@@ -427,6 +428,11 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 }
 .ui-toast.is-banner { width: calc(100% - 32px); border-radius: var(--r-group); font-weight: 400; cursor: default; }
 .ui-toast svg { color: var(--tint); flex: none; }
+.ui-toast-action { margin-left: 4px; color: var(--tint-text); }
+/* "New version ready" stays until tapped, so it sits just above the tab bar / action bar instead of over the title (5.5). */
+.ui-toast.is-update { top: auto; bottom: calc(var(--bar-clearance) - 4px); }
+@media (prefers-reduced-motion: no-preference) { .ui-toast.is-update { animation-name: ui-toast-up; } }
+@keyframes ui-toast-up { from { opacity: 0; transform: translate(-50%, 16px); } }
 @keyframes ui-toast-in { from { opacity: 0; transform: translate(-50%, -16px); } }
 
 .ui-skeleton { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }

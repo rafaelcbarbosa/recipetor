@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import "./App.css";
 import { parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
+import { applyUpdate, useUpdateReady } from "./lib/appUpdate";
+import { refreshPush, setIconBadge, turnOffPush } from "./lib/push";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
@@ -23,6 +25,7 @@ import {
   MultilineRow,
   Row,
   ConnectionBanner,
+  UpdateBanner,
   ChipRow,
   EmptyState as EmptyStateV2,
   FilterChip,
@@ -305,7 +308,26 @@ function App() {
   useEffect(() => {
     if (token) localStorage.setItem("recipetor_token", token);
     else localStorage.removeItem("recipetor_token");
+    if (token) void refreshPush(token);
   }, [token]);
+
+  // The unread count on the app icon (DESIGN.md 5.6); cleared when signed out.
+  useEffect(() => {
+    setIconBadge(token ? youBadge : 0);
+  }, [token, youBadge]);
+
+  // A tapped notification opens its page in this window (DESIGN.md 5.6).
+  const openFromNotification = useRef(nav.openInHomeTab);
+  openFromNotification.current = nav.openInHomeTab;
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; path?: string } | null;
+      if (data?.type === "OPEN" && typeof data.path === "string" && data.path.startsWith("/")) openFromNotification.current(data.path);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, []);
 
   useEffect(() => {
     const term = query.trim();
@@ -1395,6 +1417,8 @@ function App() {
 
   function handleLogout() {
     clearOfflineRecipes();
+    // This device stops getting the signed-out account's notifications.
+    void turnOffPush(token);
     setToken(null);
     setUser(null);
     setRecipes((current) => current.map((recipe) => ({ ...recipe, isFavorite: false, myRating: null, canDelete: false })));
@@ -1421,6 +1445,7 @@ function App() {
       setHistory([]);
       setAuthMode(null);
       clearOfflineRecipes();
+      void turnOffPush(null);
       setNotice("Your account was deleted.");
       return null;
     } catch {
@@ -1450,6 +1475,7 @@ function App() {
   // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,
   // and the pushed screen in a detail pane.
   const wide = useWideLayout();
+  const updateReady = useUpdateReady();
   const showTabBar = !wide && !pushed && !sheetOpen;
   /** Opens a page from a root screen: in the wide layout it replaces the detail pane's page. */
   const openFromList = (to: string) => (wide ? nav.openFromRoot(to) : navigate(to));
@@ -1864,6 +1890,11 @@ function App() {
       {isOffline && (
         <div className="ui-root">
           <ConnectionBanner />
+        </div>
+      )}
+      {updateReady && !isOffline && !notice && (
+        <div className="ui-root">
+          <UpdateBanner onUpdate={applyUpdate} />
         </div>
       )}
       <BackLabelContext.Provider value={nav.backTitle}>

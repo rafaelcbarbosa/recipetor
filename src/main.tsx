@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import App from "./App";
 import { followColorSchemeForAppIcon } from "./lib/pwaIcon";
+import { registerServiceWorker } from "./lib/appUpdate";
 
 followColorSchemeForAppIcon();
 
@@ -28,8 +29,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>,
 );
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js");
-  });
-}
+if (import.meta.env.PROD) registerServiceWorker();
+
+// Manifest launch_handler "focus-existing" (DESIGN.md 5.1): a share, a shortcut or a notification
+// opened while Recipetor is already open focuses that window and hands the address over here.
+type LaunchParams = { targetURL?: string };
+const launchQueue = (window as Window & { launchQueue?: { setConsumer: (consumer: (params: LaunchParams) => void) => void } }).launchQueue;
+launchQueue?.setConsumer((params) => {
+  if (params.targetURL && params.targetURL !== window.location.href) window.location.assign(params.targetURL);
+});

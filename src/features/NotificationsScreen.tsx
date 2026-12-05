@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, type Notification } from "../lib/api";
 import { groupByDay, timeAgo } from "../lib/time";
-import { ActionButton, EmptyState, Icon, PullToRefresh, PushedNavBar, Section, SkeletonRows, type IconName } from "../ui";
+import { pushAvailability, pushState, turnOffPush, turnOnPush, type PushState } from "../lib/push";
+import { ActionButton, EmptyState, Icon, PullToRefresh, PushedNavBar, Section, SkeletonRows, SwitchRow, type IconName } from "../ui";
 
 const LABELS: Record<string, string> = {
   join_request: "New request to join",
@@ -25,6 +26,57 @@ function describe(item: Notification) {
   const message = typeof item.payload?.message === "string" ? item.payload.message : "";
   const label = LABELS[item.type] ?? "Class update";
   return [label, className && `in ${className}`, parent && `· ${parent}`, message && `· ${message}`].filter(Boolean).join(" ");
+}
+
+const PUSH_FOOTERS = {
+  available: "Join requests and class updates arrive even when Recipetor is closed.",
+  blocked: "Notifications are blocked for Recipetor. Allow them in Settings › Notifications, or in your browser's site settings.",
+  "needs-home-screen": "To get notifications on iPhone or iPad, add Recipetor to your Home Screen: tap Share, then Add to Home Screen, and open it from there.",
+  unsupported: "This browser can't show notifications. Class updates still arrive by email.",
+};
+
+/** "Notifications on this device" (DESIGN.md 4.12, 5.6): one switch, with what to do when it can't be turned on. */
+function PushSwitch({ token }: { token: string | null }) {
+  const availability = pushAvailability();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void pushState().then((value) => active && setState(value));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function change(on: boolean) {
+    if (!token || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setState(on ? await turnOnPush(token) : await turnOffPush(token));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change notifications.");
+      setState(await pushState());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const footer =
+    error ||
+    (availability !== "available" ? PUSH_FOOTERS[availability] : state === "blocked" ? PUSH_FOOTERS.blocked : PUSH_FOOTERS.available);
+  return (
+    <Section footer={footer}>
+      <SwitchRow
+        label="Notifications on this device"
+        checked={state === "on"}
+        disabled={!token || busy || state === null || availability !== "available" || state === "blocked"}
+        onChange={(on) => void change(on)}
+      />
+    </Section>
+  );
 }
 
 /** Notifications (DESIGN.md 4.12): grouped by day, unread dot, Mark all read. */
@@ -77,6 +129,7 @@ export function NotificationsScreen({
       />
       <PullToRefresh onRefresh={load} />
       {error && <p className="ui-section-footer is-error notifications-error" role="alert">{error}</p>}
+      <PushSwitch token={token} />
       {items === null ? (
         <div className="notifications-loading">
           <SkeletonRows count={4} />

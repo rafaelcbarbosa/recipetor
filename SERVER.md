@@ -165,6 +165,15 @@ verification and password reset codes can be delivered. Set
 `RECIPETOR_ADMIN_EMAIL` to the site admin's account email; with it unset, nobody
 can open telemetry, review reports or delete other people's recipes.
 
+Push notifications need no setup: on first start the app makes a VAPID key pair
+and keeps it in `data/.vapid-keys.json` (next to the database). Keep that file:
+new keys end every device's subscription, and people would have to turn
+notifications on again. To manage the keys yourself, set
+`RECIPETOR_VAPID_PUBLIC_KEY` and `RECIPETOR_VAPID_PRIVATE_KEY` (from
+`npx web-push generate-vapid-keys`). The server sends pushes to the browsers'
+push services over HTTPS (Google, Apple, Mozilla, Microsoft), so outbound port
+443 must be open.
+
 `RECIPETOR_ORIGIN` may be set to the exact public origin (for example
 `https://recipes.example.com`) to further restrict browser import requests. The
 app also limits imports to 10 per source connection per hour.
@@ -296,4 +305,4 @@ extractor/extract-recipe 'https://www.instagram.com/reel/ABC123/' --raw
 - Thumbnail URLs are unguessable hashes served from `/media/` and are intended
   to be public.
 - Point the app's HTTPS reverse proxy at port 8787 only.
-- Back up `data/recipetor.sqlite`, `data/media/`, and the app `.env`.
+- Back up `data/recipetor.sqlite`, `data/media/`, `data/.vapid-keys.json`, and the app `.env`.

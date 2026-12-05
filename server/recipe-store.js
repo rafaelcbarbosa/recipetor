@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import nodemailer from "nodemailer";
 import { createClassStore, initClassSchema } from "./class-store.js";
 import { createPublicStore } from "./public-store.js";
+import { createPushStore, createWebPushSender, initPushSchema, loadVapidKeys } from "./push.js";
 import { detectAllergens, resolveAllergens } from "./allergens.js";
 
 const FINISHED_JOB_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -345,7 +346,7 @@ function toRecipe(row, sourceRows, userId = null, isAdmin = false) {
 
 export function createRecipeStore(
   databasePath = "./data/recipetor.sqlite",
-  { emailSender = sendEmail, generateCode = defaultGenerateCode } = {},
+  { emailSender = sendEmail, generateCode = defaultGenerateCode, pushSender, vapidKeys } = {},
 ) {
   const path = databasePath === ":memory:" ? databasePath : resolve(databasePath);
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
@@ -650,6 +651,7 @@ export function createRecipeStore(
   `);
 
   initClassSchema(db);
+  initPushSchema(db);
 
   const publicOrigin = (
     process.env.RECIPETOR_PUBLIC_ORIGIN ||
@@ -715,8 +717,17 @@ export function createRecipeStore(
   const deleteExpiredPasswordResetCodesStmt = db.prepare("DELETE FROM password_reset_codes WHERE expires_at < ?");
   const updateUserPasswordStmt = db.prepare("UPDATE users SET password_hash = ?, salt = ? WHERE email = ?");
 
+  // Push (DESIGN.md 5.6). Real databases get keys kept next to them and the web-push sender;
+  // an in-memory database (tests) sends nothing unless a sender is passed in.
+  const pushKeys = vapidKeys ?? loadVapidKeys(path === ":memory:" ? null : resolve(dirname(path), ".vapid-keys.json"));
+  const pushStore = createPushStore(db, {
+    publicKey: pushKeys.publicKey,
+    send: pushSender !== undefined ? pushSender : path === ":memory:" ? null : createWebPushSender(pushKeys, publicOrigin),
+  });
+
   const classStore = createClassStore(db, {
     sendEmail: emailSender,
+    sendPush: (userId, message) => pushStore.notify(userId, message),
     origin: publicOrigin,
     canViewRecipe: (recipeId, userId) => canViewRecipe(recipeById.get(recipeId), userId, false),
     getRecipe: (recipeId, userId) => getRecipe(recipeId, userId, false),
@@ -2326,5 +2337,6 @@ export function createRecipeStore(
     // Classes, Cook-Alongs, and public recipes
     classes: classStore,
     public: publicStore,
+    push: pushStore,
   };
 }

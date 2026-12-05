@@ -494,10 +494,12 @@ export function SwitchRow({
   label,
   checked,
   onChange,
+  disabled = false,
 }: {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -512,6 +514,7 @@ export function SwitchRow({
           role="switch"
           className="ui-switch"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
         />
       </div>

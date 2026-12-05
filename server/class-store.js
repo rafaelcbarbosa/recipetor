@@ -205,6 +205,7 @@ export function createClassStore(
   db,
   {
     sendEmail = async () => false,
+    sendPush = async () => 0,
     origin = "https://recipetor.barbtech.com",
     canViewRecipe = () => false,
     getRecipe = () => null,
@@ -368,6 +369,26 @@ export function createClassStore(
     return { class: getClassForUser(id, userId) };
   }
 
+  /**
+   * The push that goes with a notification (DESIGN.md 5.6): the email subject as the title, the
+   * email's first paragraph as plain text, and the page to open. The icon badge carries the
+   * unread count. Sent after the row is saved and never awaited, so it cannot slow or fail the action.
+   */
+  function pushNotification(userId, type, classId, subject, body) {
+    const firstParagraph = (body.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+    const url = classId && type !== "member_removed" ? `/classes/${encodeURIComponent(classId)}` : "/notifications";
+    void Promise.resolve()
+      .then(() => sendPush(userId, { title: subject, body: firstParagraph, url, tag: `${type}:${classId ?? ""}`, badge: unreadNotificationCount(userId) }))
+      .catch(() => 0);
+  }
+
   function notifyClassAdmins(classId, type, payload, subject, body) {
     const admins = db
       .prepare(
@@ -381,6 +402,7 @@ export function createClassStore(
     );
     for (const admin of admins) {
       insert.run(randomUUID(), admin.id, type, classId, JSON.stringify(payload), timestamp);
+      pushNotification(admin.id, type, classId, subject, body);
       void sendEmail(admin.email, subject, emailShell(subject, body)).catch(() => false);
     }
     return admins;
@@ -391,6 +413,7 @@ export function createClassStore(
     db.prepare(
       "INSERT INTO notifications (id, user_id, type, class_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     ).run(randomUUID(), userId, type, classId, JSON.stringify(payload), now());
+    pushNotification(userId, type, classId, subject, body);
     if (user?.email) {
       void sendEmail(user.email, subject, emailShell(subject, body)).catch(() => false);
     }
