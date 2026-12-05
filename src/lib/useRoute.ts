@@ -6,6 +6,7 @@ import {
   depth as stackDepth,
   initialNav,
   navigateNav,
+  openFromRootNav,
   parseRoute,
   popNav,
   selectTabNav,
@@ -131,6 +132,17 @@ export function useNavigation(handlers: InTabHandlers) {
     [apply],
   );
 
+  /** Wide layout: open a page from the list column, replacing the detail pane's stack (DESIGN.md 4.20). */
+  const openFromRoot = useCallback(
+    (to: string) => {
+      const current = stateRef.current;
+      const next = openFromRootNav(current, to);
+      if (currentPath(next) === currentPath(current) && next.tab === current.tab) return;
+      apply(next, "push");
+    },
+    [apply],
+  );
+
   const back = useCallback(({ animate = true }: { animate?: boolean } = {}) => {
     withTransition("pop", () => void backNow(), animate);
   }, [backNow]);
@@ -179,6 +191,7 @@ export function useNavigation(handlers: InTabHandlers) {
     backTitle: backTitle(state),
     lastKind: kindRef,
     navigate,
+    openFromRoot,
     back,
     selectTab,
     transition,

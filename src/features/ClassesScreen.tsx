@@ -27,8 +27,11 @@ export function ClassesScreen({
   onOpenClass,
   onJoin,
   onNeedAuth,
+  selectedId,
 }: {
   token: string | null;
+  /** Wide layout: the class open in the detail pane. */
+  selectedId?: string;
   onOpenClass: (classId: string) => void;
   onJoin: (code: string) => void;
   onNeedAuth?: () => void;
@@ -162,6 +165,7 @@ export function ClassesScreen({
             return (
               <Row
                 key={item.id}
+                selected={item.id === selectedId}
                 headline
                 leading={<span className="class-tile" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</span>}
                 title={item.name}

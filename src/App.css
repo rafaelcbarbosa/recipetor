@@ -4322,3 +4322,187 @@ a.ui-row.recipe-source {
   position: absolute;
   inset: 0 -6px;
 }
+
+/* ---------- Wide layout: iPad and desktop, from 768 px (DESIGN.md 4.20) ---------- */
+/* Sidebar 248 | list column (the tab's root screen) | detail pane (the pushed page). The list column
+   scrolls on its own; the pane scrolls with the window, so its status-bar fade and scroll memory work
+   as on the phone. */
+.app.is-wide {
+  --side-w: 248px;
+  --list-w: clamp(360px, 32vw, 440px);
+  display: grid;
+  grid-template-columns: var(--side-w) var(--list-w) minmax(0, 1fr);
+  max-width: none;
+  align-items: start;
+}
+
+.wide-sidebar,
+.wide-list {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  border-right: 0.5px solid var(--separator);
+  background: var(--bg);
+}
+
+.wide-sidebar {
+  padding: 24px 12px;
+  overflow-y: auto;
+}
+
+.wide-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 16px;
+}
+
+/* No tab bar here: the list only needs a little room at the end. */
+.wide-list > .ui-root,
+.wide-list .screen.library-root,
+.wide-list > div > .ui-root {
+  padding-bottom: 32px;
+}
+
+/* Chips wrap instead of scrolling in the list column. */
+.wide-list .ui-chip-row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.wide-pane {
+  min-width: 0;
+  min-height: 100dvh;
+  padding: 16px 16px 0;
+}
+
+.wide-pane > * {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.wide-pane-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - 16px);
+}
+
+/* The status-bar fade covers only the pane, the part that scrolls with the window. */
+.app.is-wide .ui-status-fade {
+  left: calc(var(--side-w) + var(--list-w));
+}
+
+/* The action bar floats at the bottom right of the pane. */
+.wide-pane .ui-actionbar {
+  left: auto;
+  right: 32px;
+  bottom: 24px;
+  margin: 0;
+  max-width: none;
+}
+
+/* Recipe detail in the pane: hero as a rounded card, Watch + rating side by side, then tags,
+   then Ingredients and Steps in two columns (each wraps under the other when narrow). */
+.wide-pane .recipe-hero-wrap {
+  margin: 8px 16px 0;
+  overflow: hidden;
+  border-radius: var(--r-group);
+}
+
+.wide-pane .recipe-hero-wrap .ui-hero {
+  height: 260px;
+}
+
+.wide-pane .recipe-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: stretch;
+  padding-top: 16px;
+}
+
+.wide-pane .recipe-top > .recipe-watch {
+  margin-top: 0;
+}
+
+.wide-pane .recipe-top > .ui-section,
+.wide-pane .recipe-top > .recipe-watch > .ui-section {
+  margin-bottom: 0;
+  height: 100%;
+}
+
+.wide-pane .recipe-top .ui-group,
+.wide-pane .recipe-top .ui-row-item,
+.wide-pane .recipe-top .recipe-rating {
+  height: 100%;
+}
+
+.wide-pane .recipe-top > .recipe-tags {
+  grid-column: 1 / -1;
+  order: 3;
+}
+
+.wide-pane .recipe-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+}
+
+/* iPad portrait and small windows: the sidebar keeps only its icons, so the detail pane stays usable
+   (at 768 px a full sidebar and list would leave the pane under 200 px). */
+@media (max-width: 1179px) {
+  .app.is-wide {
+    --side-w: 76px;
+    --list-w: 360px;
+  }
+
+  .wide-sidebar {
+    padding-inline: 10px;
+  }
+
+  /* The pane is about phone-width here, so it takes the phone's 16 px gutters. */
+  .wide-pane {
+    padding-inline: 0;
+  }
+
+  .wide-pane .ui-actionbar {
+    right: 16px;
+  }
+
+  /* Keeps "Your rating" on one line in the narrower pane. */
+  .wide-pane .recipe-rating .ui-row-text {
+    white-space: nowrap;
+  }
+
+  .wide-pane .recipe-star {
+    width: 38px;
+  }
+
+  .wide-sidebar .ui-sidebar-brand {
+    justify-content: center;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .wide-sidebar .ui-sidebar-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .wide-sidebar .ui-sidebar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .wide-sidebar .ui-sidebar-badge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: var(--fs-caption2);
+  }
+}

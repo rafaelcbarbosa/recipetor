@@ -159,6 +159,18 @@ export function navigateNav(state: NavState, to: string): NavState {
   };
 }
 
+/**
+ * Open a page from the list column of the wide layout (DESIGN.md 4.20): it replaces whatever the
+ * detail pane showed, so picking one row after another doesn't pile up a back stack.
+ */
+export function openFromRootNav(state: NavState, to: string): NavState {
+  const tab = rootTab(to);
+  if (tab || isOutsideOnly(to)) return navigateNav(state, to);
+  const target = state.outside ? (homeTab(to) ?? state.tab) : state.tab;
+  const root = state.stacks[target][0];
+  return { tab: target, outside: null, stacks: { ...state.stacks, [target]: [root, to] } };
+}
+
 /** One step back within the current tab, or null when already at its root. */
 export function popNav(state: NavState): NavState | null {
   if (state.outside) return { ...state, outside: null };

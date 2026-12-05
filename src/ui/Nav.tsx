@@ -69,6 +69,12 @@ export function LargeTitleHeader({ title }: { title: string }) {
 export const BackLabelContext = createContext("Back");
 
 /**
+ * Wide layout (DESIGN.md 4.20): a screen opened from the list column has no back button, since the
+ * list stays visible next to it.
+ */
+export const HideBackContext = createContext(false);
+
+/**
  * Action bar (DESIGN.md 3.16): on pushed screens, back and the screen's actions sit at the bottom,
  * in the tab bar's place and shape. Leading: "‹ Parent"; trailing: up to 3 ActionButtons.
  * Without onBack (an entry page such as a shared recipe), only the actions show.
@@ -83,10 +89,13 @@ export function ActionBar({
   children?: ReactNode;
 }) {
   const parent = useContext(BackLabelContext);
+  const hideBack = useContext(HideBackContext);
   const label = backLabel ?? parent;
+  const showBack = Boolean(onBack) && !hideBack;
+  if (!showBack && !children) return null;
   return (
     <div className="ui-actionbar ui-glass" role="toolbar" aria-label="Actions">
-      {onBack && (
+      {showBack && (
         <button type="button" className="ui-actionbar-back ui-press" aria-label={`Back to ${label}`} onClick={onBack}>
           <Icon name="chevron-left" size={24} />
           <span>{label}</span>
@@ -198,6 +207,56 @@ export function TabBar({
             )}
             {tab.label}
             <Badge count={badge} />
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/**
+ * Sidebar of the wide layout (DESIGN.md 4.20): the app mark, then the tab bar's five destinations as
+ * 44-tall capsule rows. Add keeps its orange capsule; badges sit at the right.
+ */
+export function Sidebar({
+  tabs,
+  current,
+  onSelect,
+}: {
+  tabs: TabItem[];
+  current: string;
+  onSelect: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  return (
+    <nav className="ui-sidebar" aria-label="Recipetor">
+      <div className="ui-sidebar-brand">
+        <span className="ui-sidebar-mark" aria-hidden="true">
+          <Icon name="soup" size={20} />
+        </span>
+        Recipetor
+      </div>
+      {tabs.map((tab) => {
+        const on = tab.id === current;
+        const badge = tab.badge ?? 0;
+        return (
+          <a
+            key={tab.id}
+            href={tab.href}
+            className="ui-sidebar-item ui-press"
+            title={tab.label}
+            aria-current={on ? "page" : undefined}
+            aria-label={badge > 0 ? `${tab.ariaLabel ?? tab.label}, ${badge}` : tab.ariaLabel}
+            onClick={(event) => onSelect(tab.id, event)}
+          >
+            {tab.capsule ? (
+              <span className="ui-tab-action" aria-hidden="true">
+                <Icon name={tab.icon} size={20} />
+              </span>
+            ) : (
+              <Icon name={tab.icon} size={24} filled={on} />
+            )}
+            <span className="ui-sidebar-label">{tab.label}</span>
+            {badge > 0 && <span className="ui-sidebar-badge">{badge > 9 ? "9+" : badge}</span>}
           </a>
         );
       })}

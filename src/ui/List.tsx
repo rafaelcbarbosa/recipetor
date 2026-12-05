@@ -40,6 +40,8 @@ type RowProps = {
   href?: string;
   /** id on the list item, e.g. to scroll a row into view. */
   itemId?: string;
+  /** Wide layout: the row whose page is open in the detail pane (DESIGN.md 4.20). */
+  selected?: boolean;
 };
 
 export function Row({
@@ -55,6 +57,7 @@ export function Row({
   onClick,
   href,
   itemId,
+  selected = false,
 }: RowProps) {
   const lead =
     leading ??
@@ -69,6 +72,7 @@ export function Row({
     lead ? "has-leading" : "",
     destructive ? "is-destructive" : "",
     centered ? "is-centered" : "",
+    selected ? "is-selected" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -125,7 +129,10 @@ export function RecipeRow({
   onOpen,
   onToggleFavorite,
   trailing,
+  selected = false,
 }: {
+  /** Wide layout: the recipe open in the detail pane (DESIGN.md 4.20). */
+  selected?: boolean;
   title: string;
   imageUrl?: string | null;
   meta?: string;
@@ -139,7 +146,7 @@ export function RecipeRow({
 }) {
   return (
     <li className="ui-row-item">
-      <div className="ui-row ui-recipe-row">
+      <div className={`ui-row ui-recipe-row${selected ? " is-selected" : ""}`} aria-current={selected || undefined}>
         <button type="button" className="ui-recipe-main ui-press" onClick={onOpen}>
           <Thumb src={imageUrl} size={60} />
           <span className="ui-row-text">

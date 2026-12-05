@@ -29,8 +29,11 @@ export function DiscoverScreen({
   token,
   onOpenRecipe,
   onNeedAuth,
+  selectedId,
 }: {
   token: string | null;
+  /** Wide layout: the recipe open in the detail pane. */
+  selectedId?: string;
   onOpenRecipe: (id: string) => void;
   onBack?: () => void;
   onNeedAuth: () => void;
@@ -140,6 +143,7 @@ export function DiscoverScreen({
             {recipes.map((recipe) => (
               <RecipeRow
                 key={recipe.id}
+                selected={recipe.id === selectedId}
                 title={recipe.title}
                 imageUrl={recipe.imageUrl}
                 meta={meta(recipe) || recipe.sharedBy}

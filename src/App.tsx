@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import "./App.css";
-import { TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type TabId } from "./lib/useRoute";
+import { parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
+import { useWideLayout } from "./lib/useWideLayout";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
 import { RecipeDetail } from "./features/RecipeDetail";
@@ -37,6 +38,8 @@ import {
   TabBar,
   ToggleChip,
   BackLabelContext,
+  HideBackContext,
+  Sidebar,
   BuildLabel,
   StatusBarFade,
 } from "./ui";
@@ -1444,24 +1447,32 @@ function App() {
   const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
   const sheetOpen = Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
-  const showTabBar = !pushed && !sheetOpen;
+  // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,
+  // and the pushed screen in a detail pane.
+  const wide = useWideLayout();
+  const showTabBar = !wide && !pushed && !sheetOpen;
+  /** Opens a page from a root screen: in the wide layout it replaces the detail pane's page. */
+  const openFromList = (to: string) => (wide ? nav.openFromRoot(to) : navigate(to));
   const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    pushed && !authMode && !showVisibility,
+    !wide && pushed && !authMode && !showVisibility,
     () => nav.back({ animate: false }),
     screenRef,
   );
-  const heroOnTop = route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
+  const heroOnTop = !wide && route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
   const discoverMounted = useRef(false);
   if (route.name === "discover") discoverMounted.current = true;
 
-  const featureView =
+  // Renders the screen for a route other than Library's root and recipe detail (which live in App state).
+  // The parameter shadows the current route so the wide layout can render a tab root and a pushed page.
+  const renderRoute = (route: Route): ReactNode =>
     route.name === "classes" ? (
       <ClassesScreen
         token={token}
-        onOpenClass={(id) => navigate(`/classes/${id}`)}
+        selectedId={wide && nav.route.name === "class" ? nav.route.id : undefined}
+        onOpenClass={(id) => openFromList(`/classes/${id}`)}
         onJoin={(code) => navigate(`/join/${code}`)}
         onNeedAuth={() => setAuthMode("login")}
       />
@@ -1640,11 +1651,11 @@ function App() {
         unread={youBadge}
         onSignIn={() => setAuthMode("login")}
         onCreateAccount={() => setAuthMode("register")}
-        onOpenNotifications={() => navigate("/notifications")}
-        onOpenHistory={() => navigate("/history")}
-        onOpenPrivacy={() => navigate("/privacy")}
-        onOpenShareSetup={() => navigate("/share-setup")}
-        onOpenAdminReports={() => navigate("/admin/reports")}
+        onOpenNotifications={() => openFromList("/notifications")}
+        onOpenHistory={() => openFromList("/history")}
+        onOpenPrivacy={() => openFromList("/privacy")}
+        onOpenShareSetup={() => openFromList("/share-setup")}
+        onOpenAdminReports={() => openFromList("/admin/reports")}
         onSignOut={handleLogout}
         onDeleteAccount={() => setAuthMode("delete")}
         onSaveName={saveDisplayName}
@@ -1689,7 +1700,7 @@ function App() {
       </div>
     ) : null;
 
-  const content = featureView ? featureView : detail && showPosts ? (
+  const detailView = detail && showPosts ? (
     <InstagramPostsScreen recipe={detail} onBack={() => nav.back()} />
   ) : detail ? (
     <RecipeDetail
@@ -1713,7 +1724,9 @@ function App() {
       onReport={(reason, details) => reportRecipe(detail, reason, details)}
       onNeedAuth={() => setAuthMode("login")}
     />
-  ) : (
+  ) : null;
+
+  const libraryRoot = (
     <div className="screen library-root ui-root">
       <LargeTitleHeader title="Library" />
 
@@ -1773,6 +1786,7 @@ function App() {
                 {visibleRecipes.map((recipe) => (
                   <RecipeRowV2
                     key={recipe.id}
+                    selected={wide && detail?.id === recipe.id}
                     title={recipe.title}
                     imageUrl={recipe.imageUrl}
                     meta={recipeSubtitle(recipe)}
@@ -1808,8 +1822,41 @@ function App() {
     </div>
   );
 
+  // Phone: one screen at a time.
+  const content = renderRoute(route) ?? detailView ?? libraryRoot;
+  // Wide: the tab's root in the list column, the pushed page (or Library's recipe) in the detail pane.
+  const listView = nav.tab === "library" ? libraryRoot : renderRoute(parseRoute(TAB_ROOTS[nav.tab]));
+  const paneView = nav.outside || nav.depth > 1 ? renderRoute(route) : nav.tab === "library" ? detailView : null;
+  /** The pane's page was opened from the list, which stays visible: no back button. */
+  const paneFirstLevel = !nav.outside && (nav.depth === 2 || (nav.depth === 1 && !showPosts));
+  const discoverView = discoverMounted.current && (
+    <div hidden={(wide ? nav.tab : route.name) !== "discover"}>
+      <DiscoverScreen
+        token={token}
+        selectedId={wide && nav.route.name === "public" ? nav.route.id : undefined}
+        onOpenRecipe={(id) => openFromList(`/r/${id}`)}
+        onNeedAuth={() => setAuthMode("login")}
+      />
+    </div>
+  );
+  const tabItems = TAB_ITEMS.map((item) => ({
+    ...item,
+    href: TAB_ROOTS[item.id],
+    badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
+    ...(item.id === "add" ? { ariaLabel: "Add recipe", capsule: true } : {}),
+  }));
+  function selectTab(id: string, event: { preventDefault: () => void }) {
+    event.preventDefault();
+    // Signed out, + goes to the You tab to sign in (DESIGN.md 4.5).
+    if (id === "add" && !user && nav.tab !== "add") {
+      sendToYouToAdd();
+      return;
+    }
+    nav.selectTab(id as TabId);
+  }
+
   return (
-    <div className={`app${isOffline ? " offline" : ""}`}>
+    <div className={`app${isOffline ? " offline" : ""}${wide ? " is-wide" : ""}`}>
       {/* No top bars (DESIGN.md 3.2): content fades out under the status bar; on Recipe detail only past the hero. */}
       <StatusBarFade afterScroll={heroOnTop ? HERO_SCROLL : 0} />
       <BuildLabel commit={__COMMIT__} overHero={heroOnTop ? HERO_SCROLL : 0} />
@@ -1819,18 +1866,27 @@ function App() {
         </div>
       )}
       <BackLabelContext.Provider value={nav.backTitle}>
-      <div ref={screenRef} className="ui-stack-screen">
-        {content}
-        {discoverMounted.current && (
-          <div hidden={route.name !== "discover"}>
-            <DiscoverScreen
-              token={token}
-              onOpenRecipe={(id) => navigate(`/r/${id}`)}
-              onNeedAuth={() => setAuthMode("login")}
-            />
+      {wide ? (
+        <>
+          <div className="wide-sidebar ui-root">
+            <Sidebar current={nav.tab} onSelect={selectTab} tabs={tabItems} />
           </div>
-        )}
-      </div>
+          <div className="wide-list">
+            {listView}
+            {discoverView}
+          </div>
+          <main ref={screenRef} className="wide-pane">
+            <HideBackContext.Provider value={paneFirstLevel}>
+              {paneView ?? <WidePanePlaceholder tab={nav.tab} />}
+            </HideBackContext.Provider>
+          </main>
+        </>
+      ) : (
+        <div ref={screenRef} className="ui-stack-screen">
+          {content}
+          {discoverView}
+        </div>
+      )}
       </BackLabelContext.Provider>
       {showVisibility && detail && (
         <VisibilitySheet
@@ -1846,24 +1902,7 @@ function App() {
       )}
       {showTabBar && (
         <div className="ui-root">
-          <TabBar
-            current={nav.tab}
-            onSelect={(id, event) => {
-              event.preventDefault();
-              // Signed out, + goes to the You tab to sign in (DESIGN.md 4.5).
-              if (id === "add" && !user && nav.tab !== "add") {
-                sendToYouToAdd();
-                return;
-              }
-              nav.selectTab(id as TabId);
-            }}
-            tabs={TAB_ITEMS.map((item) => ({
-              ...item,
-              href: TAB_ROOTS[item.id],
-              badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
-              ...(item.id === "add" ? { ariaLabel: "Add recipe", capsule: true } : {}),
-            }))}
-          />
+          <TabBar current={nav.tab} onSelect={selectTab} tabs={tabItems} />
         </div>
       )}
       {authMode && (
@@ -1959,6 +1998,24 @@ function App() {
           </Toast>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The detail pane before anything is picked in the list column (DESIGN.md 4.20). */
+const PANE_PLACEHOLDERS: Record<TabId, { icon: "soup" | "compass" | "plus" | "users" | "circle-user"; title: string; message: string }> = {
+  library: { icon: "soup", title: "Choose a recipe", message: "Its ingredients and steps show here." },
+  discover: { icon: "compass", title: "Choose a recipe", message: "Recipes shared by other families open here." },
+  add: { icon: "plus", title: "Add a recipe", message: "New recipes appear in your Library when they're ready." },
+  classes: { icon: "users", title: "Choose a class", message: "Its cook-alongs, gallery and families show here." },
+  you: { icon: "circle-user", title: "Your account", message: "Notifications, history and privacy open here." },
+};
+
+function WidePanePlaceholder({ tab }: { tab: TabId }) {
+  const copy = PANE_PLACEHOLDERS[tab];
+  return (
+    <div className="wide-pane-empty ui-root">
+      <EmptyStateV2 icon={copy.icon} title={copy.title} message={copy.message} />
     </div>
   );
 }

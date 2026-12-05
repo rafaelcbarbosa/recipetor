@@ -236,6 +236,8 @@ export function RecipeDetail({
         {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
 
+      {/* Watch on Instagram, tags and rating; side by side on wide screens (DESIGN.md 4.20). */}
+      <div className="recipe-top">
       {onOpenPosts && sources.length > 0 && (
         <div className="recipe-watch">
           <Section>
@@ -292,6 +294,11 @@ export function RecipeDetail({
       </Section>
       )}
 
+      </div>
+
+      {/* Ingredients and Steps: two columns on wide screens (DESIGN.md 4.20). */}
+      <div className="recipe-columns">
+      <div className="recipe-column">
       <div className="recipe-heading">
         <h2>Ingredients</h2>
         <span className="recipe-servings">
@@ -382,6 +389,8 @@ export function RecipeDetail({
         </Section>
       )}
 
+      </div>
+      <div className="recipe-column">
       <div className="recipe-heading">
         <h2>Steps</h2>
       </div>
@@ -398,6 +407,8 @@ export function RecipeDetail({
           </li>
         ))}
       </ol>
+      </div>
+      </div>
 
       {recipe.canDelete && !readOnly && (
         <Section>

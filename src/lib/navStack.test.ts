@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backTitle, currentPath, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+import { backTitle, currentPath, openFromRootNav, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
 
 test("cold links land in the right place", () => {
   assert.equal(initialNav("/").tab, "library");
@@ -84,4 +84,13 @@ test("the back button names the page it returns to", () => {
   state = navigateNav(initialNav("/discover"), "/r/42");
   assert.equal(backTitle(state), "Discover");
   assert.equal(backTitle(initialNav("/join/XYZ")), "Library");
+});
+
+test("wide layout: opening from the list replaces the detail pane instead of stacking", () => {
+  let state = navigateNav(initialNav("/classes"), "/classes/a");
+  state = openFromRootNav(state, "/classes/b");
+  assert.deepEqual(state.stacks.classes, ["/classes", "/classes/b"]);
+  assert.equal(currentPath(state), "/classes/b");
+  state = openFromRootNav(initialNav("/you"), "/notifications");
+  assert.deepEqual(state.stacks.you, ["/you", "/notifications"]);
 });
