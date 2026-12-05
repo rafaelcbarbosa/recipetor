@@ -1647,6 +1647,7 @@ function App() {
       )
     ) : route.name === "you" ? (
       <YouScreen
+        selected={wide && nav.tab === "you" && nav.depth > 1 ? nav.route.name : undefined}
         user={user}
         unread={youBadge}
         onSignIn={() => setAuthMode("login")}

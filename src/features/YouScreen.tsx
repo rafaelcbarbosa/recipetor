@@ -21,7 +21,10 @@ export function YouScreen({
   onSignOut,
   onDeleteAccount,
   onSaveName,
+  selected,
 }: {
+  /** Wide layout: the page open in the detail pane ("notifications", "history"…), to highlight its row. */
+  selected?: string;
   user: User | null;
   unread: number;
   onSignIn: () => void;
@@ -77,8 +80,8 @@ export function YouScreen({
             </Button>
           </ButtonStack>
           <Section>
-            <Row icon="share" title="Share from Instagram" chevron onClick={onOpenShareSetup} />
-            <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
+            <Row icon="share" title="Share from Instagram" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+            <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
           </Section>
         </div>
       </div>
@@ -107,17 +110,18 @@ export function YouScreen({
         <Row
           icon="bell"
           title="Notifications"
+          selected={selected === "notifications"}
           trailing={unread > 0 ? <span className="you-badge">{unread > 9 ? "9+" : unread}</span> : undefined}
           chevron
           onClick={onOpenNotifications}
         />
-        <Row icon="clock" title="History" chevron onClick={onOpenHistory} />
-        <Row icon="share" title="Share from Instagram" chevron onClick={onOpenShareSetup} />
-        <Row icon="lock" title="Privacy" chevron onClick={onOpenPrivacy} />
+        <Row icon="clock" title="History" chevron selected={selected === "history"} onClick={onOpenHistory} />
+        <Row icon="share" title="Share from Instagram" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+        <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (
         <Section footer="Only the site admin sees this.">
-          <Row icon="flag" title="Admin reports" chevron onClick={onOpenAdminReports} />
+          <Row icon="flag" title="Admin reports" chevron selected={selected === "adminReports"} onClick={onOpenAdminReports} />
         </Section>
       )}
       <Section>

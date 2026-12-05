@@ -4401,6 +4401,15 @@ a.ui-row.recipe-source {
   max-width: none;
 }
 
+/* A shared recipe's Save banner sits in the pane, above the action bar, not across the whole window. */
+.wide-pane .public-banner {
+  left: auto;
+  right: 32px;
+  bottom: calc(24px + 62px + 8px);
+  width: min(420px, calc(100vw - var(--side-w) - var(--list-w) - 64px));
+  margin: 0;
+}
+
 /* Recipe detail in the pane: hero as a rounded card, Watch + rating side by side, then tags,
    then Ingredients and Steps in two columns (each wraps under the other when narrow). */
 .wide-pane .recipe-hero-wrap {
@@ -4411,6 +4420,11 @@ a.ui-row.recipe-source {
 
 .wide-pane .recipe-hero-wrap .ui-hero {
   height: 260px;
+}
+
+/* As a card on --bg, an empty hero needs --surface: in light mode --surface-2 is the page color. */
+.wide-pane .recipe-hero-wrap .ui-hero.is-empty {
+  background: var(--surface);
 }
 
 .wide-pane .recipe-top {
