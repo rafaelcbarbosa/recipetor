@@ -14,9 +14,11 @@
 - A gray **build label** with the short git commit shows at the top right of every screen (3.15).
 - **Recipe detail:** "Watch on Instagram" moves near the top and opens a new **Instagram posts** page (4.2, 4.2.1). Classes drops its "YOUR CLASSES" header (4.10).
 - **Pushed screens have no top controls.** Back and actions move to an **action bar** at the bottom, in the tab bar's place (3.2, 3.16; Recipe detail 4.2, Class detail 4.11).
+- **iPad and desktop:** a wide-layout proposal that matches the phone design: sidebar with the five destinations, list column, detail pane (4.20).
+- **Safari controls:** how the layout behaves when iOS shows its minimal browser controls (5.1).
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Recipe, Classes, Class detail, You; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -120,7 +122,7 @@ Font stack: `-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, s
 - Space between sections (groups/cards) on a screen: 32. Between a section header and its group: 8. Between a group and its footer note: 8.
 - Inside a group: row padding 16 horizontal, 12 vertical (minimum row height 44).
 - Fluid layout from 360 to 440 px wide. Design baseline: iPhone 16/17 (393 × 852). Check Pixel 9 (412 × 915) too.
-- Content max-width 600 px, centered, for larger screens (iPad and desktop are not designed yet).
+- Phones: content max-width 600 px, centered. From 768 px wide, use the wide layout (4.20, proposal).
 
 ### 2.5 Shape
 
@@ -438,7 +440,7 @@ Replaces the v2.0 Account sheet.
 - **Signed out:** centered gate (64 circle `--tint-soft` with `user` 28 `--tint`, Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
-  1. Profile row, 66 tall like the queue status card (3.14) and Watch on Instagram (4.2): avatar 42 (initial on `--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
+  1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
   2. **Notifications** (with the red unread badge before the chevron), **History**, **Share from Instagram** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share from Instagram** and **Privacy**.
   3. **Admin reports** (`flag`), admin only.
   4. **Sign out** (`--red`, no icon).
@@ -460,6 +462,7 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 - Large Title "Classes". No toolbar (3.2).
 - Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
 - A grouped list of classes (no section header), 8 below the title so it starts at the same 116 px as the Library search field (3.5): leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
+- While the list loads, a placeholder row shaped like a class row (44 tile, 68 tall) sits exactly where the list goes, so nothing moves when it arrives; coming back to the tab shows the last list at once and refreshes it.
 - 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) and a `--tint-text` Body label, no chevron (they open sheets).
 - Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
 - **Create a class** and **Join a class** are sheets (medium detent), forms per 3.9. Join: one text row for the code (`autocapitalize="characters"`), Filled **Join**. Create: name, description, a switch "Approve new families", Filled **Create**.
@@ -510,6 +513,22 @@ Reading screen (as 4.15), heading "Share from Instagram" and action bar "‹ You
 - **Android:** Install the app (Chrome, ⋮ → Add to Home screen → Install), Share a post (Instagram Share → Share to… → Recipetor; the link goes straight into the queue), and "Recipetor isn't in the list?" (only installed apps appear; reinstall if it was installed before sharing existed).
 - **iPhone:** web apps can't appear in the iPhone share sheet, so the screen explains an Apple Shortcut, **Add to Recipetor**: Show in Share Sheet (URLs and Text) → **URL Encode** (Shortcut Input) → **URL** (`<origin>/share?url=` + URL Encoded Text) → **Open URLs**. The address is shown in a monospace box (`--surface`, radius `--r-field`) with a Tinted **Copy address** button that reads "Copied" for 2 s. Then: Share a post (Instagram Share → Share to… → Add to Recipetor). Note: it opens in Safari, which keeps its own sign-in, separate from the Home Screen app.
 
+
+### 4.20 Wide layout: iPad and desktop (proposal)
+
+Drawn in the canvas ("iPad & desktop"), matching the 2.2 phone design. Not yet approved: build phones first.
+
+- **When:** viewport 768 px or wider. Below that, the phone layout.
+- **Sidebar** (248 wide, `--bg`, 0.5 px `--separator` right edge, full height): app mark (32 × 32, radius 8, `#FF9500`) + "Recipetor" (Title 3), then the same five destinations as the tab bar (3.1), as 44-tall capsule rows: icon 24 + label (Body 500). Selected: `--fill` capsule, `--tint` filled icon and label. **Add** keeps its orange capsule icon. Classes and You keep their red badges, right-aligned. The sidebar replaces the tab bar; there is no tab bar on wide screens.
+- **List column** (360–440 wide, 0.5 px `--separator` right edge): the root screen of the selected destination exactly as on the phone (Large Title, 44-tall search, chips wrapping instead of scrolling, queue status card, grouped list), padding 24 16. The selected row is highlighted with `--tint-soft`.
+- **Detail pane** (the rest, content max-width 760, centered, padding 24 32): the pushed screen for the selected row. Recipe detail on wide screens:
+  - Hero as a rounded card (`--r-group`, 260 tall), not full-bleed.
+  - Title 1, meta line, then **Watch on Instagram** and **Your rating** side by side (each a one-row group, wrapping under each other when narrow), then tags.
+  - **Ingredients** and **Steps** side by side (wrapping to one column when narrow).
+  - **Action bar** (3.16) floats at the bottom right of the pane, without a back button (the list stays visible): Favorite, Share, More.
+- No top bars anywhere; the build label (3.15) sits at the top right of the window (right 16, top 8).
+- Both themes, like the phone.
+
 ---
 
 ## 5. PWA rules for a native feel
@@ -522,6 +541,10 @@ Recipetor stays a web app. These rules close the gap with native apps.
 - Manifest: `display: "standalone"`, `background_color` / `theme_color` = `--bg`, `orientation: "portrait"`, maskable icons, `share_target` (Android; iOS ignores it).
 - Splash screens: `apple-touch-startup-image` for the current iPhone sizes, light and dark (`--bg` with the centered app icon).
 - Height: use `100dvh` and `env(safe-area-inset-*)`. No `100vh`.
+- **If iOS shows Safari controls (minimal UI).** With `display: "standalone"` and every page inside the manifest `scope`, a Home Screen app has no browser controls, and that is the target. iOS adds controls when the manifest says `minimal-ui` or `browser`, or after a navigation leaves the scope (a sign-in redirect, an outside link): the site address at the top (about 113 px including the status bar, with a menu button) and, at the bottom, a back button and a Share / Reload / Open-in-Safari capsule (about 84 px). The layout must still work then (canvas page **With Safari controls**: every phone screen drawn this way):
+  - Position everything from the **viewport**, never from fixed screen sizes: the tab bar's `bottom: max(env(safe-area-inset-bottom), 12px)` already puts it above Safari's bottom controls, and the Large Title starts 8 below the top of the viewport.
+  - Do not draw any control at the very bottom of the screen that relies on being below the tab bar.
+  - Open outside links (Instagram posts) with `target="_blank"` so they leave the app instead of pulling it out of scope.
 - Build commit: `vite.config.ts` defines `__COMMIT__` from `git rev-parse --short HEAD` at build time, for the build label (3.15). The server builds after its git pull, so the label always matches the deployed commit.
 
 ### 5.2 Behaviour
@@ -607,7 +630,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - **Accent color:** orange (`#FF9500` / `#C93400`) is proposed and is used for the build until decided otherwise. Alternatives: Apple red or green.
 - **App icon:** the new orange mark (2.7) needs to be drawn.
 - **Custom tags:** still session-local; not shared or persisted per user.
-- Not designed yet: iPad, desktop and foldable layouts; landscape; widgets/shortcuts (not possible as a PWA). The redesign canvas has an unapproved proposal for wide screens (the tab bar becomes a sidebar, with a recipe list and a detail pane side by side); it is not part of this spec.
+- Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop have a proposal (4.20) awaiting approval.
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
 - Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).

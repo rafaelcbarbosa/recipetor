@@ -15,6 +15,9 @@ import {
   TextRow,
 } from "../ui";
 
+/** The last class list loaded, so coming back to the tab shows it at once instead of a placeholder. */
+let cachedClasses: { token: string; classes: ClassSummary[] } | null = null;
+
 /**
  * Classes (DESIGN.md 4.10): tab root with no toolbar. "Join with a code" and "Create a class" are rows
  * under the class list and open sheets. Notifications live in the You tab.
@@ -30,7 +33,9 @@ export function ClassesScreen({
   onJoin: (code: string) => void;
   onNeedAuth?: () => void;
 }) {
-  const [classes, setClasses] = useState<ClassSummary[] | null>(null);
+  const [classes, setClasses] = useState<ClassSummary[] | null>(() =>
+    token && cachedClasses?.token === token ? cachedClasses.classes : null,
+  );
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   const [name, setName] = useState("");
@@ -44,6 +49,7 @@ export function ClassesScreen({
     try {
       const data = await apiFetch<{ classes: ClassSummary[] }>("/api/classes", { token });
       setClasses(data.classes);
+      if (token) cachedClasses = { token, classes: data.classes };
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load your classes.");
@@ -127,8 +133,9 @@ export function ClassesScreen({
       {error && <p className="ui-section-footer is-error classes-error" role="alert">{error}</p>}
 
       {classes === null ? (
+        // Shaped and placed like the list, so the page doesn't move when the classes arrive.
         <div className="classes-loading">
-          <SkeletonRows count={3} />
+          <SkeletonRows count={1} shape="tile" />
         </div>
       ) : classes.length === 0 ? (
         <EmptyState

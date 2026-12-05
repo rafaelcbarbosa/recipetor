@@ -3662,13 +3662,6 @@ a.ui-row.recipe-source {
   text-align: left;
 }
 
-/* Profile row: avatar 42, so the row is 66 tall like the queue status card and Watch on Instagram (DESIGN.md 4.7). */
-.account-avatar .ui-avatar {
-  width: 42px;
-  height: 42px;
-  font-size: var(--fs-headline); line-height: 1; letter-spacing: var(--ls-headline);
-  font-weight: 600;
-}
 
 /* ---------- You (DESIGN.md 4.7) ---------- */
 /* The unread count sits before the chevron on the Notifications row. */
@@ -3824,8 +3817,11 @@ a.ui-row.recipe-source {
   padding: 0;
 }
 
+.classes-loading {
+  margin: 0 16px 32px;
+}
+
 .discover-loading,
-.classes-loading,
 .class-loading,
 .notifications-loading,
 .join-loading,

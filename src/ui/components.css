@@ -434,6 +434,8 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 .ui-skeleton-lines { flex: 1; display: grid; gap: 8px; }
 .ui-skeleton-line { height: 12px; border-radius: var(--r-capsule); }
 .ui-skeleton-line.is-short { width: 55%; }
+.ui-skeleton.is-tile { padding: 12px 16px; }
+.ui-skeleton.is-tile .ui-skeleton-thumb { width: 44px; height: 44px; border-radius: var(--r-field); }
 .ui-skeleton-thumb, .ui-skeleton-line { background: var(--fill); animation: ui-shimmer 1.2s ease-in-out infinite alternate; }
 @keyframes ui-shimmer { to { opacity: 0.45; } }
 

@@ -83,11 +83,15 @@ export function ConnectionBanner() {
   );
 }
 
-export function SkeletonRows({ count = 6 }: { count?: number }) {
+/**
+ * Loading rows shaped like the rows they stand in for, so nothing moves when the content arrives:
+ * `recipe` (60 thumbnail, 76 tall) or `tile` (44 rounded tile, 68 tall: class rows, the You profile).
+ */
+export function SkeletonRows({ count = 6, shape = "recipe" }: { count?: number; shape?: "recipe" | "tile" }) {
   return (
     <div className="ui-group" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="ui-skeleton" aria-hidden="true">
+        <div key={i} className={`ui-skeleton${shape === "tile" ? " is-tile" : ""}`} aria-hidden="true">
           <span className="ui-skeleton-thumb" />
           <span className="ui-skeleton-lines">
             <span className="ui-skeleton-line" />

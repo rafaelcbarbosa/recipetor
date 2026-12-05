@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Avatar, Button, ButtonStack, Icon, LargeTitleHeader, Row, Section, Sheet, TextRow } from "../ui";
+import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Row, Section, Sheet, TextRow } from "../ui";
 
 type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean };
 
@@ -90,9 +90,10 @@ export function YouScreen({
       <LargeTitleHeader title="You" />
       <Section>
         <Row
+          // Built like a class row (DESIGN.md 4.7, 4.10): a 44 rounded tile, so both rows are 68 tall.
           leading={
-            <span className="account-avatar">
-              <Avatar name={user.displayName || user.email} />
+            <span className="class-tile" aria-hidden="true">
+              {(user.displayName || user.email).trim().charAt(0).toUpperCase()}
             </span>
           }
           headline
