@@ -95,6 +95,55 @@ function boundedString(value, name, maxLength, { allowEmpty = false } = {}) {
   return clean;
 }
 
+/** The languages Recipetor ships in; recipes are translated into each (DESIGN.md 2.9). */
+export const SUPPORTED_LANGS = ["en", "pt-BR"];
+
+/**
+ * A recipe's original language as a short BCP 47 code ("en", "pt-BR", "es"), or null. Any Portuguese
+ * counts as pt-BR, the only Portuguese the app has.
+ */
+export function normalizeLanguage(value) {
+  if (typeof value !== "string") return null;
+  const code = value.trim().replace("_", "-");
+  const match = code.match(/^([A-Za-z]{2,3})(?:-([A-Za-z]{2}|\d{3}))?$/);
+  if (!match) return null;
+  const language = match[1].toLowerCase();
+  if (language === "pt") return "pt-BR";
+  if (language === "en") return "en";
+  return match[2] ? `${language}-${match[2].toUpperCase()}` : language;
+}
+
+function translationText(value, maxLength, allowEmpty = false) {
+  if (typeof value !== "string") return null;
+  const clean = value.trim();
+  if ((!allowEmpty && !clean) || clean.length > maxLength) return null;
+  return clean;
+}
+
+/**
+ * The extractor's translations ({ en: {...}, "pt-BR": {...} }), kept only when complete: a title,
+ * a description, one name per ingredient and one text per step, in the recipe's order. A bad or
+ * missing language is dropped, never failing the import; the original language is not repeated.
+ */
+export function normalizeTranslations(value, { originalLang, ingredientCount, stepCount }) {
+  const result = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return result;
+  for (const lang of SUPPORTED_LANGS) {
+    if (lang === originalLang) continue;
+    const entry = value[lang];
+    if (!entry || typeof entry !== "object") continue;
+    const title = translationText(entry.title, 150);
+    const description = translationText(entry.description ?? "", 500, true);
+    const names = Array.isArray(entry.ingredients) ? entry.ingredients.map((name) => translationText(name, 250)) : [];
+    const steps = Array.isArray(entry.instructions) ? entry.instructions.map((step) => translationText(step, 1500)) : [];
+    if (title === null || description === null) continue;
+    if (names.length !== ingredientCount || names.some((name) => name === null)) continue;
+    if (steps.length !== stepCount || steps.some((step) => step === null)) continue;
+    result[lang] = { title, description, ingredients: names, steps };
+  }
+  return result;
+}
+
 function boundedNumber(value, name, { min = 0, max = 10000, allowNull = false } = {}) {
   if (value === null || value === undefined) {
     if (allowNull) return null;
@@ -184,6 +233,12 @@ export function validateRecipeResult(value) {
 
   const steps = value.instructions.map((item) => boundedString(item, "instruction", 1500));
   const style = CATEGORY_STYLE[category];
+  const originalLang = normalizeLanguage(value.language);
+  const translations = normalizeTranslations(value.translations, {
+    originalLang,
+    ingredientCount: ingredients.length,
+    stepCount: steps.length,
+  });
 
   return {
     title,
@@ -201,5 +256,7 @@ export function validateRecipeResult(value) {
     ingredients,
     steps,
     totals: normalizedTotals,
+    originalLang,
+    translations,
   };
 }

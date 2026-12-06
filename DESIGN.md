@@ -12,6 +12,7 @@
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
 - A gray **build label** with the short git commit shows at the top right of every screen (3.15).
+- **Languages:** English and Portuguese (Brazil). The app follows the phone's language, with a **Language** setting on You; recipes are translated automatically and show "Translated from … · Show original" (2.9, 4.2, 4.7).
 - **Recipe detail:** "Watch the original videos" (with "Added by {name}") moves near the top and opens a new **Original videos** page for Instagram, Facebook and other sources (4.2, 4.2.1). Classes drops its "YOUR CLASSES" header (4.10).
 - **Pushed screens have no top controls.** Back and actions move to an **action bar** at the bottom, in the tab bar's place (3.2, 3.16; Recipe detail 4.2, Class detail 4.11).
 - **iPad and desktop:** a wide layout that matches the phone design: sidebar with the five destinations, list column, detail pane (4.20).
@@ -19,7 +20,7 @@
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 - **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has three pages: **Home Screen app** (full screen, the target), **Português (Brasil)** (every phone screen in Portuguese, 2.9) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -165,6 +166,21 @@ Used only for things that float over content: tab bar, toolbar buttons on pushed
 App icon: the existing `/favicon.svg` is replaced by a new mark (to be designed): an orange (`#FF9500`) rounded square, full-bleed, no transparency, with a simple white glyph. Export 180 px `apple-touch-icon`, 192/512 manifest icons, plus a maskable variant.
 
 **Dark mode app icon** (current burrito mark, until the new mark exists): the full-bleed icons have a dark twin on `#1C1C1E` (dark `--surface`, not pure black, so the tile still reads on a black wallpaper): `apple-touch-icon-dark.png` (180) and `icon-maskable-512-dark.png`, listed in `manifest-dark.webmanifest` (background and theme `#000000`). The transparent 192/512 icons serve both modes. Neither the manifest nor `apple-touch-icon` can switch by color scheme, so the page points both links at the dark versions while the device is in dark mode (`src/lib/pwaIcon.ts`): the icon follows the mode the phone is in when the app is added to the Home Screen or installed. Rendered by `scripts/render-pwa-assets.mjs` (`--icons` renders only the icons).
+
+### 2.9 Languages
+
+Recipetor ships in **English (`en`)** and **Portuguese, Brazil (`pt-BR`)**. More languages can be added later without design changes.
+
+- **Choosing:** by default the app follows the phone or browser language (`navigator.languages`: any `pt` → `pt-BR`, anything else → `en`). **You › Language** (4.7) overrides it: *Same as phone*, *English*, *Português (Brasil)*. Language names are always written in their own language. The choice is saved on the account (signed in) or on the device (signed out) and applies at once, without a reload.
+- **Interface text:** every string lives in one file per language (`src/i18n/en.json`, `src/i18n/pt-BR.json`), keyed by meaning, not by English text. No text in code or CSS. Plurals and numbers in strings use ICU messages (`{count, plural, one {# recipe} other {# recipes}}`). `<html lang>` follows the current language.
+- **Formatting:** numbers, dates, times and durations go through `Intl` with the current language: Portuguese uses a decimal comma and a thousands dot ("4,6", "1.420 kcal") and day-month dates ("12 dez."). Units keep their symbols (g, ml, kcal, min); spoon measures are spelled out ("2 col. chá").
+- **Room for longer text:** Portuguese runs about 20–30% longer than English. Never set a fixed width on text; labels in fixed columns get room for the Portuguese (the nutrition labels column is 96, not 72); titles may wrap to two lines (Title 1 headings) but tab labels must stay one word (Biblioteca, Descobrir, Adicionar, Turmas, Você fit at 10/12). Check every new screen in both languages: the canvas has a **Português (Brasil)** page with every phone screen.
+- **Recipes are translated automatically.** When a recipe is saved (extracted, typed or edited), the server detects its language and translates title, description, ingredient names and steps into every supported language with the local AI extractor, keeping amounts and units as numbers. Each version is stored; the reader sees the one for their language.
+  - A translated recipe shows, under the meta line, a Footnote line in `--label-2`: `globe` 15 + "Translated from Portuguese · **Show original**" ("Traduzida do inglês · **Ver original**"); **Show original** (`--tint-text`) switches that recipe to its original text, and becomes **Show translation**. Recipes already in the reader's language show nothing.
+  - Search matches the reader's language and the original.
+  - Editing changes the version being viewed, which becomes the new original; the others are retranslated.
+  - Proper names and dish names that are commonly kept (Moqueca, Shakshuka, Carbonara) may stay as they are; the translator is told to keep them.
+- **People's content** (class names, Cook-Along prompts, notes, child names) is never translated.
 
 ### 2.8 Motion
 
@@ -367,7 +383,7 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 
 1. **Hero** (3.13) with nothing over it except the status bar and build label.
    **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
-2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)".
+2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)". When the recipe is shown translated, the "Translated from … · Show original" line follows, 6 below (2.9).
 3. **Watch the original videos** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch the original videos" (Headline); subtitle "Added by {display name}" (Subheadline `--label-2`), the registered user who added the recipe; chevron. **Every recipe names who added it**, public ones included (decided 2026-12-05): "you" on your own recipes, otherwise the account's display name; "a Recipetor family" when they have no display name (never the email or a child's name). Discover credits read "Shared by {name}" the same way (4.9). Old recipes that nobody added say "Found in 3 videos" instead. Pushes **Original videos** (4.2.1). The wording names no platform, because sources can be Instagram, Facebook or other apps.
 4. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
 5. **Your rating:** grouped row: "Your rating" (Body) on the left; 5 star buttons on the right (44 hit area each, star 24, `--tint`, outline when empty).
@@ -443,7 +459,7 @@ Replaces the v2.0 Account sheet.
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
-  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share to Recipetor** and **Privacy**.
+  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Language**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `globe`, `lock`. Separators start at 58. **Language** is a picker row (3.9): value on the right in `--label-2` ("Same as phone", or the chosen language) with `chevrons-up-down` 13, opening a menu (3.7) with *Same as phone*, *English*, *Português (Brasil)* (2.9). Signed out, the group under the gate holds **Share to Recipetor**, **Language** and **Privacy**.
   3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`. Replaces the Admin reports row (2026-12-06).
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
@@ -636,7 +652,8 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 ## 7. Data these screens need
 
 - **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[{url, platform (instagram, facebook, other), type, duration_s, thumbnail_url, added_at, first_found}], added_by {user_id, display_name}, can_delete. `added_by` is always set, because only registered users can add recipes. It shows the account's display name only, never the email or a child's name, on every recipe including public ones (4.2, 4.13); without a display name it reads "a Recipetor family". To stay unnamed, a person removes their display name in You.
-- **Per user:** is_favorite, my_rating (1–5 or none), history entries.
+- **Per user:** is_favorite, my_rating (1–5 or none), history entries, language (`null` = same as phone, `en`, `pt-BR`).
+- **Recipe translations:** recipe_id, lang, title, description, ingredient names[], steps[], translated_at; plus `original_lang` on the recipe. One row per supported language other than the original (2.9).
 - **Queue job:** id, url, thumbnail_url (post screenshot, kept on failures too), logs, status (pending, processing, completed, failed), stage, stage_label, progress, position, is_mine, can_retry, recipe_id, error, started_at, updated_at.
 - **Watchers:** job_id, user_id. The creator is always a watcher.
 - **Usage events:** id, user_id (nullable), event (`app_open`, `recipe_view`, `search`, `share`, `edit`, `favorite`, `rating`, `import`, `manual_entry`, `text_entry`), recipe_id, meta (device class, search term), created_at. Retained 90 days. No IP addresses, location or personal data; the device class is parsed server-side from the User-Agent.
@@ -663,6 +680,8 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop use the wide layout (4.20).
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
+- Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
+- Open: the Portuguese name for **Cook-Along**. The canvas uses "Cozinhada" for now; it lives in one string, so it is easy to change.
 - Resolved 2026-12-06 (2.2): You › Admin shows **Telemetry** and **App flow** (opening in the browser) instead of Admin reports (see 4.7).
 - Resolved 2026-12-06 (2.2): Join and Create are flat Classes-level screens titled "Classes › Join" and "Classes › Create", with the tab bar visible (replacing the 2026-12-05 pushed pages) (see 4.10).
 - Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).

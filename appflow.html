@@ -121,13 +121,13 @@
           <p class="card-lede">
             While it’s offline nothing is lost: new recipes wait in the queue and start within 30 seconds of the extractor coming back.
             The extractor can be “connected” and jobs still fail: a wrong <code>RECIPE_EXTRACTOR_TOKEN</code> on the app server, missing
-            Instagram cookies (photo posts) or an exhausted AI quota show up as failed jobs, with details under <b>View logs</b> in telemetry.
+            Instagram cookies (photo posts), an exhausted AI quota or a retired AI model (<code>RECIPE_MODEL</code>) show up as failed jobs, with details under <b>View logs</b> in telemetry.
           </p>
         </section>
         <section class="card" aria-labelledby="extractor-code-title">
           <h2 id="extractor-code-title">Where it lives</h2>
           <ul>
-            <li><b>App server side:</b> queue in <code>server/index.js</code>; extractor client (<code>/healthz</code>, <code>/jobs</code>, <code>/normalize</code>) in <code>server/http-extractor.js</code></li>
+            <li><b>App server side:</b> queue in <code>server/index.js</code>; the recipe and its translations checked in <code>server/recipe-schema.js</code> and stored in <code>recipe_translations</code> (<code>server/recipe-store.js</code>); extractor client (<code>/healthz</code>, <code>/jobs</code>, <code>/normalize</code>) in <code>server/http-extractor.js</code></li>
             <li><b>Extractor host:</b> job API <code>extractor/server.py</code>; pipeline <code>extractor/recipe_extract.py</code>; service files in <code>extractor/deploy/</code></li>
             <li><b>Settings, app server <code>.env</code>:</b> <code>RECIPE_EXTRACTOR_URL</code>, <code>RECIPE_EXTRACTOR_TOKEN</code>, <code>RECIPE_EXTRACTOR_TIMEOUT_MS</code> (15 min per job)</li>
             <li><b>Settings, extractor host:</b> <code>~/.config/recipetor-extractor.env</code> (job token, AI key, Instagram cookies)</li>
@@ -274,8 +274,8 @@
             "3  Transcribe speech (faster-whisper)",
             "4  Read on-screen text (tesseract)",
             "5  Make a 480 px thumbnail",
-            "6  Ask the AI for the recipe and nutrition",
-            "7  Check the recipe, then report done or error",
+            "6  Ask the AI for the recipe and nutrition, in English and Portuguese",
+            "7  Check it (drop a broken translation), then report done or error",
           ].join("\n"),
         },
         { id: "textModel", x: 962, y: 756, w: 260, h: 56, text: "Text model reads the speech & on-screen text" },

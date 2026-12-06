@@ -410,6 +410,17 @@ export function createRecipeStore(
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS recipe_sources_recipe_id_idx ON recipe_sources(recipe_id);
+    -- A recipe's text in each supported language other than its original (DESIGN.md 2.9, 8).
+    CREATE TABLE IF NOT EXISTS recipe_translations (
+      recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+      lang TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      ingredient_names_json TEXT NOT NULL,
+      steps_json TEXT NOT NULL,
+      translated_at TEXT NOT NULL,
+      PRIMARY KEY (recipe_id, lang)
+    );
   `);
 
   // Migrations: bring older databases up to the current recipes schema.
@@ -430,6 +441,8 @@ export function createRecipeStore(
     ["source_credit", "ALTER TABLE recipes ADD COLUMN source_credit TEXT"],
     ["allergen_tags_json", "ALTER TABLE recipes ADD COLUMN allergen_tags_json TEXT NOT NULL DEFAULT '[]'"],
     ["step_jobs_json", "ALTER TABLE recipes ADD COLUMN step_jobs_json TEXT NOT NULL DEFAULT '[]'"],
+    // The language the recipe was written in ("en", "pt-BR", "es"…), null when unknown (DESIGN.md 2.9).
+    ["original_lang", "ALTER TABLE recipes ADD COLUMN original_lang TEXT"],
   ];
   const recipeColumns = new Set(
     db.prepare("PRAGMA table_info(recipes)").all().map((column) => column.name),
@@ -1283,6 +1296,44 @@ export function createRecipeStore(
   }
 
   const recipeById = db.prepare("SELECT * FROM recipes WHERE id = ?");
+  const translationsByRecipe = db.prepare(
+    "SELECT lang, title, description, ingredient_names_json, steps_json FROM recipe_translations WHERE recipe_id = ?",
+  );
+  const insertTranslation = db.prepare(`
+    INSERT OR REPLACE INTO recipe_translations
+      (recipe_id, lang, title, description, ingredient_names_json, steps_json, translated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  /** Stores the extractor's translations of a recipe (DESIGN.md 2.9). */
+  function saveTranslations(recipeId, translations, now) {
+    for (const [lang, text] of Object.entries(translations ?? {})) {
+      insertTranslation.run(
+        recipeId,
+        lang,
+        text.title,
+        text.description,
+        JSON.stringify(text.ingredients),
+        JSON.stringify(text.steps),
+        now,
+      );
+    }
+  }
+
+  /**
+   * The recipe's translations by language, each with its title, description, ingredient names and
+   * steps in the recipe's order. One that no longer lines up with the recipe (edited since) is left out.
+   */
+  function translationsFor(row, recipe) {
+    const result = {};
+    for (const item of translationsByRecipe.all(row.id)) {
+      const ingredients = parseJsonArray(item.ingredient_names_json);
+      const steps = parseJsonArray(item.steps_json);
+      if (ingredients.length !== (recipe.ingredients?.length ?? 0) || steps.length !== (recipe.steps?.length ?? 0)) continue;
+      result[item.lang] = { title: item.title, description: item.description, ingredients, steps };
+    }
+    return result;
+  }
   const sourcesByRecipe = db.prepare(
     "SELECT url, created_at FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC",
   );
@@ -1332,7 +1383,12 @@ export function createRecipeStore(
     if (!row) return null;
     if (!canViewRecipe(row, userId, isAdmin)) return null;
     const recipe = decorateRecipe(toRecipe(row, sourcesByRecipe.all(id), userId, isAdmin), userId);
-    return { ...recipe, addedBy: addedByFor(row, userId) };
+    return {
+      ...recipe,
+      addedBy: addedByFor(row, userId),
+      originalLang: row.original_lang ?? null,
+      translations: translationsFor(row, recipe),
+    };
   }
 
   // Internal raw row access for owner checks and migrations.
@@ -1812,6 +1868,10 @@ export function createRecipeStore(
     fields.push("updated_at = ?");
     params.push(now, recipeId);
     db.prepare(`UPDATE recipes SET ${fields.join(", ")} WHERE id = ?`).run(...params);
+    // Edited text makes the stored translations stale; drop them rather than show the old wording.
+    if (["title", "description", "steps", "ingredients"].some((key) => Object.hasOwn(changes, key))) {
+      db.prepare("DELETE FROM recipe_translations WHERE recipe_id = ?").run(recipeId);
+    }
     if (userId) addToHistory(userId, recipeId, "updated");
     return { recipe: getRecipe(recipeId, userId, isAdmin) };
   }
@@ -1979,8 +2039,8 @@ export function createRecipeStore(
           id, user_id, title, title_key, description, category, cuisine, meal_types_json, diet_tags_json,
           custom_tags_json, image_url, prep_time_minutes, base_portions, emoji, color,
           ingredients_json, steps_json, totals_json, fingerprint, visibility, source_url, source_credit,
-          allergen_tags_json, step_jobs_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          allergen_tags_json, step_jobs_json, original_lang, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         id,
         userId ?? null,
@@ -2006,9 +2066,11 @@ export function createRecipeStore(
         enrichedRecipe.sourceCredit ?? null,
         JSON.stringify(resolveAllergens(enrichedRecipe)),
         JSON.stringify(enrichedRecipe.stepJobs ?? []),
+        enrichedRecipe.originalLang ?? null,
         now,
         now,
       );
+      saveTranslations(id, enrichedRecipe.translations, now);
       if (url) {
         db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at) VALUES (?, ?, ?)")
           .run(url, id, now);

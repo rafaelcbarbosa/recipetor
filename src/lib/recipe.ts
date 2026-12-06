@@ -14,6 +14,14 @@ export type IngredientLine = {
   nutrition?: Nutrition | null;
 };
 
+/** A recipe's text in one language (DESIGN.md 2.9); amounts and units stay on the recipe. */
+export type RecipeTranslation = {
+  title: string;
+  description: string;
+  ingredients: string[];
+  steps: string[];
+};
+
 export type Recipe = {
   id: string;
   title: string;
@@ -39,6 +47,10 @@ export type Recipe = {
   /** When each of sourceUrls was added (ISO), same order. */
   sourceAddedAt?: (string | null)[];
   sourcePosts?: string[];
+  /** The language the recipe was written in ("en", "pt-BR", "es"…), null when unknown (DESIGN.md 2.9). */
+  originalLang?: string | null;
+  /** The recipe's text in each other supported language, in the recipe's ingredient and step order. */
+  translations?: Partial<Record<"en" | "pt-BR", RecipeTranslation>>;
   /** "you", the adder's display name, or "a Recipetor family"; null when nobody added it (DESIGN.md 4.2). */
   addedBy?: string | null;
   sourceCount?: number;
