@@ -407,6 +407,70 @@ export function TextRow({
   );
 }
 
+/**
+ * A text box with the search-field look (DESIGN.md 3.5): a 44 capsule on --fill with a leading icon,
+ * used for the Add link field and the Join / Create a class forms. Its label is for screen readers;
+ * the placeholder says what goes in.
+ */
+export function FieldBox({
+  icon,
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  inputMode,
+  autoComplete = "off",
+  autoCapitalize,
+  autoCorrect,
+  spellCheck,
+  enterKeyHint,
+  maxLength,
+  required = false,
+  error = false,
+  className,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  type?: "text" | "url";
+  inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+  autoCapitalize?: string;
+  autoCorrect?: "on" | "off";
+  spellCheck?: boolean;
+  enterKeyHint?: HTMLAttributes<HTMLInputElement>["enterKeyHint"];
+  maxLength?: number;
+  required?: boolean;
+  error?: boolean;
+  /** Extra class on the input's box, e.g. for the class code's capitals. */
+  className?: string;
+}) {
+  return (
+    <div className={["ui-field-box", error ? "is-error" : "", className ?? ""].filter(Boolean).join(" ")}>
+      <Icon name={icon} size={17} />
+      <input
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
+        spellCheck={spellCheck}
+        enterKeyHint={enterKeyHint}
+        maxLength={maxLength}
+        required={required}
+        aria-label={label}
+        aria-invalid={error || undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
 export function MultilineRow({
   label,
   value,

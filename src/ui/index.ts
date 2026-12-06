@@ -24,6 +24,7 @@ export {
   Button,
   ButtonStack,
   ChipRow,
+  FieldBox,
   FilterChip,
   Menu,
   MultilineRow,

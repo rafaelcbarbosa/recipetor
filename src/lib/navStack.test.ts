@@ -60,6 +60,23 @@ test("outside pages close back to the tab, and links from them open in their hom
   assert.equal(currentPath(s), "/classes/new");
 });
 
+test("Join a class and Create a class are pages in the Classes tab, not class ids", () => {
+  assert.deepEqual(parseRoute("/classes/join"), { name: "classJoin" });
+  assert.deepEqual(parseRoute("/classes/new"), { name: "classNew" });
+  assert.deepEqual(parseRoute("/classes/abc"), { name: "class", id: "abc" });
+
+  let s = navigateNav(initialNav("/classes"), "/classes/join");
+  assert.deepEqual(s.stacks.classes, ["/classes", "/classes/join"]);
+  assert.equal(backTitle(s), "Classes");
+  // After joining, the class replaces the form, so back returns to the list.
+  s = openFromRootNav(s, "/classes/c1");
+  assert.deepEqual(s.stacks.classes, ["/classes", "/classes/c1"]);
+
+  const cold = initialNav("/classes/new");
+  assert.equal(cold.tab, "classes");
+  assert.deepEqual(cold.stacks.classes, ["/classes", "/classes/new"]);
+});
+
 test("a shared recipe opened inside a tab is pushed, not outside", () => {
   const s = navigateNav(initialNav("/classes"), "/r/9");
   assert.equal(s.outside, null);

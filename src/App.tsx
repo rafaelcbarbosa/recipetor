@@ -28,8 +28,8 @@ import {
   UpdateBanner,
   ChipRow,
   EmptyState as EmptyStateV2,
+  FieldBox,
   FilterChip,
-  Icon,
   RecipeRow as RecipeRowV2,
   SearchField,
   Section,
@@ -51,6 +51,7 @@ import { ClassDetailScreen } from "./features/ClassDetail";
 import { DiscoverScreen } from "./features/DiscoverScreen";
 import { PublicRecipeScreen } from "./features/PublicRecipeScreen";
 import { JoinScreen } from "./features/JoinScreen";
+import { CreateClassScreen, JoinClassScreen } from "./features/ClassFormScreens";
 import { NotificationsScreen } from "./features/NotificationsScreen";
 import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
@@ -1500,7 +1501,24 @@ function App() {
         selectedId={wide && nav.route.name === "class" ? nav.route.id : undefined}
         onOpenClass={(id) => openFromList(`/classes/${id}`)}
         onJoin={(code) => navigate(`/join/${code}`)}
+        onOpenJoinForm={() => openFromList("/classes/join")}
+        onOpenCreateForm={() => openFromList("/classes/new")}
         onNeedAuth={() => setAuthMode("login")}
+      />
+    ) : route.name === "classJoin" ? (
+      <JoinClassScreen
+        token={token}
+        onBack={() => nav.back()}
+        onNeedAuth={() => setAuthMode("login")}
+        // Joined: the class takes the form's place. Waiting for approval: back to the list, where it shows.
+        onJoined={(id) => (id ? nav.openFromRoot(`/classes/${id}`) : nav.back())}
+      />
+    ) : route.name === "classNew" ? (
+      <CreateClassScreen
+        token={token}
+        onBack={() => nav.back()}
+        onNeedAuth={() => setAuthMode("login")}
+        onCreated={(id) => nav.openFromRoot(`/classes/${id}`)}
       />
     ) : route.name === "class" ? (
       <ClassDetailScreen
@@ -1577,26 +1595,24 @@ function App() {
           <form onSubmit={handleImport} noValidate>
             {/* A text box with the search-field look (DESIGN.md 3.5, 4.5). */}
             <div className="add-link">
-                <div className={`add-link-field${addError ? " is-error" : ""}`}>
-                  <Icon name="link" size={17} />
-                  <input
-                    type="url"
-                    inputMode="url"
-                    autoComplete="url"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="go"
-                    aria-label="Link to a post or video"
-                    aria-invalid={Boolean(addError) || undefined}
-                    placeholder="Paste a link"
-                    value={instagramLink}
-                    onChange={(event) => {
-                      setInstagramLink(event.target.value);
-                      setAddError("");
-                    }}
-                  />
-                </div>
+                <FieldBox
+                  icon="link"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  label="Link to a post or video"
+                  error={Boolean(addError)}
+                  placeholder="Paste a link"
+                  value={instagramLink}
+                  onChange={(value) => {
+                    setInstagramLink(value);
+                    setAddError("");
+                  }}
+                />
               <p className={`ui-section-footer${addError ? " is-error" : ""}`}>
                 {addError || "Public Instagram, Facebook and TikTok posts and videos. We’ll turn it into a recipe you can cook."}
               </p>

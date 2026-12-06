@@ -3010,39 +3010,6 @@ button.queue-row {
   margin: 0 16px 32px;
 }
 
-.add-link-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  border-radius: var(--r-capsule);
-  background: var(--fill);
-  color: var(--label-2);
-}
-
-.add-link-field > svg {
-  position: absolute;
-  left: 14px;
-  pointer-events: none;
-}
-
-.add-link-field input {
-  width: 100%;
-  height: 100%;
-  padding: 0 16px 0 40px;
-  border: 0;
-  background: none;
-  color: var(--label);
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
-  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
-}
-
-.add-link-field.is-error {
-  box-shadow: inset 0 0 0 1px var(--red);
-}
-
 /* Type freely: a multiline text box on --fill with field corners, not a grouped row. */
 .add-text .ui-group {
   border-radius: var(--r-field);
@@ -3779,6 +3746,7 @@ a.ui-row.recipe-source {
 /* Pushed screens: the last row clears the action bar (DESIGN.md 3.16). */
 .class-detail,
 .notifications,
+.class-form,
 .join,
 .reading-screen {
   padding-bottom: var(--bar-clearance);
@@ -3790,11 +3758,6 @@ a.ui-row.recipe-source {
 
 /* Classes and You: the first group starts 8 below the title (the title's own bottom padding), at the
    same 116 px as the Library search field (DESIGN.md 3.5, 4.7, 4.10). */
-
-/* Classes action rows (DESIGN.md 4.10): tinted labels, no chevron; they open sheets. */
-.classes-action {
-  color: var(--tint-text);
-}
 
 .discover-note {
   margin: 4px 16px 0;
@@ -3931,8 +3894,55 @@ a.ui-row.recipe-source {
   position: static;
 }
 
-.classes-sheet-action {
-  margin: -16px 16px 24px;
+/* Join a class and Create a class (DESIGN.md 4.10): pushed pages like Notifications. The first text box
+   sits 8 below the title (its own bottom padding), at 116 px like the Library search field (3.5). */
+.class-form-box {
+  margin: 0 16px 32px;
+}
+
+.class-form-children {
+  display: grid;
+  gap: 12px;
+}
+
+/* The class code reads in capitals with 1 px letter spacing; the placeholder stays normal. */
+.class-code-box input {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.class-code-box input::placeholder {
+  text-transform: none;
+  letter-spacing: var(--ls-body);
+}
+
+.class-form-add-child {
+  margin: 4px 0 0;
+}
+
+/* The description: a multiline text box on --fill with field corners, 12 below the name. */
+.class-form-text {
+  margin-top: 12px;
+}
+
+.class-form-text .ui-section {
+  margin: 0;
+}
+
+.class-form-text .ui-group {
+  border-radius: var(--r-field);
+  background: var(--fill);
+}
+
+/* The Filled button sits 24 below the last footer (the section's 32 less 8). */
+.class-form-action {
+  margin: -8px 16px 24px;
+}
+
+.class-form-note {
+  margin: 12px 16px 0;
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
 }
 
 /* Class detail (DESIGN.md 4.11) */

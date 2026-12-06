@@ -46,7 +46,7 @@
             your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
             Add tab. The You tab holds the profile, notifications, history, the Share to Recipetor guide, privacy, admin reports and sign out; sign in and create
             account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, Watch the original videos (the Original videos page, which opens each video in the app it came from: Instagram, Facebook, TikTok, YouTube), servings, rate. Cook mode is on hold: Recipe detail has no Start cooking button. The
-            Classes tab: join with a code or create a class (rows under the list), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
+            Classes tab: join with a code or create a class (rows under the list that push their own pages), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
             /telemetry, which the app does not link to.
             Installed on the Home Screen, long-press shortcuts open Add, Discover or Classes. Push notifications (a switch on Notifications, signed in; on iPhone and iPad only from the Home Screen) open the class or Notifications in its own tab, and the app icon shows the unread count. A new build shows “New version ready” above the tab bar and updates when tapped.
           </desc>
@@ -67,7 +67,7 @@
             <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; Share to Recipetor guide in <code>src/features/ShareSetupScreen.tsx</code> (share target in <code>public/manifest.webmanifest</code>, <code>/share</code> handled at the top of <code>src/App.tsx</code>); sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; which links are accepted (Instagram, Facebook, TikTok) in <code>shared/import-link.js</code>, used by the server and the Add field; the extractor's host list in <code>extractor/server.py</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
             <li><b>Who can see it</b> (and Cook mode, on hold with no entry point): <code>src/features/RecipeTools.tsx</code></li>
-            <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
+            <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, Join a class and Create a class pages in <code>ClassFormScreens.tsx</code> (<code>/classes/join</code>, <code>/classes/new</code>), invite links in <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
             <li><b>Discover &amp; reports:</b> <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></li>
             <li><b>Home Screen app:</b> manifests in <code>public/manifest.webmanifest</code> and <code>manifest-dark.webmanifest</code> (shortcuts, screenshots, <code>launch_handler</code> handled in <code>src/main.tsx</code>); launch screens, shortcut icons and screenshots from <code>scripts/render-pwa-assets.mjs</code> and <code>scripts/pwa-splash.mjs</code>; service worker <code>public/sw.template.js</code>; “New version ready” in <code>src/lib/appUpdate.ts</code>; push and the icon badge in <code>src/lib/push.ts</code>, <code>server/push.js</code> (<code>/api/push</code>)</li>
             <li><b>Telemetry:</b> <code>telemetry.html</code> (a Vite page styled by <code>src/pages/page.ts</code>), <code>/api/telemetry</code> in <code>server/index.js</code></li>
@@ -181,10 +181,10 @@
 
         // Classes
         { id: "classes", x: 320, y: 632, w: 150, h: 56, text: "Classes tab" },
-        { id: "createClass", x: 534, y: 592, w: 150, h: 56, kind: "sheet", text: "Create a class (row under the list)" },
-        { id: "joinClass", x: 534, y: 672, w: 150, h: 56, text: "Join with a code (row) or link" },
-        { id: "joinWho", x: 748, y: 672, w: 150, h: 56, text: "Sign in 🔒, say who’s joining" },
-        { id: "approval", x: 962, y: 672, w: 150, h: 56, text: "Waiting for approval" },
+        { id: "createClass", x: 534, y: 592, w: 150, h: 56, text: "Create a class page (row under the list)" },
+        { id: "joinClass", x: 534, y: 672, w: 150, h: 56, text: "Join a class page (row) or invite link" },
+        { id: "joinWho", x: 748, y: 672, w: 150, h: 56, text: "Sign in 🔒, code and who’s cooking" },
+        { id: "approval", x: 962, y: 672, w: 150, h: 56, text: "Waiting for approval (open classes skip it)" },
         { id: "classPage", x: 1176, y: 592, w: 150, h: 56, style: "strong", text: "Class page" },
         { id: "classTabs", x: 1390, y: 592, w: 150, h: 56, text: "Cook-Alongs, Gallery, Families, Settings (admin)" },
         { id: "notifications", x: 1390, y: 672, w: 150, h: 56, text: "Notifications (You tab) & requests" },

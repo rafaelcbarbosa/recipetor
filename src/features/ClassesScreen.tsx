@@ -1,31 +1,27 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
-import {
-  Badge,
-  Button,
-  EmptyState,
-  LargeTitleHeader,
-  MultilineRow,
-  PullToRefresh,
-  Row,
-  Section,
-  Sheet,
-  SkeletonRows,
-  SwitchRow,
-  TextRow,
-} from "../ui";
+import { Badge, Button, EmptyState, LargeTitleHeader, PullToRefresh, Row, Section, SkeletonRows } from "../ui";
 
 /** The last class list loaded, so coming back to the tab shows it at once instead of a placeholder. */
 let cachedClasses: { token: string; classes: ClassSummary[] } | null = null;
 
+const classesListeners = new Set<() => void>();
+
+/** A class was joined or created: the list reloads (it stays on screen in the wide layout). */
+export function notifyClassesChanged() {
+  classesListeners.forEach((listener) => listener());
+}
+
 /**
  * Classes (DESIGN.md 4.10): tab root with no toolbar. "Join with a code" and "Create a class" are rows
- * under the class list and open sheets. Notifications live in the You tab.
+ * under the class list that push their own pages. Notifications live in the You tab.
  */
 export function ClassesScreen({
   token,
   onOpenClass,
   onJoin,
+  onOpenJoinForm,
+  onOpenCreateForm,
   onNeedAuth,
   selectedId,
 }: {
@@ -33,20 +29,16 @@ export function ClassesScreen({
   /** Wide layout: the class open in the detail pane. */
   selectedId?: string;
   onOpenClass: (classId: string) => void;
+  /** A class still waiting for approval: its join page, with the request. */
   onJoin: (code: string) => void;
+  onOpenJoinForm: () => void;
+  onOpenCreateForm: () => void;
   onNeedAuth?: () => void;
 }) {
   const [classes, setClasses] = useState<ClassSummary[] | null>(() =>
     token && cachedClasses?.token === token ? cachedClasses.classes : null,
   );
   const [error, setError] = useState("");
-  const [sheet, setSheet] = useState<"create" | "join" | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [approve, setApprove] = useState(true);
-  const [joinCode, setJoinCode] = useState("");
-  const [formError, setFormError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   async function load() {
     try {
@@ -61,50 +53,15 @@ export function ClassesScreen({
   }
 
   useEffect(() => {
-    if (token) void load();
+    if (!token) return;
+    void load();
+    const reload = () => void load();
+    classesListeners.add(reload);
+    return () => {
+      classesListeners.delete(reload);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
-
-  function openSheet(kind: "create" | "join") {
-    setFormError("");
-    setSheet(kind);
-  }
-
-  async function createClass() {
-    if (busy) return;
-    if (!name.trim()) {
-      setFormError("Give the class a name.");
-      return;
-    }
-    setBusy(true);
-    setFormError("");
-    try {
-      const data = await apiFetch<{ class: ClassSummary }>("/api/classes", {
-        method: "POST",
-        token,
-        body: JSON.stringify({ name: name.trim(), description: description.trim(), joinMode: approve ? "approve" : "open" }),
-      });
-      setSheet(null);
-      setName("");
-      setDescription("");
-      onOpenClass(data.class.id);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Couldn't create the class.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function joinWithCode() {
-    const code = joinCode.trim();
-    if (!code) {
-      setFormError("Enter the code your teacher shared.");
-      return;
-    }
-    setSheet(null);
-    setJoinCode("");
-    onJoin(code);
-  }
 
   if (!token) {
     return (
@@ -147,10 +104,10 @@ export function ClassesScreen({
           message="Create a class for your cooking group, or join one with the code your teacher shared."
           actions={
             <>
-              <Button block onClick={() => openSheet("join")}>
+              <Button block onClick={onOpenJoinForm}>
                 Join with a code
               </Button>
-              <Button kind="tinted" block onClick={() => openSheet("create")}>
+              <Button kind="tinted" block onClick={onOpenCreateForm}>
                 Create a class
               </Button>
             </>
@@ -184,66 +141,10 @@ export function ClassesScreen({
           })}
         </Section>
         <Section>
-          <Row icon="log-in" title={<span className="classes-action">Join with a code</span>} onClick={() => openSheet("join")} />
-          <Row icon="plus" title={<span className="classes-action">Create a class</span>} onClick={() => openSheet("create")} />
+          <Row icon="log-in" title="Join with a code" chevron onClick={onOpenJoinForm} />
+          <Row icon="plus" title="Create a class" chevron onClick={onOpenCreateForm} />
         </Section>
         </>
-      )}
-
-      {sheet === "create" && (
-        <Sheet title="New Class" detent="large" grouped onClose={() => setSheet(null)} onConfirm={() => void createClass()} confirmLabel="Create" busy={busy}>
-          <Section footer={formError || "You become the class admin. Parents add their child's name when they join."} error={Boolean(formError)}>
-            <TextRow label="Name" value={name} onChange={setName} placeholder="Thursday cooking club" maxLength={80} enterKeyHint="next" error={Boolean(formError) && !name.trim()} />
-            <MultilineRow label="Description" value={description} onChange={setDescription} placeholder="What this class is about (optional)" maxLength={300} />
-          </Section>
-          <Section footer={approve ? "Recommended. You approve families before they see anything." : "Families join instantly with the class code."}>
-            <SwitchRow label="Approve new families" checked={approve} onChange={setApprove} />
-          </Section>
-          <div className="classes-sheet-action">
-            <Button block busy={busy} onClick={() => void createClass()}>
-              Create
-            </Button>
-          </div>
-        </Sheet>
-      )}
-
-      {sheet === "join" && (
-        <Sheet title="Join a Class" detent="medium" grouped onClose={() => setSheet(null)}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              joinWithCode();
-            }}
-            noValidate
-          >
-            <Section footer={formError || "Ask the class admin for the code, like ABCD-2345."} error={Boolean(formError)}>
-              <li className="ui-row-item">
-                <div className={`ui-field-row${formError ? " is-error" : ""}`}>
-                  <label className="ui-field-label" htmlFor="class-code">
-                    Code
-                  </label>
-                  <input
-                    id="class-code"
-                    value={joinCode}
-                    onChange={(event) => {
-                      setJoinCode(event.target.value.toUpperCase());
-                      setFormError("");
-                    }}
-                    placeholder="ABCD-2345"
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    enterKeyHint="go"
-                  />
-                </div>
-              </li>
-            </Section>
-            <div className="classes-sheet-action">
-              <Button type="submit" block>
-                Join
-              </Button>
-            </div>
-          </form>
-        </Sheet>
       )}
     </div>
   );

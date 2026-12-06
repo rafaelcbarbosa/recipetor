@@ -10,6 +10,8 @@ export type Route =
   | { name: "add" }
   | { name: "classes" }
   | { name: "class"; id: string }
+  | { name: "classJoin" }
+  | { name: "classNew" }
   | { name: "join"; code: string }
   | { name: "public"; id: string }
   | { name: "you" }
@@ -48,6 +50,9 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/admin/reports") return { name: "adminReports" };
   if (pathname === "/share-setup") return { name: "shareSetup" };
   if (pathname === "/privacy") return { name: "privacy" };
+  // Join a class and Create a class are pushed pages in the Classes tab (DESIGN.md 4.10).
+  if (pathname === "/classes/join") return { name: "classJoin" };
+  if (pathname === "/classes/new") return { name: "classNew" };
   // "/approvals" comes from join-request emails; it opens the class.
   const classMatch = pathname.match(/^\/classes\/([^/]+)(?:\/approvals)?\/?$/);
   if (classMatch) return { name: "class", id: decodeURIComponent(classMatch[1]) };
@@ -72,6 +77,8 @@ function isOutsideOnly(path: string): boolean {
 function homeTab(path: string): TabId | null {
   switch (parseRoute(path).name) {
     case "class":
+    case "classJoin":
+    case "classNew":
       return "classes";
     case "notifications":
     case "history":
@@ -122,6 +129,8 @@ const SCREEN_TITLES: Readonly<Record<Route["name"], string>> = {
   add: "Add",
   classes: "Classes",
   class: "Class",
+  classJoin: "Join",
+  classNew: "New Class",
   join: "Join",
   public: "Recipe",
   you: "You",
