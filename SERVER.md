@@ -197,9 +197,24 @@ On the app host, install the app, configure `.env`, then restart the service:
 sudo systemctl restart recipetor
 ```
 
-The deploy script (`auto-pull.sh`) pulls the repo, rebuilds the app, and
-restarts the Node service. `extractor/.venv/` and `data/` are gitignored, so
-they survive the deploy's `git clean`.
+The deploy script pulls the repo, installs packages when `package.json` or
+`package-lock.json` changed, rebuilds the app, and restarts the Node service.
+`extractor/.venv/` and `data/` are gitignored, so they survive the deploy's
+`git clean`.
+
+The script is kept in the repo as `deploy/auto-pull.sh`. Cron runs a copy at
+the repo root (untracked, and excluded from the `git clean`), because a script
+that `git pull` rewrites while it runs can misbehave. To set it up on a new
+app host, or after changing `deploy/auto-pull.sh`:
+
+```sh
+cp ~/recipetor/deploy/auto-pull.sh ~/recipetor/auto-pull.sh
+chmod +x ~/recipetor/auto-pull.sh
+crontab -e   # add:
+# * * * * * /home/coxinha/recipetor/auto-pull.sh >> /home/coxinha/recipetor/auto-pull.log 2>&1
+```
+
+It needs passwordless `sudo systemctl restart recipetor` for the deploy user.
 
 On the extractor host, keep the extractor service and the reverse tunnel running
 under systemd. The extractor's `extractor/.venv` and media directory are also
