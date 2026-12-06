@@ -532,6 +532,45 @@ async def normalize(
     return {"recipe": recipe}
 
 
+class TranslateRequest(BaseModel):
+    title: str
+    description: str = ""
+    ingredients: list[str]
+    steps: list[str]
+
+
+@app.post("/translate")
+async def translate(
+    body: TranslateRequest,
+    _: None = Depends(require_token),
+):
+    """Detect a saved recipe's language and translate it into English and Portuguese (DESIGN.md 2.9)."""
+    try:
+        await asyncio.wait_for(_semaphore.acquire(), timeout=QUEUE_TIMEOUT)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=429, detail="server busy; retry later")
+    try:
+        result = await asyncio.wait_for(
+            run_in_threadpool(
+                rx.translate_recipe,
+                body.model_dump(),
+                model=MODEL,
+                base_url=BASE_URL,
+                verbose=VERBOSE,
+            ),
+            timeout=JOB_TIMEOUT,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=504, detail="recipe translation timed out")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)[:500]) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc)[:500]) from exc
+    finally:
+        _semaphore.release()
+    return result
+
+
 @app.get("/thumbnails/{thumb_id}.jpg")
 async def thumbnail(thumb_id: str) -> FileResponse:
     if not THUMB_ID_RE.fullmatch(thumb_id):

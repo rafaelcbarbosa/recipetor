@@ -97,3 +97,30 @@ test("imported recipes keep their translations until their text is edited", () =
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("older recipes are listed until translated, then their translations are stored", () => {
+  const directory = mkdtempSync(join(tmpdir(), "recipetor-backfill-"));
+  const store = createRecipeStore(join(directory, "recipes.sqlite"), {
+    generateCode: () => "123456",
+    emailSender: async () => true,
+  });
+  try {
+    const older = validateRecipeResult({ ...extracted, language: undefined, translations: undefined });
+    const { recipe } = store.saveImported(null, older, null);
+    const listed = store.listUntranslatedRecipes();
+    assert.deepEqual(listed.map((item) => item.id), [recipe.id]);
+    assert.deepEqual(listed[0].steps, ["Misture tudo.", "Asse por 25 minutos."]);
+
+    store.saveRecipeTranslations(recipe.id, {
+      originalLang: "pt-BR",
+      translations: { en: { title: "Cheese bread", description: "", ingredients: ["starch", "eggs"], steps: ["Mix.", "Bake."] } },
+    });
+    const saved = store.getRecipe(recipe.id, null, true);
+    assert.equal(saved.originalLang, "pt-BR");
+    assert.equal(saved.translations.en.title, "Cheese bread");
+    assert.deepEqual(store.listUntranslatedRecipes(), []);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

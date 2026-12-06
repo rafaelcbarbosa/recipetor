@@ -1304,6 +1304,39 @@ export function createRecipeStore(
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
 
+  /** Recipes with no stored translation yet, oldest first, for translating them afterwards (DESIGN.md 2.9). */
+  function listUntranslatedRecipes() {
+    return db
+      .prepare(
+        `SELECT * FROM recipes r WHERE NOT EXISTS (SELECT 1 FROM recipe_translations t WHERE t.recipe_id = r.id)
+         ORDER BY created_at ASC`,
+      )
+      .all()
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        ingredients: JSON.parse(row.ingredients_json),
+        steps: JSON.parse(row.steps_json),
+        originalLang: row.original_lang ?? null,
+      }));
+  }
+
+  /** Records a recipe's language and replaces its translations (DESIGN.md 2.9). */
+  function saveRecipeTranslations(recipeId, { originalLang, translations }) {
+    const now = new Date().toISOString();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("UPDATE recipes SET original_lang = ? WHERE id = ?").run(originalLang ?? null, recipeId);
+      db.prepare("DELETE FROM recipe_translations WHERE recipe_id = ?").run(recipeId);
+      saveTranslations(recipeId, translations, now);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   /** Stores the extractor's translations of a recipe (DESIGN.md 2.9). */
   function saveTranslations(recipeId, translations, now) {
     for (const [lang, text] of Object.entries(translations ?? {})) {
@@ -2369,6 +2402,8 @@ export function createRecipeStore(
     setRecipeVisibility,
     list,
     saveImported,
+    listUntranslatedRecipes,
+    saveRecipeTranslations,
     createExtractionJob,
     createTextJob,
     textJobUrl,

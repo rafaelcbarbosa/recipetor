@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateRecipeResult } from "./recipe-schema.js";
+import { normalizeLanguage, normalizeTranslations, validateRecipeResult } from "./recipe-schema.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DEFAULT_MEDIA_DIR = resolve(ROOT, "data/media");
@@ -268,6 +268,48 @@ export async function normalizeRecipeText(
   const recipe = payload?.recipe;
   if (!recipe) throw extractorError("The recipe extractor returned an invalid response.");
   return validateRecipeResult(recipe);
+}
+
+/**
+ * Asks the extractor's `/translate` endpoint for a saved recipe's language and its text in each
+ * supported language (DESIGN.md 2.9). Returns { originalLang, translations } with only complete
+ * translations, the original language left out.
+ */
+export async function translateRecipeText(
+  recipe,
+  {
+    baseUrl = process.env.RECIPE_EXTRACTOR_URL || "",
+    token = process.env.RECIPE_EXTRACTOR_TOKEN || "",
+    timeoutMs = envNumber("RECIPE_EXTRACTOR_NORMALIZE_TIMEOUT_MS", DEFAULT_NORMALIZE_TIMEOUT_MS),
+  } = {},
+) {
+  if (!baseUrl || !token) throw extractorError("The recipe extractor is not configured.");
+  const ingredients = (recipe.ingredients ?? []).map((item) => item.name);
+  const steps = recipe.steps ?? [];
+  let response;
+  try {
+    response = await fetch(endpointFor(baseUrl, "/translate"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Token": token },
+      body: JSON.stringify({ title: recipe.title, description: recipe.description ?? "", ingredients, steps }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    throw extractorError(error?.name === "TimeoutError" ? "The recipe translator timed out." : "The recipe extractor is unavailable.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (response.status === 404) throw extractorError("The recipe extractor is out of date.");
+  if (response.status === 429) throw extractorError("The recipe translator is busy.");
+  if (!response.ok) throw extractorError(payload?.detail || "The recipe translator failed.");
+  const originalLang = normalizeLanguage(payload?.language);
+  return {
+    originalLang,
+    translations: normalizeTranslations(payload?.translations, {
+      originalLang,
+      ingredientCount: ingredients.length,
+      stepCount: steps.length,
+    }),
+  };
 }
 
 /**

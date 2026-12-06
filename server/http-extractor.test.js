@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText } from "./http-extractor.js";
+import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, translateRecipeText } from "./http-extractor.js";
 
 const recipe = {
   title: "Remote recipe",
@@ -291,4 +291,34 @@ test("normalizeRecipeText maps NO_RECIPE and offline errors", async () => {
     () => normalizeRecipeText("text", { baseUrl: "http://127.0.0.1:9", token: "t" }),
     /unavailable/,
   );
+});
+
+test("asks /translate for a saved recipe's language and keeps only complete translations", async () => {
+  let posted = null;
+  const { server, baseUrl } = await startMock(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    posted = { url: request.url, token: request.headers["x-api-token"], body: JSON.parse(body) };
+    sendJson(response, 200, {
+      language: "pt",
+      translations: {
+        en: { title: "Cheese bread", description: "", ingredients: ["starch", "eggs"], instructions: ["Mix.", "Bake."] },
+        "pt-BR": { title: "Pão de queijo", description: "", ingredients: ["polvilho", "ovos"], instructions: ["Misture.", "Asse."] },
+      },
+    });
+  });
+  try {
+    const result = await translateRecipeText(
+      { title: "Pão de queijo", description: "", ingredients: [{ name: "polvilho" }, { name: "ovos" }], steps: ["Misture.", "Asse."] },
+      { baseUrl, token: "secret" },
+    );
+    assert.equal(posted.url, "/translate");
+    assert.equal(posted.token, "secret");
+    assert.deepEqual(posted.body.ingredients, ["polvilho", "ovos"]);
+    assert.equal(result.originalLang, "pt-BR");
+    assert.deepEqual(Object.keys(result.translations), ["en"]);
+    assert.deepEqual(result.translations.en.steps, ["Mix.", "Bake."]);
+  } finally {
+    server.close();
+  }
 });
