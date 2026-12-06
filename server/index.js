@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRecipeStore } from "./recipe-store.js";
 import { createClassRouter } from "./class-routes.js";
 import { createPublicPageHandler } from "./public-page.js";
-import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, useHttpExtractor } from "./http-extractor.js";
+import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, translateRecipeText, useHttpExtractor } from "./http-extractor.js";
 import { validateRecipeResult } from "./recipe-schema.js";
 import { filtersFromParams, matchesRecipe } from "../shared/recipe-filter.js";
 import { canonicalImportUrl, IMPORT_LINK_ERROR } from "../shared/import-link.js";
@@ -321,6 +321,8 @@ export function createServer({
   store,
   extractRecipe = defaultExtractor.extractRecipe,
   normalizeRecipe = normalizeRecipeText,
+  // Retranslates a recipe after its text is edited (DESIGN.md 2.9); null where there is no extractor to ask.
+  translateRecipe = useHttpExtractor() ? translateRecipeText : null,
   extractorAvailable = defaultExtractor.extractorAvailable,
   extractorBackend = defaultExtractor.backend,
   extractorRecheckMs = EXTRACTOR_RECHECK_MS,
@@ -329,6 +331,21 @@ export function createServer({
   now = () => Date.now(),
 } = {}) {
   if (!store) throw new Error("A recipe store is required.");
+
+  /** Translates a recipe again from its current text; a failure only leaves it untranslated. */
+  async function retranslate(recipeId) {
+    const before = store.getRecipe(recipeId, null, true);
+    const editedAt = store.getRecipeRow(recipeId)?.updated_at;
+    if (!before) return;
+    try {
+      const result = await translateRecipe(before);
+      // Skip if the recipe changed again meanwhile; that edit asks for its own translations.
+      if (store.getRecipeRow(recipeId)?.updated_at !== editedAt || Object.keys(result.translations).length === 0) return;
+      store.saveRecipeTranslations(recipeId, result);
+    } catch (error) {
+      console.warn(`Retranslating recipe ${recipeId} failed: ${error instanceof Error ? error.message : error}`);
+    }
+  }
   const rateLimits = new Map();
   const classMediaDir = resolve(
     process.env.RECIPETOR_CLASS_MEDIA_DIR || resolve(dirname(mediaDir), "class-media"),
@@ -711,6 +728,7 @@ export function createServer({
           id: user.id,
           email: user.email,
           displayName: user.displayName ?? null,
+          language: user.language ?? null,
           // Lets the app show admin-only rows; every admin route still checks on its own.
           isSiteAdmin: isAdminRequest(request),
         },
@@ -721,10 +739,12 @@ export function createServer({
       const userId = extractUserId(request);
       if (!userId) return jsonResponse(response, 401, { error: "Not authenticated." });
       const body = await readJson(request);
-      const user = store.updateUserDisplayName(userId, body?.displayName);
+      let user = store.getUserById(userId);
       if (!user) return jsonResponse(response, 404, { error: "User not found." });
+      if (body && Object.hasOwn(body, "displayName")) user = store.updateUserDisplayName(userId, body.displayName);
+      if (body && Object.hasOwn(body, "language")) user = store.updateUserLanguage(userId, body.language);
       return jsonResponse(response, 200, {
-        user: { id: user.id, email: user.email, displayName: user.displayName ?? null },
+        user: { id: user.id, email: user.email, displayName: user.displayName ?? null, language: user.language ?? null },
       });
     }
     if (pathname === "/api/auth/delete-account" && request.method === "DELETE") {
@@ -1111,6 +1131,11 @@ export function createServer({
         return jsonResponse(response, 400, { error: "No changes were provided." });
       }
       store.recordEvent(userId, "edit", editMatch[1]);
+      // Edited text drops the old translations; ask for new ones in the background, so saving
+      // stays quick. The recipe shows in its original until they arrive (DESIGN.md 2.9).
+      if (translateRecipe && ["title", "description", "steps"].some((key) => Object.hasOwn(fieldChanges, key))) {
+        retranslate(editMatch[1]);
+      }
       return jsonResponse(response, 200, { recipe: result.recipe });
     }
 

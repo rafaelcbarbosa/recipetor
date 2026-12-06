@@ -3627,6 +3627,15 @@ a.ui-row.recipe-source {
 
 /* ---------- You (DESIGN.md 4.7) ---------- */
 /* The unread count sits before the chevron on the Notifications row. */
+/* You › Language: the choice on the right in --label-2, then chevrons-up-down (DESIGN.md 4.7). */
+.you-language-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--label-2);
+  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+}
+
 .you-badge {
   display: inline-flex;
   align-items: center;

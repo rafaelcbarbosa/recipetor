@@ -1,7 +1,60 @@
-import { useState, type FormEvent } from "react";
-import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Row, Section, Sheet, TextRow } from "../ui";
+import { useRef, useState, type FormEvent } from "react";
+import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Menu, Row, Section, Sheet, TextRow } from "../ui";
+import { LANGUAGE_OPTIONS, useLanguageSetting, type LanguageSetting } from "../lib/language";
 
-type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean };
+/**
+ * You › Language (DESIGN.md 2.9, 4.7): a row like the others, with the choice on the right in
+ * --label-2 and chevrons-up-down, opening a menu of Same as phone, English, Português (Brasil).
+ */
+function LanguageRow({ onChange }: { onChange: (value: LanguageSetting) => void }) {
+  const setting = useLanguageSetting();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const current = LANGUAGE_OPTIONS.find((option) => option.value === setting) ?? LANGUAGE_OPTIONS[0];
+  return (
+    <li className="ui-row-item">
+      <button
+        ref={button}
+        type="button"
+        className="ui-row ui-press has-leading"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="ui-row-leading">
+          <span className="ui-row-tile">
+            <Icon name="globe" size={20} />
+          </span>
+        </span>
+        <span className="ui-row-text">
+          <span className="ui-row-title">Language</span>
+        </span>
+        <span className="ui-row-trailing you-language-value">
+          {current.label}
+          <Icon name="chevrons-up-down" size={13} />
+        </span>
+      </button>
+      {open && button.current && (
+        <Menu
+          anchor={button.current}
+          label="Language"
+          items={LANGUAGE_OPTIONS.map((option) => ({
+            value: option.value ?? "",
+            label: option.label,
+            checked: option.value === setting,
+          }))}
+          onSelect={(value) => {
+            setOpen(false);
+            onChange(value === "en" || value === "pt-BR" ? value : null);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </li>
+  );
+}
+
+type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean; language?: LanguageSetting };
 
 /**
  * You (DESIGN.md 4.7), a tab root that replaces the v2.0 Account sheet: the signed-out gate, or the
@@ -17,6 +70,7 @@ export function YouScreen({
   onOpenHistory,
   onOpenPrivacy,
   onOpenShareSetup,
+  onLanguageChange,
   onSignOut,
   onDeleteAccount,
   onSaveName,
@@ -32,6 +86,7 @@ export function YouScreen({
   onOpenHistory: () => void;
   onOpenPrivacy: () => void;
   onOpenShareSetup: () => void;
+  onLanguageChange: (value: LanguageSetting) => void;
   onSignOut: () => void;
   /** Opens the password confirmation, after the alert here. */
   onDeleteAccount: () => void;
@@ -79,6 +134,7 @@ export function YouScreen({
           </ButtonStack>
           <Section>
             <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+            <LanguageRow onChange={onLanguageChange} />
             <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
           </Section>
         </div>
@@ -115,6 +171,7 @@ export function YouScreen({
         />
         <Row icon="clock" title="History" chevron selected={selected === "history"} onClick={onOpenHistory} />
         <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+        <LanguageRow onChange={onLanguageChange} />
         <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (

@@ -2030,3 +2030,78 @@ test("imports from Facebook and TikTok links, sending the extractor the canonica
     cleanup();
   }
 });
+
+test("You › Language is saved on the account, and only en, pt-BR or null are kept", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const { token } = await createVerifiedUser(baseUrl, "lang@example.com");
+    const me = async () => (await (await request(baseUrl, "/api/auth/me", { token })).json()).user;
+    assert.equal((await me()).language, null);
+
+    let response = await request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body: { language: "pt-BR" } });
+    assert.equal((await response.json()).user.language, "pt-BR");
+    assert.equal((await me()).language, "pt-BR");
+
+    await request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body: { language: "fr" } });
+    assert.equal((await me()).language, "pt-BR", "an unsupported language is ignored");
+
+    response = await request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body: { displayName: "Ana" } });
+    const user = (await response.json()).user;
+    assert.equal(user.displayName, "Ana");
+    assert.equal(user.language, "pt-BR", "changing the name keeps the language");
+
+    await request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body: { language: null } });
+    assert.equal((await me()).language, null);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("editing a recipe's text retranslates it in the background", async () => {
+  const { store, cleanup } = createTestStore();
+  const asked = [];
+  const translateRecipe = async (recipe) => {
+    asked.push(recipe.title);
+    return {
+      originalLang: "en",
+      translations: {
+        "pt-BR": {
+          title: `PT ${recipe.title}`,
+          description: "",
+          ingredients: recipe.ingredients.map((item) => `pt ${item.name}`),
+          steps: recipe.steps.map((step) => `pt ${step}`),
+        },
+      },
+    };
+  };
+  const { server, baseUrl } = await startServer(store, { translateRecipe });
+  try {
+    const { token, user } = await createVerifiedUser(baseUrl, "editor@example.com");
+    const { recipe } = store.saveImported(null, {
+      title: "Toast", description: "", category: "Breakfast", cuisine: "", mealTypes: [], dietTags: [], customTags: [],
+      allergenTags: [], prepTimeMinutes: 5, basePortions: 1, emoji: "🍞", color: "lemon",
+      ingredients: [{ amount: 1, unit: "slice", name: "bread", nutrition: { calories: null, protein: null, carbs: null, fat: null } }],
+      steps: ["Toast the bread."], totals: null,
+    }, user.id);
+
+    // A change that isn't text doesn't ask for translations.
+    await request(baseUrl, `/api/recipes/${recipe.id}`, { method: "PATCH", token, body: { cuisine: "British" } });
+    assert.deepEqual(asked, []);
+
+    const response = await request(baseUrl, `/api/recipes/${recipe.id}`, { method: "PATCH", token, body: { title: "Buttered toast" } });
+    assert.equal(response.status, 200);
+    for (let attempt = 0; attempt < 100 && !store.getRecipe(recipe.id, user.id).translations["pt-BR"]; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.deepEqual(asked, ["Buttered toast"]);
+    const saved = store.getRecipe(recipe.id, user.id);
+    assert.equal(saved.originalLang, "en");
+    assert.equal(saved.translations["pt-BR"].title, "PT Buttered toast");
+    assert.deepEqual(saved.translations["pt-BR"].steps, ["pt Toast the bread."]);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});

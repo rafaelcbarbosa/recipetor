@@ -1,7 +1,8 @@
 /**
- * Languages (DESIGN.md 2.9): the app follows the phone or browser language (any Portuguese → pt-BR,
- * anything else → en), and recipes show in the reader's language when a translation exists.
- * The You › Language setting and the interface strings in src/i18n are not built yet.
+ * Languages (DESIGN.md 2.9): the app follows the phone or browser language (the first of English or
+ * Portuguese in its list), and recipes show in the reader's language when a translation exists.
+ * You › Language overrides it, saved on the device and, signed in, on the account. The interface
+ * strings in src/i18n are not built yet, so the setting changes recipe text only for now.
  */
 import { useEffect, useState } from "react";
 import type { RecipeTranslation } from "./recipe";
@@ -18,16 +19,84 @@ export function readerLanguage(languages: readonly string[] = typeof navigator =
   return "en";
 }
 
-/** The reader's language, updating when the phone or browser language changes. */
+/** You › Language: a language, or null for "Same as phone". */
+export type LanguageSetting = AppLanguage | null;
+
+const SETTING_KEY = "recipetor_language";
+const listeners = new Set<() => void>();
+
+function storedSetting(): LanguageSetting {
+  try {
+    const value = localStorage.getItem(SETTING_KEY);
+    return value === "en" || value === "pt-BR" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+let setting: LanguageSetting = typeof localStorage === "undefined" ? null : storedSetting();
+
+export function languageSetting(): LanguageSetting {
+  return setting;
+}
+
+/** Changes the setting at once, everywhere in the app, and keeps it on this device. */
+export function setLanguageSetting(value: LanguageSetting) {
+  if (value === setting) return;
+  setting = value;
+  try {
+    if (value) localStorage.setItem(SETTING_KEY, value);
+    else localStorage.removeItem(SETTING_KEY);
+  } catch {
+    // Private mode: the choice lasts until the app is closed.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** The language the app shows: the setting, or else the phone's. */
+export function currentLanguage(): AppLanguage {
+  return setting ?? readerLanguage();
+}
+
+/** The reader's language, updating when the setting or the phone or browser language changes. */
 export function useReaderLanguage(): AppLanguage {
-  const [language, setLanguage] = useState<AppLanguage>(() => readerLanguage());
+  const [language, setLanguage] = useState<AppLanguage>(() => currentLanguage());
   useEffect(() => {
-    const update = () => setLanguage(readerLanguage());
+    const update = () => setLanguage(currentLanguage());
+    update();
+    listeners.add(update);
     window.addEventListener("languagechange", update);
-    return () => window.removeEventListener("languagechange", update);
+    return () => {
+      listeners.delete(update);
+      window.removeEventListener("languagechange", update);
+    };
   }, []);
+  // <html lang> follows the current language (DESIGN.md 2.9).
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   return language;
 }
+
+/** The setting for You › Language, updating when it changes. */
+export function useLanguageSetting(): LanguageSetting {
+  const [value, setValue] = useState<LanguageSetting>(() => setting);
+  useEffect(() => {
+    const update = () => setValue(setting);
+    listeners.add(update);
+    return () => {
+      listeners.delete(update);
+    };
+  }, []);
+  return value;
+}
+
+/** Language names are always written in their own language (DESIGN.md 2.9). */
+export const LANGUAGE_OPTIONS: { value: LanguageSetting; label: string }[] = [
+  { value: null, label: "Same as phone" },
+  { value: "en", label: "English" },
+  { value: "pt-BR", label: "Português (Brasil)" },
+];
 
 const base = (code: string) => code.split(/[-_]/)[0].toLowerCase();
 

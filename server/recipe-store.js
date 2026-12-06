@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { SUPPORTED_LANGS } from "./recipe-schema.js";
 import { createTranslationReader } from "./recipe-translations.js";
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -377,6 +378,10 @@ export function createRecipeStore(
   }
   if (!userColumns.some((col) => col.name === "display_name")) {
     db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
+  }
+  // You › Language (DESIGN.md 2.9, 8): null follows the phone, otherwise "en" or "pt-BR".
+  if (!userColumns.some((col) => col.name === "language")) {
+    db.exec("ALTER TABLE users ADD COLUMN language TEXT");
   }
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -792,9 +797,17 @@ export function createRecipeStore(
       id: row.id,
       email: row.email,
       displayName: row.display_name ?? null,
+      language: row.language ?? null,
       createdAt: row.created_at,
       emailVerified: Boolean(row.email_verified),
     };
+  }
+
+  /** You › Language: "en", "pt-BR", or null to follow the phone. Anything else is ignored. */
+  function updateUserLanguage(id, language) {
+    if (language !== null && !SUPPORTED_LANGS.includes(language)) return getUserById(id);
+    db.prepare("UPDATE users SET language = ? WHERE id = ?").run(language, id);
+    return getUserById(id);
   }
 
   function updateUserDisplayName(id, displayName) {
@@ -2381,6 +2394,7 @@ export function createRecipeStore(
     getUserByEmail,
     getUserById,
     updateUserDisplayName,
+    updateUserLanguage,
     verifyUser,
     deleteUser,
     checkUserPassword,
@@ -2396,6 +2410,7 @@ export function createRecipeStore(
     updateRecipeSources,
     getBySource,
     getRecipe,
+    getRecipeRow,
     getRecipeOwner,
     getSourceRecipeId,
     canViewRecipe,

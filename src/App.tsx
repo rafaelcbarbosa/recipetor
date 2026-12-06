@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { localizeRecipe, readerLanguage, useReaderLanguage } from "./lib/language";
+import { languageSetting, localizeRecipe, readerLanguage, setLanguageSetting, useReaderLanguage, type LanguageSetting } from "./lib/language";
 import "./App.css";
 import { isFlatPage, parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
@@ -80,7 +80,7 @@ type ImportJob = {
   recipeId?: string | null;
 };
 
-type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean };
+type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean; language?: LanguageSetting };
 type AddMode = "link" | "text";
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
@@ -393,7 +393,10 @@ function App() {
           }
           if (response.ok) {
             const data = (await response.json()) as { user: User };
-            if (active) setUser(data.user);
+            if (active) {
+              setUser(data.user);
+              syncLanguage(data.user);
+            }
           }
           // A 5xx keeps the existing session; the offline banner explains the outage.
         } catch {
@@ -965,6 +968,26 @@ function App() {
     } catch (error) {
       return error instanceof Error ? error.message : "Couldn't save the recipe.";
     }
+  }
+
+  /**
+   * You › Language (DESIGN.md 2.9): applies at once and stays on this device; signed in, it is saved
+   * on the account too, so every device follows it.
+   */
+  async function changeLanguage(value: LanguageSetting) {
+    setLanguageSetting(value);
+    if (!token) return;
+    try {
+      await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ language: value }) });
+    } catch {
+      // Kept on this device; the account catches up the next time it changes.
+    }
+  }
+
+  /** Signed in, the account's language wins; an account without one takes this device's choice. */
+  function syncLanguage(account: User) {
+    if (account.language) setLanguageSetting(account.language);
+    else if (languageSetting()) void changeLanguage(languageSetting());
   }
 
   function openEditSheet(recipe: Recipe) {
@@ -1688,6 +1711,7 @@ function App() {
         onSignOut={handleLogout}
         onDeleteAccount={() => setAuthMode("delete")}
         onSaveName={saveDisplayName}
+        onLanguageChange={(value) => void changeLanguage(value)}
       />
     ) : route.name === "history" ? (
       <HistoryScreen
