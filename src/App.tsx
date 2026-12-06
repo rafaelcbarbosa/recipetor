@@ -1608,7 +1608,7 @@ function App() {
             </div>
             <div className="add-share-tip">
               <Section>
-                <Row icon="share" title="Share from Instagram" chevron onClick={() => navigate("/share-setup")} />
+                <Row icon="share" title="Share to Recipetor" chevron onClick={() => navigate("/share-setup")} />
               </Section>
             </div>
           </form>

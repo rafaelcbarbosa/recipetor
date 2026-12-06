@@ -18,12 +18,13 @@ export function PrivacyScreen({ onBack }: { onBack: () => void }) {
           <h2>What is public</h2>
           <p>
             Only recipes you explicitly mark <strong>Public</strong> appear in Discover and on shareable recipe pages. A
-            public recipe shows the dish, ingredients, steps, and the original Instagram or Facebook source. It is always
-            credited to “Shared by a family”.
+            public recipe shows the dish, ingredients, steps, the original Instagram, Facebook or TikTok source, and who added it:
+            your display name, or “a Recipetor family” if you haven't set one. You can change or remove your display name any
+            time in You.
           </p>
           <p>
-            Your child's name, your class's name, and your email or display name never appear on anything public — not in
-            the page, the share preview, or the photo alt text.
+            Your child's name, your class's name, and your email never appear on anything public — not in the page, the share
+            preview, or the photo alt text.
           </p>
         </section>
 

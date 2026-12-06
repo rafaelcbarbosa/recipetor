@@ -26,7 +26,10 @@ function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, maxLength) : "";
 }
 
-function safePublicRecipe(row) {
+/** Without a display name, the adder shows as "a Recipetor family" (DESIGN.md 4.2); never their email. */
+export const UNNAMED_ADDER = "a Recipetor family";
+
+function safePublicRecipe(row, addedBy = null) {
   return {
     id: row.id,
     title: row.title,
@@ -49,11 +52,17 @@ function safePublicRecipe(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     visibility: "public",
-    sharedBy: "Shared by a family",
+    // Who added it, by display name, like everywhere else (DESIGN.md 4.2, 4.9). Null for old recipes nobody added.
+    addedBy,
+    sharedBy: `Shared by ${addedBy ?? UNNAMED_ADDER}`,
   };
 }
 
 export function createPublicStore(db, { now = nowIso } = {}) {
+  const displayNameById = db.prepare("SELECT display_name FROM users WHERE id = ?");
+  const addedByFor = (row) =>
+    row.user_id ? displayNameById.get(row.user_id)?.display_name?.trim() || UNNAMED_ADDER : null;
+
   function listPublicRecipes({ query = "", page = 1, limit = 24 } = {}) {
     const safeLimit = Math.min(60, Math.max(1, Number(limit) || 24));
     const safePage = Math.max(1, Number(page) || 1);
@@ -81,7 +90,7 @@ export function createPublicStore(db, { now = nowIso } = {}) {
       .all(...params, safeLimit, offset);
     return {
       recipes: rows.map((row) => {
-        const recipe = safePublicRecipe(row);
+        const recipe = safePublicRecipe(row, addedByFor(row));
         return {
           id: recipe.id,
           title: recipe.title,
@@ -96,6 +105,7 @@ export function createPublicStore(db, { now = nowIso } = {}) {
           ratingCount: recipe.ratingCount,
           sourceUrl: recipe.sourceUrl,
           sourceCredit: recipe.sourceCredit,
+          addedBy: recipe.addedBy,
           sharedBy: recipe.sharedBy,
           updatedAt: recipe.updatedAt,
         };
@@ -109,7 +119,7 @@ export function createPublicStore(db, { now = nowIso } = {}) {
 
   function getPublicRecipe(id) {
     const row = db.prepare("SELECT * FROM recipes WHERE id = ? AND visibility = 'public'").get(id);
-    return row ? safePublicRecipe(row) : null;
+    return row ? safePublicRecipe(row, addedByFor(row)) : null;
   }
 
   function getPublicRecipeRow(id) {

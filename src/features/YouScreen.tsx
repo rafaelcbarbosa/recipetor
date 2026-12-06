@@ -80,7 +80,7 @@ export function YouScreen({
             </Button>
           </ButtonStack>
           <Section>
-            <Row icon="share" title="Share from Instagram" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+            <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
             <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
           </Section>
         </div>
@@ -116,7 +116,7 @@ export function YouScreen({
           onClick={onOpenNotifications}
         />
         <Row icon="clock" title="History" chevron selected={selected === "history"} onClick={onOpenHistory} />
-        <Row icon="share" title="Share from Instagram" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+        <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
         <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (

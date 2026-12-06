@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import nodemailer from "nodemailer";
 import { createClassStore, initClassSchema } from "./class-store.js";
-import { createPublicStore } from "./public-store.js";
+import { createPublicStore, UNNAMED_ADDER } from "./public-store.js";
 import { createPushStore, createWebPushSender, initPushSchema, loadVapidKeys } from "./push.js";
 import { detectAllergens, resolveAllergens } from "./allergens.js";
 
@@ -1317,17 +1317,14 @@ export function createRecipeStore(
   }
 
   /**
-   * "Added by" on Recipe detail (DESIGN.md 4.2): "you" on your own recipes; the person's name for
-   * classmates who see it through a shared class; otherwise "a family", as on Discover, so a public
-   * recipe never names who added it. Null for old recipes that nobody added.
+   * "Added by" on Recipe detail (DESIGN.md 4.2): "you" on your own recipes, otherwise the display name
+   * of the person who added it, on every recipe, public ones included; "a Recipetor family" when they
+   * have no display name (never their email). Null for old recipes that nobody added.
    */
   function addedByFor(row, userId) {
     if (!row.user_id) return null;
     if (userId && row.user_id === userId) return "you";
-    if (userId && row.visibility === "class" && classMembershipForRecipe.get(row.id, userId)) {
-      return displayNameById.get(row.user_id)?.display_name?.trim() || "a family";
-    }
-    return "a family";
+    return displayNameById.get(row.user_id)?.display_name?.trim() || UNNAMED_ADDER;
   }
 
   function getRecipe(id, userId = null, isAdmin = false) {

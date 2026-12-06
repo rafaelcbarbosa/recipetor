@@ -475,12 +475,13 @@ test("hides old failures and caps completed jobs in the public queue", () => {
   }
 });
 
-test("Recipe detail names who added a recipe only to the people who should see it (DESIGN.md 4.2)", () => {
+test("every recipe names who added it, public ones included (DESIGN.md 4.2, 4.9)", () => {
   const { store, cleanup } = createTestStore();
   try {
     const owner = store.createUser("ana@example.com", "secret1", "Ana");
     const classmate = store.createUser("ben@example.com", "secret1", "Ben");
     const stranger = store.createUser("cy@example.com", "secret1", "Cy");
+    const unnamed = store.createUser("dee@example.com", "secret1");
     const saved = store.saveImported("https://www.instagram.com/reel/ADDED/", recipe, owner.id).recipe;
 
     const mine = store.getRecipe(saved.id, owner.id);
@@ -491,12 +492,22 @@ test("Recipe detail names who added a recipe only to the people who should see i
     const created = store.classes.createClass(owner.id, { name: "Club", joinMode: "open" });
     store.classes.joinClass(classmate.id, created.class.joinCode, ["Mia"]);
     assert.equal(store.setRecipeVisibility(saved.id, "class", [created.class.id], owner.id).error, undefined);
-    assert.equal(store.getRecipe(saved.id, classmate.id).addedBy, "Ana", "a classmate sees the name");
+    assert.equal(store.getRecipe(saved.id, classmate.id).addedBy, "Ana");
 
     store.setRecipeVisibility(saved.id, "public", [], owner.id);
-    assert.equal(store.getRecipe(saved.id, stranger.id).addedBy, "a family", "public recipes stay anonymous");
-    assert.equal(store.getRecipe(saved.id, null).addedBy, "a family");
-    assert.equal(store.getRecipe(saved.id, classmate.id).addedBy, "a family");
+    assert.equal(store.getRecipe(saved.id, stranger.id).addedBy, "Ana");
+    assert.equal(store.getRecipe(saved.id, null).addedBy, "Ana");
+    const listed = store.public.listPublicRecipes().recipes.find((item) => item.id === saved.id);
+    assert.equal(listed.addedBy, "Ana");
+    assert.equal(listed.sharedBy, "Shared by Ana");
+    assert.equal(store.public.getPublicRecipe(saved.id).addedBy, "Ana");
+
+    // No display name: never the email.
+    const other = store.saveImported("https://www.instagram.com/reel/UNNAMED/", { ...recipe, title: "Other dish", ingredients: [{ amount: 1, unit: "g", name: "salt" }] }, unnamed.id).recipe;
+    store.setRecipeVisibility(other.id, "public", [], unnamed.id);
+    assert.equal(store.getRecipe(other.id, null).addedBy, "a Recipetor family");
+    assert.equal(store.public.getPublicRecipe(other.id).sharedBy, "Shared by a Recipetor family");
+    assert.doesNotMatch(JSON.stringify(store.public.getPublicRecipe(other.id)), /dee@example.com/);
   } finally {
     cleanup();
   }

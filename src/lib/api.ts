@@ -143,6 +143,8 @@ export type PublicRecipe = {
   ratingCount: number;
   sourceUrl: string | null;
   sourceCredit: string | null;
+  /** The adder's display name, or "a Recipetor family"; null for old recipes nobody added (DESIGN.md 4.2). */
+  addedBy?: string | null;
   sharedBy: string;
   createdAt: string;
   updatedAt: string;

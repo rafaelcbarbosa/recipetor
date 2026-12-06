@@ -132,7 +132,7 @@ export function DiscoverScreen({
                       {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
                     </span>
                     <span className="discover-card-title">{recipe.title}</span>
-                    <span className="discover-card-credit">{recipe.sharedBy || "Shared by a family"}</span>
+                    <span className="discover-card-credit">{recipe.sharedBy || "Shared by a Recipetor family"}</span>
                   </button>
                 ))}
               </div>

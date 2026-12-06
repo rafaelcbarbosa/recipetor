@@ -11,7 +11,7 @@ function detectPlatform(): Platform {
 }
 
 /**
- * Share from Instagram (DESIGN.md 4.19): a reading screen pushed from You and from the Add tab.
+ * Share to Recipetor (DESIGN.md 4.19), from Instagram, Facebook or TikTok: a reading screen pushed from You and from the Add tab.
  * Android lists Recipetor in the share sheet once installed (the manifest's share_target). iPhone web
  * apps can't be share targets, so it explains a two-action Apple Shortcut that opens /share?url=….
  */
@@ -32,7 +32,7 @@ export function ShareSetupScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="reading-screen ui-root">
-      <PushedNavBar title="Share from Instagram" onBack={onBack} />
+      <PushedNavBar title="Share to Recipetor" onBack={onBack} />
       <div className="share-setup-mode">
         <Segmented
           label="Your phone"
@@ -61,10 +61,11 @@ export function ShareSetupScreen({ onBack }: { onBack: () => void }) {
             <h2>Share a post</h2>
             <ol>
               <li>
-                In Instagram, tap <strong>Share</strong> on the post or reel.
+                In Instagram, Facebook or TikTok, tap <strong>Share</strong> on the post or video.
               </li>
               <li>
-                Tap <strong>Share to…</strong> (or <strong>More</strong>) and pick <strong>Recipetor</strong>.
+                Tap <strong>Share to…</strong> or <strong>More</strong> (the name depends on the app) and pick{" "}
+                <strong>Recipetor</strong>.
               </li>
             </ol>
             <p className="reading-note">
@@ -115,7 +116,8 @@ export function ShareSetupScreen({ onBack }: { onBack: () => void }) {
             <h2>Share a post</h2>
             <ol>
               <li>
-                In Instagram, tap <strong>Share</strong> on the post or reel, then <strong>Share to…</strong>.
+                In Instagram, Facebook or TikTok, tap <strong>Share</strong> on the post or video, then{" "}
+                <strong>Share to…</strong> or <strong>More</strong> (the name depends on the app).
               </li>
               <li>
                 Pick <strong>Add to Recipetor</strong>.

@@ -368,7 +368,7 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 1. **Hero** (3.13) with nothing over it except the status bar and build label.
    **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
 2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)".
-3. **Watch the original videos** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch the original videos" (Headline); subtitle "Added by {display name}" (Subheadline `--label-2`), the registered user who added the recipe; chevron. The name is "you" on your own recipes, the person's display name for classmates who see the recipe through a shared class, and "a family" everywhere else (public recipes stay anonymous, as on Discover, 4.9). Old recipes that nobody added say "Found in 3 videos" instead. Pushes **Original videos** (4.2.1). The wording names no platform, because sources can be Instagram, Facebook or other apps.
+3. **Watch the original videos** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch the original videos" (Headline); subtitle "Added by {display name}" (Subheadline `--label-2`), the registered user who added the recipe; chevron. **Every recipe names who added it**, public ones included (decided 2026-12-05): "you" on your own recipes, otherwise the account's display name; "a Recipetor family" when they have no display name (never the email or a child's name). Discover credits read "Shared by {name}" the same way (4.9). Old recipes that nobody added say "Found in 3 videos" instead. Pushes **Original videos** (4.2.1). The wording names no platform, because sources can be Instagram, Facebook or other apps.
 4. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
 5. **Your rating:** grouped row: "Your rating" (Body) on the left; 5 star buttons on the right (44 hit area each, star 24, `--tint`, outline when empty).
 6. **Ingredients** (Title 3 heading, stepper on the right "4 servings"). Group rows: amount (Body 600, width 84, tappable when convertible or missing → unit sheet / amount sheet at medium detent) | name (Body) | kcal (Subheadline `--label-2`, right-aligned, "—" when missing). Footer: "Amounts update with the number of servings."
@@ -418,7 +418,7 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 - Under the button: the extractor status as a footnote with a 8 px dot: `--green` "Recipe extractor connected" / `--label-2` "Extractor offline. Links wait in the queue until it's back."
 - Under the status line: the queue sections (4.4): YOUR RECIPE, IN THE QUEUE, COULDN'T BE EXTRACTED (LAST 24 H).
 - Outcomes (rules in 6): new → clear the field and stay on Add; the job appears under YOUR RECIPE, with the footer "You can add another link while this one runs."; already queued → stay and scroll to that job (you become a watcher); already saved → push the recipe; already failed → alert "Link already tried".
-- Under **Add to queue** (From link only), 24 above the status line: a group with one row **Share from Instagram** (`share` tile, chevron) that pushes the guide (4.19).
+- Under **Add to queue** (From link only), 24 above the status line: a group with one row **Share to Recipetor** (`share` tile, chevron) that pushes the guide (4.19).
 - **Sharing from Instagram, Facebook or TikTok:** the PWA's share target (`share_target` in the manifest, Android) and the iPhone shortcut both open `/share?url=…`, which becomes the Add tab with the link filled in. Signed in, the link is added to the queue at once, with the usual outcomes; signed out, the gate keeps the link and it is added as soon as the person signs in. The service worker doesn't cache `/share` pages.
 
 ### 4.6 Manual entry and Edit recipe (sheet, large)
@@ -443,7 +443,7 @@ Replaces the v2.0 Account sheet.
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
-  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share from Instagram** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share from Instagram** and **Privacy**.
+  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share to Recipetor** and **Privacy**.
   3. **Admin reports** (`flag`), admin only.
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
@@ -500,7 +500,7 @@ Centered gate card: class name (Title 2), "You've been invited to join" (Subhead
 
 ### 4.15 Privacy (`/privacy` and You → Privacy)
 
-Reading screen: heading "Privacy" (Title 1) and the action bar (3.16). Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
+Reading screen: heading "Privacy" (Title 1) and the action bar (3.16). "What is public" says that a public recipe shows who added it (display name, or "a Recipetor family" without one) and that the email, child names and class names never appear publicly. Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
 
 ### 4.16 Admin reports (`/admin/reports`, admin only)
 
@@ -514,12 +514,14 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 
 An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
 
-### 4.19 Share from Instagram (`/share-setup`, pushed from You or Add)
+### 4.19 Share to Recipetor (`/share-setup`, pushed from You or Add)
 
-Reading screen (as 4.15), heading "Share from Instagram" and action bar "‹ You" (3.16), with a Segmented **iPhone | Android** 8 below the heading (set from the device; tablist role). Numbered steps (Callout, 6 between items) under Title 3 headings; notes in `--label-2`.
+Renamed from "Share from Instagram" on 2026-12-05: the same steps work from Instagram, Facebook and TikTok (4.5).
 
-- **Android:** Install the app (Chrome, ⋮ → Add to Home screen → Install), Share a post (Instagram Share → Share to… → Recipetor; the link goes straight into the queue), and "Recipetor isn't in the list?" (only installed apps appear; reinstall if it was installed before sharing existed).
-- **iPhone:** web apps can't appear in the iPhone share sheet, so the screen explains an Apple Shortcut, **Add to Recipetor**: Show in Share Sheet (URLs and Text) → **URL Encode** (Shortcut Input) → **URL** (`<origin>/share?url=` + URL Encoded Text) → **Open URLs**. The address is shown in a monospace box (`--surface`, radius `--r-field`) with a Tinted **Copy address** button that reads "Copied" for 2 s. Then: Share a post (Instagram Share → Share to… → Add to Recipetor). Note: it opens in Safari, which keeps its own sign-in, separate from the Home Screen app.
+Reading screen (as 4.15), heading "Share to Recipetor" and action bar "‹ You" (3.16), with a Segmented **iPhone | Android** 8 below the heading (set from the device; tablist role). Numbered steps (Callout, 6 between items) under Title 3 headings; notes in `--label-2`.
+
+- **Android:** Install the app (Chrome, ⋮ → Add to Home screen → Install), Share a post (in Instagram, Facebook or TikTok: Share → Share to… or More, depending on the app → Recipetor; the link goes straight into the queue), and "Recipetor isn't in the list?" (only installed apps appear; reinstall if it was installed before sharing existed).
+- **iPhone:** web apps can't appear in the iPhone share sheet, so the screen explains an Apple Shortcut, **Add to Recipetor**: Show in Share Sheet (URLs and Text) → **URL Encode** (Shortcut Input) → **URL** (`<origin>/share?url=` + URL Encoded Text) → **Open URLs**. The address is shown in a monospace box (`--surface`, radius `--r-field`) with a Tinted **Copy address** button that reads "Copied" for 2 s. Then: Share a post (in Instagram, Facebook or TikTok: Share → Share to… or More → Add to Recipetor). Note: it opens in Safari, which keeps its own sign-in, separate from the Home Screen app.
 
 
 ### 4.20 Wide layout: iPad and desktop
@@ -631,7 +633,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 
 ## 7. Data these screens need
 
-- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[{url, platform (instagram, facebook, other), type, duration_s, thumbnail_url, added_at, first_found}], added_by {user_id, display_name}, can_delete. `added_by` is always set, because only registered users can add recipes. It shows the account's display name only, never a child's name; on public pages (4.13) the user can choose to appear as "a Recipetor family" instead.
+- **Recipe:** id, title, image_url (nullable), cuisine, meal_types[], diet_tags[], allergens[], custom_tags[], prep_time_minutes, base_servings, ingredients[{name, amount, unit, kcal}], steps[], nutrition_per_portion {kcal, protein_g, carbs_g, fat_g}, rating_avg, rating_count, source_posts[{url, platform (instagram, facebook, other), type, duration_s, thumbnail_url, added_at, first_found}], added_by {user_id, display_name}, can_delete. `added_by` is always set, because only registered users can add recipes. It shows the account's display name only, never the email or a child's name, on every recipe including public ones (4.2, 4.13); without a display name it reads "a Recipetor family". To stay unnamed, a person removes their display name in You.
 - **Per user:** is_favorite, my_rating (1–5 or none), history entries.
 - **Queue job:** id, url, thumbnail_url (post screenshot, kept on failures too), logs, status (pending, processing, completed, failed), stage, stage_label, progress, position, is_mine, can_retry, recipe_id, error, started_at, updated_at.
 - **Watchers:** job_id, user_id. The creator is always a watcher.
@@ -663,7 +665,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
 - Resolved 2026-12-04: the app icon has a dark mode version, chosen when the app is installed in dark mode (see 2.7).
 - Resolved 2026-12-04: the status-bar fade is invisible at the top of a page and fades in over the first 32 px of scrolling, so it never covers the title (see 3.2).
-- Resolved 2026-12-04: sharing from Instagram adds the link to the queue at once; Android uses the share target, iPhone an Apple Shortcut explained in Share from Instagram (see 4.5, 4.7, 4.19).
+- Resolved 2026-12-04: sharing from Instagram adds the link to the queue at once; Android uses the share target, iPhone an Apple Shortcut explained in Share to Recipetor (see 4.5, 4.7, 4.19). The guide was renamed from "Share from Instagram" on 2026-12-05.
 - Resolved 2026-12-04: adding a recipe needs a signed-in account with a verified email; signed out, + switches to the You tab to sign in (see 3.2, 4.5, 6.1).
 - Resolved 2026-12-03 (2.2), replacing the 2.1 "+ next to the tab bar": five tabs, Library / Discover / Add / Classes / You, with no top bar on root screens; scrolled content fades under the status bar; Account becomes the You tab and takes Notifications; Classes actions become rows; a build label shows the git commit (see 3.1, 3.2, 3.15, 4.7, 4.10).
 - Resolved in v1 and unchanged: shared rating average + own rating; favorites are a per-user flag; admin deletes any recipe, loader deletes their own; watchers equal the original poster.

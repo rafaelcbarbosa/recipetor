@@ -25,8 +25,7 @@ function asRecipe(recipe: PublicRecipe): Recipe {
     ratingAvg: recipe.ratingAvg,
     ratingCount: recipe.ratingCount,
     sourceUrls: recipe.sourceUrl ? [recipe.sourceUrl] : [],
-    // Public recipes never name who added them (DESIGN.md 4.9).
-    addedBy: "a family",
+    addedBy: recipe.addedBy ?? null,
     visibility: "public",
     canEdit: false,
     canDelete: false,
@@ -131,7 +130,7 @@ export function PublicRecipeScreen({
   if (showPosts) return <OriginalVideosScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
   const credit = (
     <>
-      {recipe.sharedBy || "Shared by a family"}
+      {recipe.sharedBy || "Shared by a Recipetor family"}
       {recipe.sourceUrl && (
         <>
           {" · "}

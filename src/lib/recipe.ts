@@ -39,7 +39,7 @@ export type Recipe = {
   /** When each of sourceUrls was added (ISO), same order. */
   sourceAddedAt?: (string | null)[];
   sourcePosts?: string[];
-  /** "you", a classmate's name, or "a family"; null when nobody added it (DESIGN.md 4.2). */
+  /** "you", the adder's display name, or "a Recipetor family"; null when nobody added it (DESIGN.md 4.2). */
   addedBy?: string | null;
   sourceCount?: number;
   ratingAvg?: number;
