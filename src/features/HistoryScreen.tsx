@@ -1,6 +1,7 @@
 import { EmptyState, PushedNavBar, RecipeRow, Section } from "../ui";
 import { recipeSubtitle, type HistoryEntry, type Recipe } from "../lib/recipe";
 import { groupByDay } from "../lib/time";
+import { localizeRecipe, useReaderLanguage } from "../lib/language";
 
 /** History (DESIGN.md 4.8): pushed from Account; recipes you added or edited, one section per day. */
 export function HistoryScreen({
@@ -19,6 +20,7 @@ export function HistoryScreen({
   onOpen: (recipe: Recipe) => void;
   onToggleFavorite: (recipe: Recipe) => void;
 }) {
+  const reader = useReaderLanguage();
   const groups = groupByDay(entries, (entry) => entry.createdAt);
   return (
     <div className="history-screen ui-root">
@@ -33,7 +35,7 @@ export function HistoryScreen({
               return (
                 <RecipeRow
                   key={`${entry.id}-${entry.createdAt}`}
-                  title={recipe.title}
+                  title={localizeRecipe(recipe, reader).recipe.title}
                   imageUrl={recipe.imageUrl}
                   meta={`${entry.action === "updated" ? "Edited" : "Added"} · ${recipeSubtitle(recipe)}`}
                   rating={recipe.ratingAvg ?? null}

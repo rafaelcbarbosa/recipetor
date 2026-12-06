@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { localizeRecipe, readerLanguage, useReaderLanguage } from "./lib/language";
 import "./App.css";
 import { isFlatPage, parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
@@ -53,7 +54,6 @@ import { PublicRecipeScreen } from "./features/PublicRecipeScreen";
 import { JoinScreen } from "./features/JoinScreen";
 import { CreateClassScreen, JoinClassScreen } from "./features/ClassFormScreens";
 import { NotificationsScreen } from "./features/NotificationsScreen";
-import { AdminReportsScreen } from "./features/AdminReportsScreen";
 import { PrivacyScreen } from "./features/PrivacyScreen";
 import { ShareSetupScreen } from "./features/ShareSetupScreen";
 import { VisibilitySheet } from "./features/RecipeTools";
@@ -557,7 +557,7 @@ function App() {
             );
           }
           if (isNewCompletion && job.isMine) {
-            setNotice(`Recipe ready: ${recipe.title}`);
+            setNotice(`Recipe ready: ${localizeRecipe(recipe, readerLanguage()).recipe.title}`);
             setNoticeRecipe(recipe);
           }
         } catch {
@@ -824,23 +824,6 @@ function App() {
       return null;
     } catch {
       return "Couldn't save the tag. Check your connection.";
-    }
-  }
-
-  async function reportRecipe(recipe: Recipe, reason: string, details: string): Promise<string | null> {
-    try {
-      const response = await apiFetch(`/api/public/recipes/${recipe.id}/report`, {
-        method: "POST",
-        body: JSON.stringify({ reason, details }),
-      });
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
-        return data.error ?? "Couldn't send that report.";
-      }
-      setNotice("Thanks. The site admin will review it.");
-      return null;
-    } catch {
-      return "Couldn't send that report. Check your connection.";
     }
   }
 
@@ -1478,6 +1461,8 @@ function App() {
   // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,
   // and the pushed screen in a detail pane.
   const wide = useWideLayout();
+  // Recipes show in the reader's language when translated (DESIGN.md 2.9).
+  const reader = useReaderLanguage();
   const updateReady = useUpdateReady();
   const showTabBar = !wide && !pushed && !sheetOpen;
   /** Opens a page from a root screen: in the wide layout it replaces the detail pane's page. */
@@ -1723,12 +1708,6 @@ function App() {
         onBack={() => nav.back()}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
       />
-    ) : route.name === "adminReports" ? (
-      <AdminReportsScreen
-        token={token}
-        onBack={() => nav.back()}
-        onOpenRecipe={(id) => navigate(`/r/${id}`)}
-      />
     ) : route.name === "shareSetup" ? (
       <ShareSetupScreen onBack={() => nav.back()} />
     ) : route.name === "privacy" ? (
@@ -1765,7 +1744,6 @@ function App() {
       onAddTag={(tag) => addRecipeTag(detail, tag)}
       onSaveIngredient={saveIngredient}
       onDelete={() => deleteRecipe(detail.id)}
-      onReport={(reason, details) => reportRecipe(detail, reason, details)}
       onNeedAuth={() => setAuthMode("login")}
     />
   ) : null;
@@ -1831,7 +1809,7 @@ function App() {
                   <RecipeRowV2
                     key={recipe.id}
                     selected={wide && detail?.id === recipe.id}
-                    title={recipe.title}
+                    title={localizeRecipe(recipe, reader).recipe.title}
                     imageUrl={recipe.imageUrl}
                     meta={recipeSubtitle(recipe)}
                     rating={recipe.ratingAvg ?? null}

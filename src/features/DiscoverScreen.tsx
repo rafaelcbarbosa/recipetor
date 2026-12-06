@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
+import { localizeRecipe, useReaderLanguage } from "../lib/language";
 import { Button, EmptyState, Icon, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows } from "../ui";
 
 type PublicSummary = Pick<
@@ -38,6 +39,7 @@ export function DiscoverScreen({
   onBack?: () => void;
   onNeedAuth: () => void;
 }) {
+  const reader = useReaderLanguage();
   const [query, setQuery] = useState("");
   const [recipes, setRecipes] = useState<PublicSummary[] | null>(null);
   const [page, setPage] = useState(1);
@@ -131,7 +133,7 @@ export function DiscoverScreen({
                     <span className="discover-card-image">
                       {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
                     </span>
-                    <span className="discover-card-title">{recipe.title}</span>
+                    <span className="discover-card-title">{localizeRecipe(recipe, reader).recipe.title}</span>
                     <span className="discover-card-credit">{recipe.sharedBy || "Shared by a Recipetor family"}</span>
                   </button>
                 ))}
@@ -144,7 +146,7 @@ export function DiscoverScreen({
               <RecipeRow
                 key={recipe.id}
                 selected={recipe.id === selectedId}
-                title={recipe.title}
+                title={localizeRecipe(recipe, reader).recipe.title}
                 imageUrl={recipe.imageUrl}
                 meta={meta(recipe) || recipe.sharedBy}
                 rating={recipe.ratingAvg}

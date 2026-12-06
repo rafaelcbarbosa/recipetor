@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createTranslationReader } from "./recipe-translations.js";
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -1296,9 +1297,7 @@ export function createRecipeStore(
   }
 
   const recipeById = db.prepare("SELECT * FROM recipes WHERE id = ?");
-  const translationsByRecipe = db.prepare(
-    "SELECT lang, title, description, ingredient_names_json, steps_json FROM recipe_translations WHERE recipe_id = ?",
-  );
+  const translationReader = createTranslationReader(db);
   const insertTranslation = db.prepare(`
     INSERT OR REPLACE INTO recipe_translations
       (recipe_id, lang, title, description, ingredient_names_json, steps_json, translated_at)
@@ -1320,19 +1319,12 @@ export function createRecipeStore(
     }
   }
 
-  /**
-   * The recipe's translations by language, each with its title, description, ingredient names and
-   * steps in the recipe's order. One that no longer lines up with the recipe (edited since) is left out.
-   */
+  /** The recipe's translations by language, in the recipe's ingredient and step order (DESIGN.md 2.9). */
   function translationsFor(row, recipe) {
-    const result = {};
-    for (const item of translationsByRecipe.all(row.id)) {
-      const ingredients = parseJsonArray(item.ingredient_names_json);
-      const steps = parseJsonArray(item.steps_json);
-      if (ingredients.length !== (recipe.ingredients?.length ?? 0) || steps.length !== (recipe.steps?.length ?? 0)) continue;
-      result[item.lang] = { title: item.title, description: item.description, ingredients, steps };
-    }
-    return result;
+    return translationReader.translationsFor(row.id, {
+      ingredientCount: recipe.ingredients?.length ?? 0,
+      stepCount: recipe.steps?.length ?? 0,
+    });
   }
   const sourcesByRecipe = db.prepare(
     "SELECT url, created_at FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC",

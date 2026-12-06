@@ -17,7 +17,6 @@ export type Route =
   | { name: "you" }
   | { name: "history" }
   | { name: "notifications" }
-  | { name: "adminReports" }
   | { name: "shareSetup" }
   | { name: "privacy" }
   | { name: "notFound" };
@@ -47,7 +46,6 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/you") return { name: "you" };
   if (pathname === "/history") return { name: "history" };
   if (pathname === "/notifications") return { name: "notifications" };
-  if (pathname === "/admin/reports") return { name: "adminReports" };
   if (pathname === "/share-setup") return { name: "shareSetup" };
   if (pathname === "/privacy") return { name: "privacy" };
   // Join a class and Create a class are pushed pages in the Classes tab (DESIGN.md 4.10).
@@ -91,7 +89,6 @@ function homeTab(path: string): TabId | null {
       return "classes";
     case "notifications":
     case "history":
-    case "adminReports":
     case "shareSetup":
       return "you";
     default:
@@ -145,7 +142,6 @@ const SCREEN_TITLES: Readonly<Record<Route["name"], string>> = {
   you: "You",
   history: "History",
   notifications: "Notifications",
-  adminReports: "Reports",
   shareSetup: "Share",
   privacy: "Privacy",
   notFound: "Back",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createTranslationReader } from "./recipe-translations.js";
 
 const REPORT_REASONS = new Set([
   "inappropriate",
@@ -29,7 +30,7 @@ function cleanText(value, maxLength) {
 /** Without a display name, the adder shows as "a Recipetor family" (DESIGN.md 4.2); never their email. */
 export const UNNAMED_ADDER = "a Recipetor family";
 
-function safePublicRecipe(row, addedBy = null) {
+function safePublicRecipe(row, addedBy = null, translations = {}) {
   return {
     id: row.id,
     title: row.title,
@@ -55,11 +56,15 @@ function safePublicRecipe(row, addedBy = null) {
     // Who added it, by display name, like everywhere else (DESIGN.md 4.2, 4.9). Null for old recipes nobody added.
     addedBy,
     sharedBy: `Shared by ${addedBy ?? UNNAMED_ADDER}`,
+    // The recipe in each other supported language (DESIGN.md 2.9).
+    originalLang: row.original_lang ?? null,
+    translations,
   };
 }
 
 export function createPublicStore(db, { now = nowIso } = {}) {
   const displayNameById = db.prepare("SELECT display_name FROM users WHERE id = ?");
+  const translationReader = createTranslationReader(db);
   const addedByFor = (row) =>
     row.user_id ? displayNameById.get(row.user_id)?.display_name?.trim() || UNNAMED_ADDER : null;
 
@@ -72,10 +77,12 @@ export function createPublicStore(db, { now = nowIso } = {}) {
     const params = [];
     if (term) {
       where.push(
-        `(title LIKE ? OR description LIKE ? OR cuisine LIKE ? OR ingredients_json LIKE ?)`,
+        `(title LIKE ? OR description LIKE ? OR cuisine LIKE ? OR ingredients_json LIKE ?
+          OR EXISTS (SELECT 1 FROM recipe_translations t WHERE t.recipe_id = recipes.id
+            AND (t.title LIKE ? OR t.description LIKE ? OR t.ingredient_names_json LIKE ?)))`,
       );
       const like = `%${term.replace(/[%_]/g, (match) => `\\${match}`)}%`;
-      params.push(like, like, like, like);
+      params.push(like, like, like, like, like, like, like);
     }
     const whereSql = where.join(" AND ");
     const total = db
@@ -108,6 +115,8 @@ export function createPublicStore(db, { now = nowIso } = {}) {
           addedBy: recipe.addedBy,
           sharedBy: recipe.sharedBy,
           updatedAt: recipe.updatedAt,
+          originalLang: row.original_lang ?? null,
+          translations: translationReader.titlesFor(row.id),
         };
       }),
       page: safePage,
@@ -119,7 +128,12 @@ export function createPublicStore(db, { now = nowIso } = {}) {
 
   function getPublicRecipe(id) {
     const row = db.prepare("SELECT * FROM recipes WHERE id = ? AND visibility = 'public'").get(id);
-    return row ? safePublicRecipe(row, addedByFor(row)) : null;
+    if (!row) return null;
+    const translations = translationReader.translationsFor(row.id, {
+      ingredientCount: parseJson(row.ingredients_json, []).length,
+      stepCount: parseJson(row.steps_json, []).length,
+    });
+    return safePublicRecipe(row, addedByFor(row), translations);
   }
 
   function getPublicRecipeRow(id) {

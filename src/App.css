@@ -2899,35 +2899,6 @@ button.queue-row {
   flex: 0 0 auto;
 }
 
-.report-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.report-status {
-  padding: 3px 9px;
-  border-radius: var(--r-capsule);
-  background: var(--fill);
-  font-size: var(--fs-caption1); line-height: var(--lh-caption1); letter-spacing: var(--ls-caption1);
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
-.report-status.open {
-  background: var(--tint-soft);
-  color: var(--tint-text);
-}
-
-.report-details {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--r-field);
-  background: var(--bg);
-  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
-  overflow-wrap: anywhere;
-}
-
 .allergen-label {
   align-self: center;
   color: var(--label-2);
@@ -3146,6 +3117,30 @@ button.queue-row {
   margin: 4px 0 0;
   color: var(--label-2);
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+}
+
+/* "Translated from Portuguese · Show original", 6 below the meta (DESIGN.md 2.9, 4.2). */
+.recipe-title-block .recipe-translated {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.recipe-translated > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.recipe-translated-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* Watch the original videos: 16 below the meta line, so the source videos are one tap away (DESIGN.md 4.2). */
@@ -3706,32 +3701,9 @@ a.ui-row.recipe-source {
   color: var(--label-2);
 }
 
-/* ---------- History and Admin reports (DESIGN.md 4.8, 4.16) ---------- */
-.history-screen,
-.admin-reports {
+/* ---------- History (DESIGN.md 4.8) ---------- */
+.history-screen {
   padding-bottom: var(--bar-clearance);
-}
-
-.admin-reports-filter {
-  padding: 8px 16px 24px;
-}
-
-.admin-reports-error {
-  margin: 0 16px 16px;
-  padding: 0;
-}
-
-.admin-reports-loading {
-  margin: 0 16px;
-}
-
-.ui-row.admin-reports-details {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.admin-reports-actions {
-  margin: 0 16px 24px;
 }
 
 /* ---------- Tab roots and screens outside the tabs (design v2, step 9) ---------- */

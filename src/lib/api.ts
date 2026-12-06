@@ -1,3 +1,4 @@
+import type { RecipeTranslation } from "./recipe";
 export async function apiFetch<T = unknown>(
   path: string,
   options: RequestInit & { token?: string | null } = {},
@@ -149,6 +150,9 @@ export type PublicRecipe = {
   createdAt: string;
   updatedAt: string;
   isFavorite?: boolean;
+  /** The language it was written in, and its text in the other languages (DESIGN.md 2.9). Lists carry titles and descriptions only. */
+  originalLang?: string | null;
+  translations?: Partial<Record<"en" | "pt-BR", Partial<RecipeTranslation>>>;
 };
 
 export type Notification = {

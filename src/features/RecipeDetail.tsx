@@ -18,7 +18,7 @@ import {
 } from "../ui";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
 import { formatKcal, formatQuantity, pluralize, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
-import { ReportSheet } from "./ReportSheet";
+import { localizeRecipe, translationNote, useReaderLanguage } from "../lib/language";
 
 type IngredientSheet = { index: number; mode: "unit" | "quantity" };
 
@@ -30,7 +30,7 @@ const UNIT_OPTIONS = [NO_UNIT, ...UNIT_GROUPS.flatMap((group) => group.units)];
  * Callbacks that save return an error message to show, or null when done.
  */
 export function RecipeDetail({
-  recipe,
+  recipe: storedRecipe,
   favorite,
   servings,
   extraTags,
@@ -46,7 +46,6 @@ export function RecipeDetail({
   onAddTag,
   onSaveIngredient,
   onDelete,
-  onReport,
   onNeedAuth,
   readOnly = false,
   credit,
@@ -71,7 +70,6 @@ export function RecipeDetail({
   onAddTag: (tag: string) => Promise<string | null>;
   onSaveIngredient: (index: number, changes: { amount?: number | null; unit?: string }) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
-  onReport: (reason: string, details: string) => Promise<string | null>;
   onNeedAuth: () => void;
   /** Someone else's public recipe (DESIGN.md 4.13): no rating, tags, ingredient edits or delete. */
   readOnly?: boolean;
@@ -81,11 +79,16 @@ export function RecipeDetail({
   footer?: ReactNode;
 }) {
   const moreRef = useRef<HTMLSpanElement>(null);
+  // Shown in the reader's language when a translation exists; "Show original" switches back (DESIGN.md 2.9).
+  const reader = useReaderLanguage();
+  const [showOriginal, setShowOriginal] = useState(false);
+  const localized = localizeRecipe(storedRecipe, reader);
+  const recipe = showOriginal ? storedRecipe : localized.recipe;
+  const note = localized.from ? translationNote(localized.from, reader, showOriginal) : null;
   const [moreOpen, setMoreOpen] = useState(false);
   const [tagSheet, setTagSheet] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [tagError, setTagError] = useState("");
-  const [reportSheet, setReportSheet] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [ingredientSheet, setIngredientSheet] = useState<IngredientSheet | null>(null);
   const [amountDraft, setAmountDraft] = useState("");
@@ -123,7 +126,6 @@ export function RecipeDetail({
 
   const menuItems: MenuItem[] = [
     ...(recipe.canEdit ? [{ value: "edit", label: "Edit" }, { value: "visibility", label: "Visibility…" }] : []),
-    ...(!recipe.canEdit && recipe.visibility === "public" ? [{ value: "report", label: "Report" }] : []),
     ...(recipe.canDelete ? [{ value: "delete", label: "Delete", destructive: true, groupStart: true }] : []),
   ];
 
@@ -139,10 +141,7 @@ export function RecipeDetail({
     setMoreOpen(false);
     if (value === "edit") onEdit();
     else if (value === "visibility") onVisibility();
-    else if (value === "report") {
-      if (signedIn) setReportSheet(true);
-      else onNeedAuth();
-    } else if (value === "delete") setConfirmDelete(true);
+    else if (value === "delete") setConfirmDelete(true);
   }
 
   function openIngredient(index: number, mode: IngredientSheet["mode"]) {
@@ -232,6 +231,17 @@ export function RecipeDetail({
       <header className="recipe-title-block">
         <h1>{recipe.title}</h1>
         <p>{meta}</p>
+        {note && (
+          <p className="recipe-translated">
+            <Icon name="globe" size={15} />
+            <span>
+              {note.text} ·{" "}
+              <button type="button" className="recipe-translated-toggle" onClick={() => setShowOriginal((value) => !value)}>
+                {note.action}
+              </button>
+            </span>
+          </p>
+        )}
         {credit && <p className="recipe-credit">{credit}</p>}
         {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
@@ -494,16 +504,6 @@ export function RecipeDetail({
         </Sheet>
       )}
 
-      {reportSheet && (
-        <ReportSheet
-          onClose={() => setReportSheet(false)}
-          onSend={async (reason, details) => {
-            const error = await onReport(reason, details);
-            if (!error) setReportSheet(false);
-            return error;
-          }}
-        />
-      )}
 
       {confirmDelete && (
         <Alert

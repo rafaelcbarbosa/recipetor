@@ -30,6 +30,8 @@ function asRecipe(recipe: PublicRecipe): Recipe {
     canEdit: false,
     canDelete: false,
     isFavorite: recipe.isFavorite,
+    originalLang: recipe.originalLang ?? null,
+    translations: recipe.translations,
   };
 }
 
@@ -82,17 +84,6 @@ export function PublicRecipeScreen({
     } catch (err) {
       setRecipe({ ...recipe, isFavorite: !next });
       onNotice?.(err instanceof Error ? err.message : "Couldn't update your library.");
-    }
-  }
-
-  async function report(reason: string, details: string): Promise<string | null> {
-    if (!recipe) return null;
-    try {
-      await apiFetch(`/api/public/recipes/${recipe.id}/report`, { method: "POST", token, body: JSON.stringify({ reason, details }) });
-      onNotice?.("Thanks. The site admin will review it.");
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : "Couldn't send that report.";
     }
   }
 
@@ -163,7 +154,6 @@ export function PublicRecipeScreen({
         onAddTag={async () => null}
         onSaveIngredient={async () => null}
         onDelete={async () => null}
-        onReport={report}
         onNeedAuth={onNeedAuth}
         footer={
           <>

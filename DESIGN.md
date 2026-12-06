@@ -46,7 +46,7 @@ Measured in `src/App.css` (3,058 lines) and the screens in `src/`:
 | Mixed alignment | Some titles centered, some left-aligned, with no rule (9 `center`, 12 `left`, 1 `right`). |
 | Mixed controls | Glass round buttons in some top bars and plain round buttons in others; close buttons vary from sheet to sheet; emoji used as icons ("👩‍🍳 Cook mode", "🌍 Discover"). |
 | Non-native navigation | "Add" is a tab (on iOS, creating something is a **+** button that opens a sheet); Favorites is a tab rather than a filter; Classes, Queue and Account are crowded into a 3-button top bar. |
-| Many screens with no spec | Discover, Classes, Class detail, Join, Notifications, Privacy, History, Cook mode, Public recipe and Admin reports were not covered in v1. |
+| Many screens with no spec | Discover, Classes, Class detail, Join, Notifications, Privacy, History, Cook mode and Public recipe were not covered in v1. |
 
 v2 fixes these with a closed type scale, one radius set, semantic colors with dark mode, one way to build each kind of screen, and an iOS navigation model.
 
@@ -382,7 +382,7 @@ Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ### 4.2 Recipe detail (pushed)
 
 1. **Hero** (3.13) with nothing over it except the status bar and build label.
-   **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility…, Report, and (owner/admin) Delete in `--red`.
+   **Action bar** (3.16): "‹ Library" (or the tab it came from); trailing **Favorite** (heart), **Share**, **More** (`ellipsis`), whose menu holds Edit, Visibility… and (owner/admin) Delete in `--red`.
 2. **Title block** (gutter, 20 below the hero): Title 1, then meta (Subheadline `--label-2`): "30 min · 4 servings · ★ 4.6 (128)". When the recipe is shown translated, the "Translated from … · Show original" line follows, 6 below (2.9).
 3. **Watch the original videos** (16 below the meta line, so the source videos are one tap away): a one-row group: leading 30 × 30 tile (radius 7, `--tint-soft`) with `play` 20 in `--tint`; title "Watch the original videos" (Headline); subtitle "Added by {display name}" (Subheadline `--label-2`), the registered user who added the recipe; chevron. **Every recipe names who added it**, public ones included (decided 2026-12-05): "you" on your own recipes, otherwise the account's display name; "a Recipetor family" when they have no display name (never the email or a child's name). Discover credits read "Shared by {name}" the same way (4.9). Old recipes that nobody added say "Found in 3 videos" instead. Pushes **Original videos** (4.2.1). The wording names no platform, because sources can be Instagram, Facebook or other apps.
 4. **Tags:** wrapping row of tag chips (3.12), gap 8, plus a dashed "+ Tag" chip (1 px dashed `--label-3` border) that opens the tag sheet (medium detent).
@@ -460,7 +460,7 @@ Replaces the v2.0 Account sheet.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
   2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Language**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `globe`, `lock`. Separators start at 58. **Language** is a picker row (3.9): value on the right in `--label-2` ("Same as phone", or the chosen language) with `chevrons-up-down` 13, opening a menu (3.7) with *Same as phone*, *English*, *Português (Brasil)* (2.9). Signed out, the group under the gate holds **Share to Recipetor**, **Language** and **Privacy**.
-  3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`. Replaces the Admin reports row (2026-12-06).
+  3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`.
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
 
@@ -520,9 +520,9 @@ Centered gate card: class name (Title 2), "You've been invited to join" (Subhead
 
 Reading screen: heading "Privacy" (Title 1) and the action bar (3.16). "What is public" says that a public recipe shows who added it (display name, or "a Recipetor family" without one) and that the email, child names and class names never appear publicly. Each section is a Title 3 heading (What we store, What is public, Class content, Your controls, Fair use) followed by Callout paragraphs in `--label`, max 65 characters per line, gap 24 between sections. No groups.
 
-### 4.16 Admin reports (`/admin/reports`, admin only)
+### 4.16 (removed)
 
-No longer linked from You (2026-12-06: the Admin group shows Telemetry and App flow instead); the page itself is unchanged until a new entry point is decided. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
+Admin reports was dropped on 2026-12-06: there is no reports page and no **Report** action on recipes. The number is kept so the references to 4.17–4.20 stay valid.
 
 ### 4.17 Not found
 
@@ -681,8 +681,9 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
 - Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
-- Open: the Portuguese name for **Cook-Along**. The canvas uses "Cozinhada" for now; it lives in one string, so it is easy to change.
-- Resolved 2026-12-06 (2.2): You › Admin shows **Telemetry** and **App flow** (opening in the browser) instead of Admin reports (see 4.7).
+- Resolved 2026-12-06 (2.9): **Cook-Along** is **Cozinhando Junto** in Portuguese (masculine: "Novo Cozinhando Junto", "Abertos", "Encerrado em …"; the count stays invariable: "3 Cozinhando Junto"). In Class detail the three Portuguese segments size to their text instead of equal thirds, so "Cozinhando Junto" stays on one line.
+- Resolved 2026-12-06: Admin reports is dropped, along with the **Report** action in the recipe menu (4.2, 4.16).
+- Resolved 2026-12-06 (2.2): You › Admin shows **Telemetry** and **App flow** (opening in the browser) (see 4.7).
 - Resolved 2026-12-06 (2.2): Join and Create are flat Classes-level screens titled "Classes › Join" and "Classes › Create", with the tab bar visible (replacing the 2026-12-05 pushed pages) (see 4.10).
 - Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).

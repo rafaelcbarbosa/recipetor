@@ -50,7 +50,7 @@ export type Recipe = {
   /** The language the recipe was written in ("en", "pt-BR", "es"…), null when unknown (DESIGN.md 2.9). */
   originalLang?: string | null;
   /** The recipe's text in each other supported language, in the recipe's ingredient and step order. */
-  translations?: Partial<Record<"en" | "pt-BR", RecipeTranslation>>;
+  translations?: Partial<Record<"en" | "pt-BR", Partial<RecipeTranslation>>>;
   /** "you", the adder's display name, or "a Recipetor family"; null when nobody added it (DESIGN.md 4.2). */
   addedBy?: string | null;
   sourceCount?: number;

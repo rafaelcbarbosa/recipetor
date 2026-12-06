@@ -29,6 +29,12 @@ export function searchText(recipe) {
     ...list(recipe.dietTags),
     ...list(recipe.customTags),
     ...(Array.isArray(recipe.ingredients) ? recipe.ingredients.map((item) => item?.name) : []),
+    // Search matches the reader's language and the original (DESIGN.md 2.9).
+    ...Object.values(recipe.translations ?? {}).flatMap((text) => [
+      text?.title,
+      text?.description,
+      ...(Array.isArray(text?.ingredients) ? text.ingredients : []),
+    ]),
   ]
     .filter(Boolean)
     .join(" ")
