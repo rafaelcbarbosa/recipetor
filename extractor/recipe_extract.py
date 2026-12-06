@@ -1435,12 +1435,33 @@ def gather_context(
             progress.detail(f"caption: {len(caption_from(meta))} chars")
     progress.done(f"{len(files)} file(s)")
 
+    # On-screen text is read in the background while speech is transcribed: tesseract and whisper
+    # each use part of the CPU, so together they take about as long as the slower one alone.
+    ocr_result: dict = {}
+    ocr_thread: threading.Thread | None = None
+    if do_ocr:
+        def read_on_screen_text() -> None:
+            try:
+                ocr_result["text"] = collect_ocr(files, work, ocr_langs, progress)
+            except BaseException as exc:  # noqa: BLE001 — re-raised in the pipeline below
+                ocr_result["error"] = exc
+
+        progress.detail("on-screen text: reading in the background alongside speech")
+        ocr_thread = threading.Thread(target=read_on_screen_text, name="ocr", daemon=True)
+        ocr_thread.start()
+
     transcript = ""
     if do_transcribe:
         progress.step(f"Transcribing audio (faster-whisper: {whisper_model})")
         videos = [f for f in files if media_kind(f) == "video"]
         if videos:
-            transcript = transcribe(videos, work, whisper_model, language, progress)
+            try:
+                transcript = transcribe(videos, work, whisper_model, language, progress)
+            except BaseException:
+                # Let the background reader finish before the work folder is cleaned up.
+                if ocr_thread is not None:
+                    ocr_thread.join()
+                raise
             progress.detail(f"transcript: {len(transcript)} chars")
             progress.done()
         else:
@@ -1448,10 +1469,13 @@ def gather_context(
             progress.done("skipped")
 
     ocr = ""
-    if do_ocr:
+    if do_ocr and ocr_thread is not None:
         progress.step(f"Reading on-screen text (tesseract: {ocr_langs})")
-        ocr = collect_ocr(files, work, ocr_langs, progress)
-        progress.done(f"{len(ocr.splitlines())} unique line(s)")
+        ocr_thread.join()
+        if "error" in ocr_result:
+            raise ocr_result["error"]
+        ocr = ocr_result.get("text", "")
+        progress.done(f"{len(ocr.splitlines())} unique line(s), finishing after speech")
 
     return build_context(url, meta, transcript, ocr), meta, files
 
