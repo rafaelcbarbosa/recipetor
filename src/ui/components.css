@@ -179,6 +179,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 }
 .ui-row-trailing { flex: none; display: flex; align-items: center; gap: 8px; color: var(--label-2); }
 .ui-row-chevron { color: var(--label-3); }
+.ui-row-external { flex: none; color: var(--label-3); }
 .ui-row.is-destructive { color: var(--red); }
 .ui-row.is-centered { justify-content: center; text-align: center; }
 

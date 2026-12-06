@@ -44,10 +44,10 @@
             All navigation is one bottom tab bar: Library (the hub), Discover, Add, Classes and You; no screen has a top bar: pushed screens put back and their actions in an action bar at the bottom, in the tab bar's place. From 768 px wide (iPad, desktop) the tab bar becomes a sidebar, the tab's root screen stays in a list column and the page picked from it opens in a detail pane beside it, without a back button.
             The center Add tab needs an account with a verified email: signed out, it switches to the You tab to sign in. Sharing a post from Instagram, Facebook or TikTok (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
             your recipe, in the queue, could not be extracted). While jobs are active, a queue status card in Library switches to the
-            Add tab. The You tab holds the profile, notifications, history, the Share to Recipetor guide, privacy, admin reports and sign out; sign in and create
+            Add tab. The You tab holds the profile, notifications, history, the Share to Recipetor guide, privacy, an Admin group for admins (Telemetry and App flow, which open in the browser) and sign out; sign in and create
             account open as a sheet. Find and cook: search, Favorites chip and filters, recipe detail, Watch the original videos (the Original videos page, which opens each video in the app it came from: Instagram, Facebook, TikTok, YouTube), servings, rate. Cook mode is on hold: Recipe detail has no Start cooking button. The
-            Classes tab: join with a code or create a class (rows under the list that open the flat screens Classes › Join and Classes › Create, with the tab bar still showing), class page. The Discover tab: public recipes (save or report, admin review). Admins open telemetry at
-            /telemetry, which the app does not link to.
+            Classes tab: join with a code or create a class (rows under the list that open the flat screens Classes › Join and Classes › Create, with the tab bar still showing), class page. The Discover tab: public recipes (save or report; the admin review page at /admin/reports is no longer linked from the app). Admins open telemetry at
+            /telemetry from You › Admin; it opens in the browser, outside the app.
             Installed on the Home Screen, long-press shortcuts open Add, Discover or Classes. Push notifications (a switch on Notifications, signed in; on iPhone and iPad only from the Home Screen) open the class or Notifications in its own tab, and the app icon shows the unread count. A new build shows “New version ready” above the tab bar and updates when tapped.
           </desc>
           <defs>
@@ -70,7 +70,7 @@
             <li><b>Classes:</b> <code>src/features/ClassesScreen.tsx</code>, Classes › Join and Classes › Create in <code>ClassFormScreens.tsx</code> (<code>/classes/join</code>, <code>/classes/new</code>; flat screens per <code>isFlatPage</code> in <code>src/lib/navStack.ts</code>), invite links in <code>JoinScreen.tsx</code>, <code>ClassDetail.tsx</code>, <code>NotificationsScreen.tsx</code>, <code>server/class-routes.js</code></li>
             <li><b>Discover &amp; reports:</b> <code>src/features/DiscoverScreen.tsx</code>, <code>PublicRecipeScreen.tsx</code>, <code>AdminReportsScreen.tsx</code>, <code>server/public-store.js</code></li>
             <li><b>Home Screen app:</b> manifests in <code>public/manifest.webmanifest</code> and <code>manifest-dark.webmanifest</code> (shortcuts, screenshots, <code>launch_handler</code> handled in <code>src/main.tsx</code>); launch screens, shortcut icons and screenshots from <code>scripts/render-pwa-assets.mjs</code> and <code>scripts/pwa-splash.mjs</code>; service worker <code>public/sw.template.js</code>; “New version ready” in <code>src/lib/appUpdate.ts</code>; push and the icon badge in <code>src/lib/push.ts</code>, <code>server/push.js</code> (<code>/api/push</code>)</li>
-            <li><b>Telemetry:</b> <code>telemetry.html</code> (a Vite page styled by <code>src/pages/page.ts</code>), <code>/api/telemetry</code> in <code>server/index.js</code></li>
+            <li><b>Telemetry:</b> linked from You › Admin in <code>src/features/YouScreen.tsx</code> (with App flow, <code>/appflow.html</code>); <code>telemetry.html</code> (a Vite page styled by <code>src/pages/page.ts</code>), <code>/api/telemetry</code> in <code>server/index.js</code></li>
           </ul>
         </section>
         <section class="card" aria-labelledby="rules-title">
@@ -145,7 +145,7 @@
         { x: 290, y: 324, w: 1274, h: 184, title: "Find & cook" },
         { x: 290, y: 568, w: 1274, h: 184, title: "Cook together (classes)" },
         { x: 290, y: 812, w: 1274, h: 104, title: "Discover & public recipes" },
-        { x: 290, y: 976, w: 1274, h: 104, title: "Admin telemetry (not linked from the app)" },
+        { x: 290, y: 976, w: 1274, h: 104, title: "Admin telemetry (You › Admin, opens in the browser)" },
       ];
 
       // kind: screen (default) | sheet | hub | decision | note. style: large | strong.
@@ -153,10 +153,10 @@
         // Entry and hub
         { id: "open", x: 0, y: 270, w: 200, h: 64, text: "Open the app (installable PWA; shortcuts: Add, Discover, Classes)" },
         { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library tab" },
-        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: profile, notifications, history, share to Recipetor, privacy, admin reports (admin), sign out, delete; sign in sheet" },
+        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: profile, notifications, history, share to Recipetor, privacy, Admin: Telemetry and App flow (admin, open in the browser), sign out, delete; sign in sheet" },
         { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links open a class invite (/join/…) or a public recipe (/r/…) full screen, outside the tabs; back returns to the Library." },
         { id: "push", x: 0, y: 830, w: 240, h: 150, kind: "note", text: "Push 🔒 (switch on Notifications; iPhone/iPad only from the Home Screen): a tap opens the class or Notifications in its tab. The icon shows the unread count. A new build shows “New version ready” above the tab bar." },
-        { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin opens /telemetry" },
+        { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin taps You › Admin › Telemetry (/telemetry)" },
 
         // Add a recipe
         { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab 🔒 verified email: tab bar, status card or a share" },
@@ -193,7 +193,7 @@
         { id: "discover", x: 320, y: 836, w: 150, h: 56, text: "Discover tab" },
         { id: "publicRecipe", x: 534, y: 836, w: 150, h: 56, text: "Public recipe + save banner" },
         { id: "saveReport", x: 748, y: 836, w: 150, h: 56, text: "Save ♥ or report 🔒" },
-        { id: "reviewReports", x: 962, y: 836, w: 150, h: 56, text: "Admin reports (You): hide or dismiss" },
+        { id: "reviewReports", x: 962, y: 836, w: 150, h: 56, text: "Admin reports (not linked now)" },
 
         // Telemetry
         { id: "adminSignIn", x: 320, y: 1000, w: 150, h: 56, text: "Sign in with the admin account 🔒" },

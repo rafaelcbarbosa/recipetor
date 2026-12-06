@@ -285,8 +285,8 @@ The app's service worker deliberately does **not** cache `/api/*` responses. Cac
 them hides outages behind stale data and prevents the offline banner from appearing.
 Shell navigation and hashed assets are still cached for offline loading.
 
-`GET /telemetry` serves a standalone dashboard that is not linked from the main
-app. It is built by Vite from `telemetry.html` with the app's own styles, so it
+`GET /telemetry` serves a standalone dashboard. The app links to it, and to
+`/appflow.html`, only from You › Admin for the site admin, opening in the browser. It is built by Vite from `telemetry.html` with the app's own styles, so it
 only exists after `npm run build` (`dist/telemetry.html`), like `/appflow`. Sign in with the Recipetor admin account (the same email/password as the
 main app). Data comes from the admin-only `GET /api/telemetry` endpoint and
 includes app status, user activity, recipe views, latest recipes, category and

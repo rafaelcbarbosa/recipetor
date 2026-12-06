@@ -33,6 +33,8 @@ type RowProps = {
   trailing?: ReactNode;
   /** Shows a chevron: use for rows that navigate. */
   chevron?: boolean;
+  /** With href: opens outside the app (a new browser tab) and ends with external-link instead of a chevron. */
+  external?: boolean;
   headline?: boolean;
   destructive?: boolean;
   centered?: boolean;
@@ -51,6 +53,7 @@ export function Row({
   leading,
   trailing,
   chevron = false,
+  external = false,
   headline = false,
   destructive = false,
   centered = false,
@@ -83,10 +86,14 @@ export function Row({
         <span className={`ui-row-title${headline ? " is-headline" : ""}`}>{title}</span>
         {subtitle && <span className="ui-row-subtitle">{subtitle}</span>}
       </span>
-      {(trailing || chevron) && (
+      {(trailing || chevron || external) && (
         <span className="ui-row-trailing">
           {trailing}
-          {chevron && <Icon name="chevron-right" size={14} className="ui-row-chevron" />}
+          {external ? (
+            <Icon name="external-link" size={17} className="ui-row-external" />
+          ) : (
+            chevron && <Icon name="chevron-right" size={14} className="ui-row-chevron" />
+          )}
         </span>
       )}
     </>
@@ -94,7 +101,12 @@ export function Row({
   return (
     <li className="ui-row-item" id={itemId}>
       {href ? (
-        <a className={cls} href={href} onClick={onClick ? (e) => (e.preventDefault(), onClick()) : undefined}>
+        <a
+          className={cls}
+          href={href}
+          {...(external ? { target: "_blank", rel: "noopener" } : {})}
+          onClick={onClick && !external ? (e) => (e.preventDefault(), onClick()) : undefined}
+        >
           {body}
         </a>
       ) : onClick ? (

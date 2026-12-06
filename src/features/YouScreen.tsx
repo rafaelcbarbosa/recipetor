@@ -5,7 +5,7 @@ type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean 
 
 /**
  * You (DESIGN.md 4.7), a tab root that replaces the v2.0 Account sheet: the signed-out gate, or the
- * profile, Notifications, History, Privacy, Admin reports, Sign out and Delete account.
+ * profile, Notifications, History, Privacy, Admin (Telemetry, App flow), Sign out and Delete account.
  * Sign in, create account and the delete password step stay in the Account sheet.
  */
 export function YouScreen({
@@ -17,7 +17,6 @@ export function YouScreen({
   onOpenHistory,
   onOpenPrivacy,
   onOpenShareSetup,
-  onOpenAdminReports,
   onSignOut,
   onDeleteAccount,
   onSaveName,
@@ -33,7 +32,6 @@ export function YouScreen({
   onOpenHistory: () => void;
   onOpenPrivacy: () => void;
   onOpenShareSetup: () => void;
-  onOpenAdminReports: () => void;
   onSignOut: () => void;
   /** Opens the password confirmation, after the alert here. */
   onDeleteAccount: () => void;
@@ -120,8 +118,10 @@ export function YouScreen({
         <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (
-        <Section footer="Only the site admin sees this.">
-          <Row icon="flag" title="Admin reports" chevron selected={selected === "adminReports"} onClick={onOpenAdminReports} />
+        // Admin pages open outside the app, so they never take over the Home Screen app (DESIGN.md 4.7).
+        <Section header="Admin">
+          <Row icon="activity" title="Telemetry" href="/telemetry" external />
+          <Row icon="workflow" title="App flow" href="/appflow.html" external />
         </Section>
       )}
       <Section>

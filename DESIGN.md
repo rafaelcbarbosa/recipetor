@@ -7,7 +7,7 @@
 - **All navigation lives in one bottom bar with five tabs:** Library · Discover · **Add** · Classes · **You** (3.1). Nothing is pinned to the top of root screens: no toolbar buttons, no account circle, no collapsing glass bar (3.2).
 - **Scrolling:** the Large Title scrolls away with the content, and a soft fade under the status bar keeps content from colliding with the clock (3.2).
 - **Add** is the center tab, a normal screen like the others (no sheet): add from a link or **type freely**, with the queue below (4.4, 4.5). Library shows a **queue status card** while jobs are active (3.14).
-- **You** is a new tab that replaces the Account sheet: profile, Notifications, History, Privacy, Admin reports, Sign out (4.7). Notifications move here from Classes.
+- **You** is a new tab that replaces the Account sheet: profile, Notifications, History, Privacy, an Admin group (Telemetry, App flow), Sign out (4.7). Notifications move here from Classes.
 - **Classes** loses its toolbar. "Join with a code" and "Create a class" become rows under the class list that open the flat screens "Classes › Join" and "Classes › Create" (4.10).
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
@@ -347,7 +347,7 @@ Tab bar:  Library ──── Recipe detail ── Original videos
           Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
                     └─ Classes › Join · Classes › Create (same level, tab bar stays)
-          You ──────── Notifications · History · Privacy · Admin reports (admin)
+          You ──────── Notifications · History · Privacy · Telemetry, App flow (admin, open in the browser)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
@@ -444,7 +444,7 @@ Replaces the v2.0 Account sheet.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
   2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `lock`. Separators start at 58. Signed out, the group under the gate holds **Share to Recipetor** and **Privacy**.
-  3. **Admin reports** (`flag`), admin only.
+  3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`. Replaces the Admin reports row (2026-12-06).
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
 
@@ -506,7 +506,7 @@ Reading screen: heading "Privacy" (Title 1) and the action bar (3.16). "What is 
 
 ### 4.16 Admin reports (`/admin/reports`, admin only)
 
-Pushed from You. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
+No longer linked from You (2026-12-06: the Admin group shows Telemetry and App flow instead); the page itself is unchanged until a new entry point is decided. Grouped list of reports: title (recipe name, Headline), subtitle (reason · time-ago), trailing chevron → detail with actions **Hide recipe** (destructive), **Dismiss** (Gray).
 
 ### 4.17 Not found
 
@@ -514,7 +514,7 @@ Empty state: `compass` 48, "Page not found", "This link doesn't go anywhere.", F
 
 ### 4.18 Telemetry (`/telemetry`)
 
-An admin web page, not linked from the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
+An admin web page, linked from You › Admin for admins only (4.7), opening outside the app (see 6.3). Like every page Recipetor serves, it follows this spec: a root page with a Large Title and no top bar, inset grouped sections (laid out in columns on wide screens), form rows for sign in, a large sheet for extraction logs, alerts instead of browser dialogs, the status-bar fade and the build label (3.15).
 
 ### 4.19 Share to Recipetor (`/share-setup`, pushed from You or Add)
 
@@ -663,6 +663,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop use the wide layout (4.20).
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
+- Resolved 2026-12-06 (2.2): You › Admin shows **Telemetry** and **App flow** (opening in the browser) instead of Admin reports (see 4.7).
 - Resolved 2026-12-06 (2.2): Join and Create are flat Classes-level screens titled "Classes › Join" and "Classes › Create", with the tab bar visible (replacing the 2026-12-05 pushed pages) (see 4.10).
 - Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).

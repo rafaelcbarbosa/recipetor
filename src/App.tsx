@@ -1700,7 +1700,6 @@ function App() {
         onOpenHistory={() => openFromList("/history")}
         onOpenPrivacy={() => openFromList("/privacy")}
         onOpenShareSetup={() => openFromList("/share-setup")}
-        onOpenAdminReports={() => openFromList("/admin/reports")}
         onSignOut={handleLogout}
         onDeleteAccount={() => setAuthMode("delete")}
         onSaveName={saveDisplayName}
