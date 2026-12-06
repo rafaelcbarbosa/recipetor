@@ -39,6 +39,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
@@ -659,6 +660,8 @@ def transcribe(
 # --------------------------------------------------------------------------- #
 
 OCR_MIN_CONFIDENCE = 60.0
+# How many video frames tesseract reads at once (one CPU thread each). RECIPE_OCR_WORKERS overrides.
+OCR_WORKERS = max(1, int(os.getenv("RECIPE_OCR_WORKERS", "0") or 0) or min(4, os.cpu_count() or 1))
 
 
 def ocr_image(path: Path, langs: str) -> str:
@@ -668,10 +671,15 @@ def ocr_image(path: Path, langs: str) -> str:
     and fragments. TSV output exposes a confidence per word, so low-confidence
     noise can be dropped before it reaches the LLM.
     """
-    proc = run(
+    # One thread per tesseract: frames are read in parallel (collect_ocr), so its own OpenMP threads
+    # would only compete with each other.
+    proc = subprocess.run(
         ["tesseract", str(path), "stdout", "-l", langs, "--psm", "6", "tsv"],
+        capture_output=True,
+        text=True,
         timeout=120,
         check=False,
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"},
     )
     if proc.returncode != 0:
         return ""
@@ -727,17 +735,21 @@ def collect_ocr(
         frames_dir.mkdir(exist_ok=True)
         if progress is not None:
             progress.detail(f"frames: sampling {video.name} at 1 fps")
+        # mpdecimate drops a sampled frame only when no part of it changed noticeably from the last
+        # kept one, so a still shot is read once while any new caption or card is still read.
         run(
             ["ffmpeg", "-v", "error", "-y", "-i", str(video),
-             "-vf", "fps=1,scale=1440:-1", "-q:v", "2",
+             "-vf", "fps=1,mpdecimate,scale=1440:-1", "-fps_mode", "vfr", "-q:v", "2",
              str(frames_dir / "f_%05d.jpg")],
             timeout=600,
         )
         frames = sorted(frames_dir.glob("*.jpg"))
         if progress is not None:
-            progress.detail(f"frames: {len(frames)} sampled from {video.name}")
-        for number, frame in enumerate(frames, 1):
-            text = ocr_image(frame, langs)
+            progress.detail(f"frames: {len(frames)} distinct frames from {video.name}, {OCR_WORKERS} read at once")
+        # Read frames in parallel; map keeps their order, so the text comes out as before.
+        with ThreadPoolExecutor(max_workers=OCR_WORKERS) as pool:
+            texts = list(pool.map(lambda frame: ocr_image(frame, langs), frames))
+        for number, text in enumerate(texts, 1):
             add(text)
             if progress is not None:
                 snippet = next(
