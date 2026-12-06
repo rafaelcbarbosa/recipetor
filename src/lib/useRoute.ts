@@ -5,6 +5,7 @@ import {
   currentPath,
   depth as stackDepth,
   initialNav,
+  isFlatPage,
   navigateNav,
   openFromRootNav,
   openInHomeTabNav,
@@ -16,7 +17,7 @@ import {
   type TabId,
 } from "./navStack";
 
-export { parseRoute, TAB_ROOTS, type Route, type TabId } from "./navStack";
+export { isFlatPage, parseRoute, TAB_ROOTS, type Route, type TabId } from "./navStack";
 
 export type NavKind = "push" | "pop" | "tab";
 
@@ -127,7 +128,8 @@ export function useNavigation(handlers: InTabHandlers) {
       const next = navigateNav(current, to);
       if (next === current) return;
       const toTabRoot = Object.values(TAB_ROOTS).includes(to);
-      const kind: NavKind = toTabRoot ? (current.outside ? "pop" : "tab") : "push";
+      // A flat screen (Classes › Join) appears in place, like switching tabs, with no slide.
+      const kind: NavKind = toTabRoot || isFlatPage(to) ? (current.outside ? "pop" : "tab") : "push";
       withTransition(kind, () => apply(next, kind), true);
     },
     [apply],
@@ -154,7 +156,8 @@ export function useNavigation(handlers: InTabHandlers) {
   );
 
   const back = useCallback(({ animate = true }: { animate?: boolean } = {}) => {
-    withTransition("pop", () => void backNow(), animate);
+    const leavingFlat = isFlatPage(currentPath(stateRef.current)) && !stateRef.current.outside;
+    withTransition("pop", () => void backNow(), animate && !leavingFlat);
   }, [backNow]);
 
   const selectTab = useCallback(
@@ -162,7 +165,9 @@ export function useNavigation(handlers: InTabHandlers) {
       const next = selectTabNav(stateRef.current, tab);
       if (next) {
         const popping = next.tab === stateRef.current.tab && !stateRef.current.outside;
-        withTransition(popping ? "pop" : "tab", () => apply(next, popping ? "pop" : "tab"), popping);
+        // From a flat screen (Classes › Join) the tab returns to its list in place, with no slide.
+        const fromFlat = popping && isFlatPage(currentPath(stateRef.current));
+        withTransition(popping ? "pop" : "tab", () => apply(next, popping ? "pop" : "tab"), popping && !fromFlat);
         return;
       }
       if (tab === "library" && handlersRef.current.librarySubOpen()) {

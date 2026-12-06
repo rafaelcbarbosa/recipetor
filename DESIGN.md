@@ -1,6 +1,6 @@
 # Recipetor Design Spec
 
-**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-05).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-06).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
 **Changes in 2.2** (everything else is unchanged from 2.0):
 
@@ -8,7 +8,7 @@
 - **Scrolling:** the Large Title scrolls away with the content, and a soft fade under the status bar keeps content from colliding with the clock (3.2).
 - **Add** is the center tab, a normal screen like the others (no sheet): add from a link or **type freely**, with the queue below (4.4, 4.5). Library shows a **queue status card** while jobs are active (3.14).
 - **You** is a new tab that replaces the Account sheet: profile, Notifications, History, Privacy, Admin reports, Sign out (4.7). Notifications move here from Classes.
-- **Classes** loses its toolbar. "Join with a code" and "Create a class" become rows under the class list that open their own pages, like Notifications and History (4.10).
+- **Classes** loses its toolbar. "Join with a code" and "Create a class" become rows under the class list that open the flat screens "Classes › Join" and "Classes › Create" (4.10).
 - **Favorites** is the first filter chip in Library instead of an All | Favorites segmented control (3.7, 4.1).
 - Root screens are titled after their tab: Library's Large Title is "Library", not "Recipetor" (3.2, 4.1).
 - A gray **build label** with the short git commit shows at the top right of every screen (3.15).
@@ -19,7 +19,7 @@
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 - **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share to Recipetor, Classes, Join a class, Create a class, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has two pages: **Home Screen app** (full screen, the target) and **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -346,7 +346,7 @@ Tab bar:  Library ──── Recipe detail ── Original videos
           Discover ─── Recipe detail
           Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
-                    └─ Join a class · Create a class
+                    └─ Classes › Join · Classes › Create (same level, tab bar stays)
           You ──────── Notifications · History · Privacy · Admin reports (admin)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
@@ -465,11 +465,11 @@ Large-title-less pushed screen "History". Grouped list of recipe rows with a sec
 - Signed out: gate (as 4.7) with the copy "Cook together" / "Join your kid's class or start one for your group."
 - A grouped list of classes (no section header), 8 below the title so it starts at the same 116 px as the Library search field (3.5): leading 44 rounded-12 tile with the class initial on `--tint-soft`, title (Headline), subtitle (Subheadline: "12 families · 3 cook-alongs"), trailing chevron or a red count badge.
 - While the list loads, a placeholder row shaped like a class row (44 tile, 68 tall) sits exactly where the list goes, so nothing moves when it arrives; coming back to the tab shows the last list at once and refreshes it.
-- 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) a Body label in `--label` and a chevron, like the rows on You: each pushes its own page (below).
+- 32 below: a second group with two action rows, **Join with a code** (`log-in`) and **Create a class** (`plus`). Each has a leading 30 × 30 tile (radius 7, `--tint-soft`, icon 20 `--tint`) a Body label in `--label` and a chevron, like the rows on You: each opens its own Classes-level screen (below).
 - Empty: "No classes yet" / buttons **Join with a code** (Filled) and **Create a class** (Tinted).
-- **Join a class** and **Create a class** are pushed pages, built like Notifications and History: heading in Title 1 at the Large Title position, the first text box 8 below it (at 116 px, 3.5), and the action bar (3.16) "‹ Classes" with no trailing buttons. Text boxes use the search-field look (capsule 44, `--fill`, leading icon 17 `--label-2`).
-  - **Join a class:** text box **Class code** (`hash`, `autocapitalize="characters"`, no autocorrect, shown in capitals with 1 px letter spacing); footer "Ask the class admin for the code, or open the invite link they shared." Section header **WHO'S COOKING** (32 below), text box **Child's first name or nickname** (`user`, required), a text button **+ Add another child**, footer "Only the class sees this name. It never appears on public pages." Filled **Join** (24 below), then Footnote `--label-2`: "If the class needs approval, you'll see it in Classes as soon as the admin lets you in."
-  - **Create a class:** text box **Class name** (`users`, required); multiline **Short description (optional)** (`--fill`, `--r-field`, min-height 88), 12 below. 32 below, a one-row group with the switch **Approve new families** (on by default); footer "On: you approve each family before they see the class. Off: anyone with the code joins right away." Filled **Create class** (24 below), then Footnote `--label-2`: "Next you'll get a code, an invite link and a QR code to share."
+- **Classes › Join** and **Classes › Create** are flat screens at the Classes level, not pushed pages: the tab bar (3.1) stays visible with Classes selected, and there is no action bar. The Large Title is a breadcrumb: "Classes" (a link back to Classes, in `--label-2`), a `›` in `--label-3`, then "Join" or "Create" in `--label` (`aria-current="page"`); same size, weight and position as any Large Title (3.2), on one line. The first text box sits 8 below it (at 116 px, 3.5). Tapping the Classes tab also returns to the class list. Text boxes use the search-field look (capsule 44, `--fill`, leading icon 17 `--label-2`).
+  - **Classes › Join:** text box **Class code** (`hash`, `autocapitalize="characters"`, no autocorrect, shown in capitals with 1 px letter spacing); footer "Ask the class admin for the code, or open the invite link they shared." Section header **WHO'S COOKING** (32 below), text box **Child's first name or nickname** (`user`, required), a text button **+ Add another child**, footer "Only the class sees this name. It never appears on public pages." Filled **Join** (24 below), then Footnote `--label-2`: "If the class needs approval, you'll see it in Classes as soon as the admin lets you in."
+  - **Classes › Create:** text box **Class name** (`users`, required); multiline **Short description (optional)** (`--fill`, `--r-field`, min-height 88), 12 below. 32 below, a one-row group with the switch **Approve new families** (on by default); footer "On: you approve each family before they see the class. Off: anyone with the code joins right away." Filled **Create class** (24 below), then Footnote `--label-2`: "Next you'll get a code, an invite link and a QR code to share."
 
 ### 4.11 Class detail (pushed)
 
@@ -663,7 +663,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop use the wide layout (4.20).
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
-- Resolved 2026-12-05 (2.2): Join a class and Create a class are pushed pages like Notifications and History, not sheets (see 4.10).
+- Resolved 2026-12-06 (2.2): Join and Create are flat Classes-level screens titled "Classes › Join" and "Classes › Create", with the tab bar visible (replacing the 2026-12-05 pushed pages) (see 4.10).
 - Resolved 2026-12-04 (2.2): pushed screens use a bottom action bar for back and actions (option A of two; the other put actions under the title) (see 3.16).
 - Resolved 2026-12-03 (2.2): Add is a normal tab screen, not a sheet, and its second mode is "Type freely" (was "Paste text") (see 3.1, 4.4, 4.5).
 - Resolved 2026-12-04: the app icon has a dark mode version, chosen when the app is installed in dark mode (see 2.7).

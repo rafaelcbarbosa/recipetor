@@ -63,6 +63,15 @@ export function parseRoute(pathname: string): Route {
   return { name: "notFound" };
 }
 
+/**
+ * Flat screens at a tab's level (DESIGN.md 4.10, "Classes › Join"): on the tab's stack, so back works,
+ * but shown like a tab root, with the tab bar and no action bar or slide.
+ */
+export function isFlatPage(path: string): boolean {
+  const name = parseRoute(path).name;
+  return name === "classJoin" || name === "classNew";
+}
+
 function rootTab(path: string): TabId | null {
   return TABS.find((tab) => TAB_ROOTS[tab] === path) ?? null;
 }
@@ -130,7 +139,7 @@ const SCREEN_TITLES: Readonly<Record<Route["name"], string>> = {
   classes: "Classes",
   class: "Class",
   classJoin: "Join",
-  classNew: "New Class",
+  classNew: "Create",
   join: "Join",
   public: "Recipe",
   you: "You",

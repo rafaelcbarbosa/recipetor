@@ -60,6 +60,11 @@
   margin: 0; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
   font-size: var(--fs-large); line-height: var(--lh-large); letter-spacing: var(--ls-large); font-weight: 700;
 }
+/* A Large Title as a breadcrumb (4.10): one line, same size and place as any Large Title. */
+.ui-breadcrumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-breadcrumb-parent { color: var(--label-2); text-decoration: none; border-radius: 8px; }
+.ui-breadcrumb-parent:active { opacity: .5; }
+.ui-breadcrumb-sep { color: var(--label-3); }
 /* Status-bar fade: content fades out under the clock. No glass, no blur, no line. */
 .ui-status-fade {
   position: fixed; z-index: 19; top: 0; left: 0; right: 0;

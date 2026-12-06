@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
-import { Button, EmptyState, FieldBox, MultilineRow, PushedNavBar, Section, SwitchRow } from "../ui";
+import { Button, EmptyState, FieldBox, LargeTitleBreadcrumb, MultilineRow, Section, SwitchRow } from "../ui";
 import { notifyClassesChanged } from "./ClassesScreen";
 
 const MAX_CHILDREN = 5;
@@ -12,11 +12,16 @@ function joinErrorMessage(message: string) {
   return message;
 }
 
+/** "Classes › Join": the Large Title is a breadcrumb back to the class list (DESIGN.md 4.10). */
+function FormTitle({ current, onBack }: { current: string; onBack: () => void }) {
+  return <LargeTitleBreadcrumb parent="Classes" parentHref="/classes" onParent={onBack} current={current} />;
+}
+
 /** Signed out, a cold link to either form shows the Classes gate (DESIGN.md 4.10). */
 function SignInGate({ title, onBack, onNeedAuth }: { title: string; onBack: () => void; onNeedAuth: () => void }) {
   return (
     <div className="class-form ui-root">
-      <PushedNavBar title={title} onBack={onBack} />
+      <FormTitle current={title} onBack={onBack} />
       <EmptyState
         icon="users"
         title="Cook together"
@@ -44,8 +49,8 @@ function FormAction({ label, busy, note }: { label: string; busy: boolean; note:
 }
 
 /**
- * Join a class (DESIGN.md 4.10): a pushed page in the Classes tab with the class code and the
- * children's names. An open class opens right away; one that needs approval waits in Classes.
+ * Classes › Join (DESIGN.md 4.10): a flat screen at the Classes level, with the tab bar, for the class
+ * code and the children's names. An open class opens right away; one that needs approval waits in Classes.
  */
 export function JoinClassScreen({
   token,
@@ -54,6 +59,7 @@ export function JoinClassScreen({
   onJoined,
 }: {
   token: string | null;
+  /** Back to the class list (the breadcrumb). */
   onBack: () => void;
   onNeedAuth: () => void;
   /** The class to open: joined right away. Null: waiting for approval, back to the list. */
@@ -65,7 +71,7 @@ export function JoinClassScreen({
   const [namesError, setNamesError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (!token) return <SignInGate title="Join a class" onBack={onBack} onNeedAuth={onNeedAuth} />;
+  if (!token) return <SignInGate title="Join" onBack={onBack} onNeedAuth={onNeedAuth} />;
 
   async function join(event: FormEvent) {
     event.preventDefault();
@@ -97,7 +103,7 @@ export function JoinClassScreen({
 
   return (
     <div className="class-form ui-root">
-      <PushedNavBar title="Join a class" onBack={onBack} />
+      <FormTitle current="Join" onBack={onBack} />
       <form onSubmit={(event) => void join(event)} noValidate>
         <div className="class-form-box">
           <FieldBox
@@ -167,7 +173,7 @@ export function JoinClassScreen({
   );
 }
 
-/** Create a class (DESIGN.md 4.10): a pushed page in the Classes tab; the new class opens after. */
+/** Classes › Create (DESIGN.md 4.10): a flat screen at the Classes level; the new class opens after. */
 export function CreateClassScreen({
   token,
   onBack,
@@ -175,6 +181,7 @@ export function CreateClassScreen({
   onCreated,
 }: {
   token: string | null;
+  /** Back to the class list (the breadcrumb). */
   onBack: () => void;
   onNeedAuth: () => void;
   onCreated: (classId: string) => void;
@@ -185,7 +192,7 @@ export function CreateClassScreen({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (!token) return <SignInGate title="Create a class" onBack={onBack} onNeedAuth={onNeedAuth} />;
+  if (!token) return <SignInGate title="Create" onBack={onBack} onNeedAuth={onNeedAuth} />;
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -213,7 +220,7 @@ export function CreateClassScreen({
 
   return (
     <div className="class-form ui-root">
-      <PushedNavBar title="Create a class" onBack={onBack} />
+      <FormTitle current="Create" onBack={onBack} />
       <form onSubmit={(event) => void create(event)} noValidate>
         <div className="class-form-box">
           <FieldBox

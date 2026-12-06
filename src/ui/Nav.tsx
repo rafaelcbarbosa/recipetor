@@ -65,6 +65,42 @@ export function LargeTitleHeader({ title }: { title: string }) {
   return <h1 className="ui-large-title">{title}</h1>;
 }
 
+/**
+ * A Large Title that is a breadcrumb, for flat screens at a tab's level ("Classes › Join", DESIGN.md
+ * 4.10): the parent is a link back in --label-2, a › in --label-3, then the screen in --label.
+ */
+export function LargeTitleBreadcrumb({
+  parent,
+  parentHref,
+  onParent,
+  current,
+}: {
+  parent: string;
+  parentHref: string;
+  onParent: () => void;
+  current: string;
+}) {
+  return (
+    <h1 className="ui-large-title ui-breadcrumb">
+      <a
+        href={parentHref}
+        className="ui-breadcrumb-parent"
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          onParent();
+        }}
+      >
+        {parent}
+      </a>
+      <span className="ui-breadcrumb-sep" aria-hidden="true">
+        {" › "}
+      </span>
+      <span aria-current="page">{current}</span>
+    </h1>
+  );
+}
+
 /** The name of the screen "back" returns to, for the action bar's back button (DESIGN.md 3.16). */
 export const BackLabelContext = createContext("Back");
 

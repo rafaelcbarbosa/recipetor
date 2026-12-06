@@ -3739,6 +3739,7 @@ a.ui-row.recipe-source {
 .discover,
 .add-screen,
 .classes,
+.class-form,
 .you {
   padding-bottom: calc(62px + max(env(safe-area-inset-bottom), 12px) + 16px);
 }
@@ -3746,7 +3747,6 @@ a.ui-row.recipe-source {
 /* Pushed screens: the last row clears the action bar (DESIGN.md 3.16). */
 .class-detail,
 .notifications,
-.class-form,
 .join,
 .reading-screen {
   padding-bottom: var(--bar-clearance);
@@ -3894,8 +3894,8 @@ a.ui-row.recipe-source {
   position: static;
 }
 
-/* Join a class and Create a class (DESIGN.md 4.10): pushed pages like Notifications. The first text box
-   sits 8 below the title (its own bottom padding), at 116 px like the Library search field (3.5). */
+/* Classes › Join and Classes › Create (DESIGN.md 4.10): flat screens with the tab bar. The first text box
+   sits 8 below the breadcrumb title (its own bottom padding), at 116 px like the Library search field (3.5). */
 .class-form-box {
   margin: 0 16px 32px;
 }

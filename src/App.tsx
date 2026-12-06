@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import "./App.css";
-import { parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
+import { isFlatPage, parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
 import { applyUpdate, useUpdateReady } from "./lib/appUpdate";
 import { refreshPush, setIconBadge, turnOffPush } from "./lib/push";
@@ -1470,7 +1470,9 @@ function App() {
 
   // Navigation shell (DESIGN.md 3.1, 5.2, 5.3).
   const librarySub = route.name === "library" && detail ? `detail:${detail.id}${showPosts ? ":posts" : ""}` : "";
-  const pushed = Boolean(nav.outside) || nav.depth > 1 || Boolean(librarySub);
+  // Flat screens (Classes › Join, DESIGN.md 4.10) sit on the tab's stack but keep the tab bar.
+  const flat = !nav.outside && isFlatPage(nav.path);
+  const pushed = Boolean(nav.outside) || (nav.depth > 1 && !flat) || Boolean(librarySub);
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
   const sheetOpen = Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
   // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,

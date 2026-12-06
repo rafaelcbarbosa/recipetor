@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backTitle, currentPath, openFromRootNav, openInHomeTabNav, parseRoute, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+import { backTitle, currentPath, isFlatPage, openFromRootNav, openInHomeTabNav, parseRoute, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
 
 test("cold links land in the right place", () => {
   assert.equal(initialNav("/").tab, "library");
@@ -60,7 +60,12 @@ test("outside pages close back to the tab, and links from them open in their hom
   assert.equal(currentPath(s), "/classes/new");
 });
 
-test("Join a class and Create a class are pages in the Classes tab, not class ids", () => {
+test("Classes › Join and Classes › Create are flat screens in the Classes tab, not class ids", () => {
+  assert.equal(isFlatPage("/classes/join"), true);
+  assert.equal(isFlatPage("/classes/new"), true);
+  assert.equal(isFlatPage("/classes/abc"), false);
+  assert.equal(isFlatPage("/notifications"), false);
+
   assert.deepEqual(parseRoute("/classes/join"), { name: "classJoin" });
   assert.deepEqual(parseRoute("/classes/new"), { name: "classNew" });
   assert.deepEqual(parseRoute("/classes/abc"), { name: "class", id: "abc" });
@@ -75,6 +80,8 @@ test("Join a class and Create a class are pages in the Classes tab, not class id
   const cold = initialNav("/classes/new");
   assert.equal(cold.tab, "classes");
   assert.deepEqual(cold.stacks.classes, ["/classes", "/classes/new"]);
+  // The Classes tab returns to the list.
+  assert.deepEqual(selectTabNav(cold, "classes")?.stacks.classes, ["/classes"]);
 });
 
 test("a shared recipe opened inside a tab is pushed, not outside", () => {

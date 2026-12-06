@@ -9,6 +9,7 @@ export {
   HideBackContext,
   Badge,
   BuildLabel,
+  LargeTitleBreadcrumb,
   LargeTitleHeader,
   PushedNavBar,
   Sidebar,
