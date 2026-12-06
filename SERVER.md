@@ -216,6 +216,15 @@ crontab -e   # add:
 
 It needs passwordless `sudo systemctl restart recipetor` for the deploy user.
 
+When a deploy fails (a step such as the pull, install or build stops, the app
+does not start, or it cannot reach the extractor), the script emails
+`RECIPETOR_ADMIN_EMAIL` from `.env` through the local Postfix, once per
+commit, with the end of `auto-pull.log` and the service log. Run any part of
+it with `DEPLOY_NOTIFY_DRY_RUN=1` to print the email instead of sending it.
+Postfix relays through Gmail (`[smtp.gmail.com]:587`), so its saved login must
+be a valid Google app password, or no email (deploy alerts or the app's
+verification codes) leaves the server.
+
 On the extractor host, keep the extractor service and the reverse tunnel running
 under systemd. The extractor's `extractor/.venv` and media directory are also
 local to that host.
