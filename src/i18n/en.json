@@ -377,9 +377,9 @@
   "history.edited": "Edited",
   "history.added": "Added",
   "videos.title": "Original videos",
-  "videos.intro": "{title} was found in {count, plural, one {# video} other {# videos}}{addedBy, select, none {} other { and added by {addedBy}}}. Tap {count, plural, one {it} other {one}} to watch it in the app it came from.",
+  "videos.intro": "{title} was found in {count, plural, one {# video} other {# videos}}. Tap {count, plural, one {it} other {one}} to watch it in the app it came from.",
   "videos.footer": "Opens in Instagram, Facebook or whichever app the video came from. Recipetor keeps only the link and the recipe it found.",
-  "videos.addedOn": "added {date}",
+  "videos.addedOn": "Added {date}",
   "videos.firstFound": "First found",
   "privacy.store.title": "What we store",
   "privacy.store.body": "Accounts belong to parents — kids never sign up. We store your email, an optional display name, and the first names or nicknames you add for your children in a class.",
@@ -415,7 +415,6 @@
   "recipe.favorite.add": "Add to favorites",
   "recipe.favorite.remove": "Remove from favorites",
   "recipe.watch": "Watch the original videos",
-  "recipe.addedBy": "Added by {name}",
   "recipe.foundIn": "{count, plural, one {Found in # video} other {Found in # videos}}",
   "recipe.yourRating": "Your rating",
   "recipe.stars": "{count, plural, one {# star} other {# stars}}",
@@ -915,5 +914,8 @@
   "email.adminAdded.subject": "You are now a class admin",
   "email.adminAdded.body": "You are now an admin of <b>{className}</b>.",
   "email.yourClass": "your class",
-  "email.aClass": "a class"
+  "email.aClass": "a class",
+  "recipe.addedByNames": "{count, plural, =1 {Added by {first}} =2 {Added by {first} and {second}} other {Added by {first}, {second} and {others} more}}",
+  "videos.addedByOn": "Added by {name} · {date}",
+  "videos.addedBy": "Added by {name}"
 }

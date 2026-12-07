@@ -17,12 +17,14 @@ export function OriginalVideosScreen({ recipe, onBack }: { recipe: Recipe; onBac
     <div className="original-videos ui-root">
       <PushedNavBar title={t("videos.title")} onBack={onBack} backLabel={t("screen.recipe")} />
       <p className="original-videos-intro">
-        {t("videos.intro", { title, count: sources.length, addedBy: recipe.addedBy ? addedByName(recipe.addedBy) : "none" })}
+        {t("videos.intro", { title, count: sources.length })}
       </p>
       <Section footer={t("videos.footer")}>
         {sources.map((url, index) => {
           const image = index === 0 ? recipe.imageUrl : null;
           const added = shortDate(recipe.sourceAddedAt?.[index]);
+          // Who added this video (DESIGN.md 4.2.1); rows are in the order the videos were added.
+          const adder = recipe.sourceAddedBy?.[index] ?? null;
           return (
             <li className="ui-row-item" key={url} style={{ "--sep-start": "92px" } as CSSProperties}>
               <a className="ui-row ui-press original-video" href={url} target="_blank" rel="noreferrer noopener">
@@ -34,7 +36,16 @@ export function OriginalVideosScreen({ recipe, onBack }: { recipe: Recipe; onBac
                 </span>
                 <span className="ui-row-text">
                   <span className="ui-row-title is-headline original-video-url">{shortenUrl(url)}</span>
-                  <span className="ui-row-subtitle">{[videoSourceLabel(url), added && t("videos.addedOn", { date: added })].filter(Boolean).join(" · ")}</span>
+                  <span className="ui-row-subtitle">{videoSourceLabel(url)}</span>
+                  {(adder || added) && (
+                    <span className="ui-row-subtitle">
+                      {adder
+                        ? added
+                          ? t("videos.addedByOn", { name: addedByName(adder), date: added })
+                          : t("videos.addedBy", { name: addedByName(adder) })
+                        : t("videos.addedOn", { date: added })}
+                    </span>
+                  )}
                   {index === 0 && sources.length > 1 && <span className="original-video-first">{t("videos.firstFound")}</span>}
                 </span>
                 <span className="ui-row-trailing">

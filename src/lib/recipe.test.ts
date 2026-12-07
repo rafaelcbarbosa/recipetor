@@ -23,3 +23,21 @@ test("added dates are short, with the year only when it isn't this year", () => 
   assert.equal(shortDate(null, today), "");
   assert.equal(shortDate("garbage", today), "");
 });
+
+test("Added by names everyone, then a count (DESIGN.md 4.2)", async () => {
+  const { addedByLine } = await import("./recipe.ts");
+  const { t } = await import("./i18n.ts");
+  const line = (names: string[]) => addedByLine({ addedByNames: names });
+  assert.equal(line([]), null);
+  assert.equal(line(["Coxinha"]), t("recipe.addedByNames", { count: 1, first: "Coxinha", second: "", others: 0 }));
+  assert.match(line(["Coxinha", "Maya"]) ?? "", /Coxinha.*Maya/);
+  assert.equal(
+    t("recipe.addedByNames", { count: 3, first: "Coxinha", second: "Maya", others: 1 }, "en"),
+    "Added by Coxinha, Maya and 1 more",
+  );
+  assert.equal(
+    t("recipe.addedByNames", { count: 2, first: "você", second: "Maya", others: 0 }, "pt-BR"),
+    "Adicionada por você e Maya",
+  );
+  assert.equal(addedByLine({ addedBy: "Ana" }), t("recipe.addedByNames", { count: 1, first: "Ana", second: "", others: 0 }));
+});

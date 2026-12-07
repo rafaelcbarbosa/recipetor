@@ -65,8 +65,11 @@ function safePublicRecipe(row, addedBy = null, translations = {}) {
 export function createPublicStore(db, { now = nowIso } = {}) {
   const displayNameById = db.prepare("SELECT display_name FROM users WHERE id = ?");
   const translationReader = createTranslationReader(db);
-  const addedByFor = (row) =>
-    row.user_id ? displayNameById.get(row.user_id)?.display_name?.trim() || UNNAMED_ADDER : null;
+  const nameFor = (adderId) => (adderId ? displayNameById.get(adderId)?.display_name?.trim() || UNNAMED_ADDER : null);
+  const addedByFor = (row) => nameFor(row.user_id);
+  const sourcesFor = db.prepare(
+    "SELECT url, created_at, added_by FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC, rowid ASC",
+  );
 
   function listPublicRecipes({ query = "", page = 1, limit = 24 } = {}) {
     const safeLimit = Math.min(60, Math.max(1, Number(limit) || 24));
@@ -133,7 +136,14 @@ export function createPublicStore(db, { now = nowIso } = {}) {
       ingredientCount: parseJson(row.ingredients_json, []).length,
       stepCount: parseJson(row.steps_json, []).length,
     });
-    return safePublicRecipe(row, addedByFor(row), translations);
+    // The videos it was found in, who added each and everyone who added one (DESIGN.md 4.2, 4.2.1).
+    const sources = sourcesFor.all(row.id);
+    const adders = [...new Set(sources.map((source) => source.added_by).filter(Boolean))];
+    return {
+      ...safePublicRecipe(row, addedByFor(row), translations),
+      sources: sources.map((source) => ({ url: source.url, addedAt: source.created_at ?? null, addedBy: nameFor(source.added_by) })),
+      addedByNames: adders.length ? adders.map(nameFor) : row.user_id ? [addedByFor(row)] : [],
+    };
   }
 
   function getPublicRecipeRow(id) {

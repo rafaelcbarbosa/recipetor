@@ -165,6 +165,10 @@ export type PublicRecipe = {
   createdAt: string;
   updatedAt: string;
   isFavorite?: boolean;
+  /** The videos it was found in, in the order they were added, with who added each (DESIGN.md 4.2.1). */
+  sources?: Array<{ url: string; addedAt: string | null; addedBy: string | null }>;
+  /** Everyone who added one of its videos, in order, each once (DESIGN.md 4.2). */
+  addedByNames?: string[];
   /** The language it was written in, and its text in the other languages (DESIGN.md 2.9). Lists carry titles and descriptions only. */
   originalLang?: string | null;
   translations?: Partial<Record<"en" | "pt-BR", Partial<RecipeTranslation>>>;

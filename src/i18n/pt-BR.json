@@ -377,9 +377,9 @@
   "history.edited": "Editada",
   "history.added": "Adicionada",
   "videos.title": "Vídeos originais",
-  "videos.intro": "{title} foi encontrada em {count, plural, one {# vídeo} other {# vídeos}}{addedBy, select, none {} other { e adicionada por {addedBy}}}. Toque {count, plural, one {nele} other {em um}} para assistir no app de origem.",
+  "videos.intro": "{title} foi encontrada em {count, plural, one {# vídeo} other {# vídeos}}. Toque {count, plural, one {nele} other {em um}} para assistir no app de origem.",
   "videos.footer": "Abre no Instagram, no Facebook ou no app de onde o vídeo veio. O Recipetor guarda só o link e a receita encontrada.",
-  "videos.addedOn": "adicionado em {date}",
+  "videos.addedOn": "Adicionado em {date}",
   "videos.firstFound": "Primeiro encontrado",
   "privacy.store.title": "O que guardamos",
   "privacy.store.body": "As contas são dos pais — crianças nunca se cadastram. Guardamos seu e-mail, um nome de exibição opcional e os primeiros nomes ou apelidos que você cadastra para seus filhos numa turma.",
@@ -415,7 +415,6 @@
   "recipe.favorite.add": "Adicionar aos favoritos",
   "recipe.favorite.remove": "Remover dos favoritos",
   "recipe.watch": "Ver os vídeos originais",
-  "recipe.addedBy": "Adicionada por {name}",
   "recipe.foundIn": "{count, plural, one {Encontrada em # vídeo} other {Encontrada em # vídeos}}",
   "recipe.yourRating": "Sua avaliação",
   "recipe.stars": "{count, plural, one {# estrela} other {# estrelas}}",
@@ -915,5 +914,8 @@
   "email.adminAdded.subject": "Agora você administra uma turma",
   "email.adminAdded.body": "Agora você administra <b>{className}</b>.",
   "email.yourClass": "sua turma",
-  "email.aClass": "uma turma"
+  "email.aClass": "uma turma",
+  "recipe.addedByNames": "{count, plural, =1 {Adicionada por {first}} =2 {Adicionada por {first} e {second}} other {Adicionada por {first}, {second} e mais {others}}}",
+  "videos.addedByOn": "Por {name} · {date}",
+  "videos.addedBy": "Por {name}"
 }

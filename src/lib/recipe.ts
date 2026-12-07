@@ -48,6 +48,10 @@ export type Recipe = {
   sourceUrls?: string[];
   /** When each of sourceUrls was added (ISO), same order. */
   sourceAddedAt?: (string | null)[];
+  /** Who added each of sourceUrls ("you", a display name, "a Recipetor family"), same order; null when unknown. */
+  sourceAddedBy?: (string | null)[];
+  /** Everyone who added one of its videos, in the order they added them, each once (DESIGN.md 4.2). */
+  addedByNames?: string[];
   sourcePosts?: string[];
   /** The language the recipe was written in ("en", "pt-BR", "es"…), null when unknown (DESIGN.md 2.9). */
   originalLang?: string | null;
@@ -121,6 +125,16 @@ export function addedByName(value: string) {
   if (value === "you") return t("recipe.addedBy.you");
   if (value === "a Recipetor family") return t("recipe.addedBy.family");
   return value;
+}
+
+/**
+ * "Added by Coxinha", "Added by Coxinha and Maya", "Added by Coxinha, Maya and 1 more" (DESIGN.md 4.2);
+ * null when nobody is recorded.
+ */
+export function addedByLine(recipe: Pick<Recipe, "addedByNames" | "addedBy">) {
+  const names = (recipe.addedByNames?.length ? recipe.addedByNames : recipe.addedBy ? [recipe.addedBy] : []).map(addedByName);
+  if (names.length === 0) return null;
+  return t("recipe.addedByNames", { count: names.length, first: names[0], second: names[1] ?? "", others: Math.max(0, names.length - 2) });
 }
 
 /** "0.5" / "0,5". */

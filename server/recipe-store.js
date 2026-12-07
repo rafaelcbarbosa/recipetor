@@ -605,6 +605,25 @@ export function createRecipeStore(
     console.log("Migration: added source_text column to extraction_jobs table");
   }
 
+  // Who added each video (DESIGN.md 4.2, 4.2.1, 7). Older links get the person whose import brought
+  // the link in, or else the person who added the recipe.
+  const sourceColumns = new Set(db.prepare("PRAGMA table_info(recipe_sources)").all().map((col) => col.name));
+  if (!sourceColumns.has("added_by")) {
+    db.exec("ALTER TABLE recipe_sources ADD COLUMN added_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+    const filled = db
+      .prepare(
+        `UPDATE recipe_sources SET added_by = COALESCE(
+           (SELECT j.created_by FROM extraction_jobs j
+            WHERE j.url = recipe_sources.url AND j.created_by IS NOT NULL
+              AND EXISTS (SELECT 1 FROM users u WHERE u.id = j.created_by)
+            ORDER BY j.created_at ASC LIMIT 1),
+           (SELECT r.user_id FROM recipes r WHERE r.id = recipe_sources.recipe_id))
+         WHERE added_by IS NULL`,
+      )
+      .run().changes;
+    console.log(`Migration: recorded who added ${filled} video link(s)`);
+  }
+
   // Anonymous-friendly usage events for the telemetry dashboard. `meta` holds
   // small privacy-safe context (device class, search term) — never IPs,
   // location, or personal data.
@@ -1368,7 +1387,7 @@ export function createRecipeStore(
     });
   }
   const sourcesByRecipe = db.prepare(
-    "SELECT url, created_at FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC",
+    "SELECT url, created_at, added_by FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC, rowid ASC",
   );
   const displayNameById = db.prepare("SELECT display_name FROM users WHERE id = ?");
   const classMembershipForRecipe = db.prepare(
@@ -1405,19 +1424,31 @@ export function createRecipeStore(
    * of the person who added it, on every recipe, public ones included; "a Recipetor family" when they
    * have no display name (never their email). Null for old recipes that nobody added.
    */
+  function nameFor(adderId, userId) {
+    if (!adderId) return null;
+    if (userId && adderId === userId) return "you";
+    return displayNameById.get(adderId)?.display_name?.trim() || UNNAMED_ADDER;
+  }
+
   function addedByFor(row, userId) {
-    if (!row.user_id) return null;
-    if (userId && row.user_id === userId) return "you";
-    return displayNameById.get(row.user_id)?.display_name?.trim() || UNNAMED_ADDER;
+    return nameFor(row.user_id, userId);
   }
 
   function getRecipe(id, userId = null, isAdmin = false) {
     const row = recipeById.get(id);
     if (!row) return null;
     if (!canViewRecipe(row, userId, isAdmin)) return null;
-    const recipe = decorateRecipe(toRecipe(row, sourcesByRecipe.all(id), userId, isAdmin), userId);
+    const sources = sourcesByRecipe.all(id);
+    const recipe = decorateRecipe(toRecipe(row, sources, userId, isAdmin), userId);
+    // Who added each video, same order as sourceUrls; and everyone who added one, in order, each
+    // once (Original videos and "Added by", DESIGN.md 4.2, 4.2.1). Names follow addedByFor.
+    const sourceAddedBy = sources.map((source) => nameFor(source.added_by, userId));
+    const adders = [...new Set(sources.map((source) => source.added_by).filter(Boolean))];
+    const addedByNames = adders.length ? adders.map((adder) => nameFor(adder, userId)) : row.user_id ? [addedByFor(row, userId)] : [];
     return {
       ...recipe,
+      sourceAddedBy,
+      addedByNames,
       addedBy: addedByFor(row, userId),
       originalLang: row.original_lang ?? null,
       translations: translationsFor(row, recipe),
@@ -1938,10 +1969,15 @@ export function createRecipeStore(
           return { error: "LINK_IN_USE" };
         }
       }
+      // Links that stay keep when and by whom they were added; new ones are the editor's.
+      const kept = new Map(
+        db.prepare("SELECT url, created_at, added_by FROM recipe_sources WHERE recipe_id = ?").all(recipeId).map((source) => [source.url, source]),
+      );
       db.prepare("DELETE FROM recipe_sources WHERE recipe_id = ?").run(recipeId);
       for (const link of links) {
-        db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at) VALUES (?, ?, ?)")
-          .run(link, recipeId, now);
+        const previous = kept.get(link);
+        db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at, added_by) VALUES (?, ?, ?, ?)")
+          .run(link, recipeId, previous?.created_at ?? now, previous ? previous.added_by : (userId ?? null));
       }
       db.prepare("UPDATE recipes SET updated_at = ? WHERE id = ?").run(now, recipeId);
       const recipe = getRecipe(recipeId, userId, isAdmin);
@@ -2040,8 +2076,8 @@ export function createRecipeStore(
       if (match) {
         const facets = mergeRecipeFacets(match, enrichedRecipe);
         if (url) {
-          db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at) VALUES (?, ?, ?)")
-            .run(url, match.id, now);
+          db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at, added_by) VALUES (?, ?, ?, ?)")
+            .run(url, match.id, now, userId ?? null);
         }
         db.prepare(`
           UPDATE recipes
@@ -2105,8 +2141,8 @@ export function createRecipeStore(
       );
       saveTranslations(id, enrichedRecipe.translations, now);
       if (url) {
-        db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at) VALUES (?, ?, ?)")
-          .run(url, id, now);
+        db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at, added_by) VALUES (?, ?, ?, ?)")
+          .run(url, id, now, userId ?? null);
       }
       const saved = getRecipe(id, userId, isAdmin);
       

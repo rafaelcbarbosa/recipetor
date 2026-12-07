@@ -17,7 +17,7 @@ import {
   type MenuItem,
 } from "../ui";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
-import { addedByName, formatKcal, formatQuantity, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
+import { addedByLine, formatKcal, formatQuantity, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
 import { localizeRecipe, translationNote } from "../lib/language";
 import { formatNumber, useT } from "../lib/i18n";
 import { allergenLabel, cuisineLabel, dietLabel, mealLabel, unitLabel } from "../lib/tags";
@@ -262,9 +262,7 @@ export function RecipeDetail({
             headline
             title={t("recipe.watch")}
             subtitle={
-              recipe.addedBy
-                ? t("recipe.addedBy", { name: addedByName(recipe.addedBy) })
-                : t("recipe.foundIn", { count: sources.length })
+              addedByLine(recipe) ?? t("recipe.foundIn", { count: sources.length })
             }
             chevron
             onClick={onOpenPosts}
