@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { t } from "./i18n";
 
 /**
  * Push notifications on this device (DESIGN.md 5.6).
@@ -53,7 +54,7 @@ export async function turnOnPush(token: string): Promise<PushState> {
   if (permission === "denied") return "blocked";
   if (permission !== "granted") return "off";
   const { enabled, publicKey } = await apiFetch<{ enabled: boolean; publicKey: string | null }>("/api/push");
-  if (!enabled || !publicKey) throw new Error("Notifications aren't set up on the server yet.");
+  if (!enabled || !publicKey) throw new Error(t("push.notSetUp"));
   const registration = await navigator.serviceWorker.ready;
   const subscription =
     (await registration.pushManager.getSubscription()) ??

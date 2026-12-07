@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { Thumb } from "./Media";
+import { formatNumber, useT } from "../lib/i18n";
 
 /** Inset grouped section (DESIGN.md 3.3): optional header and footer around one group. */
 export function Section({
@@ -121,11 +122,13 @@ export function Row({
 }
 
 export function Rating({ value, count }: { value: number; count: number }) {
+  // Redraws with the language: "4.6" / "4,6".
+  useT();
   return (
     <span className="ui-rating">
       <Icon name="star" size={13} filled />
-      <b>{value.toFixed(1)}</b>
-      <span>({count})</span>
+      <b>{formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
+      <span>({formatNumber(count)})</span>
     </span>
   );
 }
@@ -156,6 +159,7 @@ export function RecipeRow({
   /** Replaces the heart (e.g. a Save button in Discover). */
   trailing?: ReactNode;
 }) {
+  const t = useT();
   return (
     <li className="ui-row-item">
       <div className={`ui-row ui-recipe-row${selected ? " is-selected" : ""}`} aria-current={selected || undefined}>
@@ -172,7 +176,7 @@ export function RecipeRow({
             <button
               type="button"
               className={`ui-toolbar-btn ui-press ui-heart${favorite ? " is-on" : ""}`}
-              aria-label={favorite ? `Remove ${title} from favorites` : `Add ${title} to favorites`}
+              aria-label={favorite ? t("favorites.remove", { title }) : t("favorites.add", { title })}
               aria-pressed={favorite}
               onClick={onToggleFavorite}
             >

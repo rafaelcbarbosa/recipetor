@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { useT } from "../lib/i18n";
 
 /* DESIGN.md 3.11 and 3.12 */
 
@@ -31,8 +32,9 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
 
 /** Four bars with labels; bars up to and including `current` are tinted. */
 export function StepProgress({ steps, current }: { steps: string[]; current: number }) {
+  const t = useT();
   return (
-    <ol className="ui-steps" aria-label="Progress" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+    <ol className="ui-steps" aria-label={t("common.progress")} style={{ margin: 0, padding: 0, listStyle: "none" }}>
       {steps.map((step, i) => (
         <li
           key={step}
@@ -75,21 +77,23 @@ export function Toast({
 
 /** A new version is installed and waiting (DESIGN.md 3.11, 5.5). Stays until tapped. */
 export function UpdateBanner({ onUpdate }: { onUpdate: () => void }) {
+  const t = useT();
   return (
     <button type="button" className="ui-toast ui-glass ui-press is-update" role="status" onClick={onUpdate}>
       <Icon name="rotate-cw" size={20} />
-      <span>New version ready</span>
-      <span className="ui-toast-action">Update</span>
+      <span>{t("update.ready")}</span>
+      <span className="ui-toast-action">{t("update.action")}</span>
     </button>
   );
 }
 
 /** Stays until a request succeeds (DESIGN.md 3.11). */
 export function ConnectionBanner() {
+  const t = useT();
   return (
     <div className="ui-toast ui-glass is-banner" role="status">
       <Spinner size={20} />
-      <span>Looks like the app is down… and Coxinha is definitely working on it. Go get a coffee and come back in a few.</span>
+      <span>{t("connection.down")}</span>
     </div>
   );
 }
@@ -99,8 +103,9 @@ export function ConnectionBanner() {
  * `recipe` (60 thumbnail, 76 tall) or `tile` (44 rounded tile, 68 tall: class rows, the You profile).
  */
 export function SkeletonRows({ count = 6, shape = "recipe" }: { count?: number; shape?: "recipe" | "tile" }) {
+  const t = useT();
   return (
-    <div className="ui-group" aria-busy="true" aria-label="Loading">
+    <div className="ui-group" aria-busy="true" aria-label={t("common.loading")}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={`ui-skeleton${shape === "tile" ? " is-tile" : ""}`} aria-hidden="true">
           <span className="ui-skeleton-thumb" />
@@ -140,21 +145,24 @@ export function TagChip({ children, meal = false }: { children: ReactNode; meal?
 }
 
 export function AddTagChip({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button type="button" className="ui-tag is-add ui-press" onClick={onClick}>
       <Icon name="plus" size={13} />
-      Tag
+      {t("tags.add")}
     </button>
   );
 }
 
 export function YouChip() {
-  return <span className="ui-you">You</span>;
+  const t = useT();
+  return <span className="ui-you">{t("queue.you")}</span>;
 }
 
 export function PositionBadge({ position }: { position: number }) {
+  const t = useT();
   return (
-    <span className="ui-position" aria-label={`Position ${position}`}>
+    <span className="ui-position" aria-label={t("queue.position", { position })}>
       #{position}
     </span>
   );

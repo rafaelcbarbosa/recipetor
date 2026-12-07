@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "./Feedback";
+import { t } from "../lib/i18n";
 
 const TRIGGER = 70;
 const MAX = 110;
@@ -74,7 +75,7 @@ export function PullToRefresh({ onRefresh, disabled = false }: { onRefresh: () =
   return (
     <div className="ui-pull" style={{ height: pull }} aria-hidden={!busy}>
       <span style={{ opacity: busy ? 1 : Math.min(1, pull / TRIGGER), transform: `rotate(${pull * 3}deg)` }}>
-        <Spinner size={24} label={busy ? "Refreshing" : undefined} />
+        <Spinner size={24} label={busy ? t("common.refreshing") : undefined} />
       </span>
     </div>
   );

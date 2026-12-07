@@ -1,5 +1,25 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import en from "../src/i18n/en.json" with { type: "json" };
+import ptBR from "../src/i18n/pt-BR.json" with { type: "json" };
+
+/**
+ * The page's language (DESIGN.md 2.9): the first of English or Portuguese in the browser's
+ * Accept-Language, as the app picks it from navigator.languages. Text comes from the app's catalogs.
+ */
+export function pageLanguage(request) {
+  const header = String(request.headers?.["accept-language"] ?? "");
+  for (const part of header.split(",")) {
+    const code = part.split(";")[0].trim();
+    if (/^pt(-|_|$)/i.test(code)) return "pt-BR";
+    if (/^en(-|_|$)/i.test(code)) return "en";
+  }
+  return "en";
+}
+
+function text(language, key) {
+  return (language === "pt-BR" ? ptBR : en)[key] ?? en[key];
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -64,14 +84,14 @@ function sendHtml(response, status, html) {
  * with a 404 and the app shows its own "This recipe isn't available" screen (DESIGN.md 4.13).
  * Colors are the DESIGN.md 2.1 tokens, light and dark.
  */
-function notFoundPage(origin) {
+function notFoundPage(origin, language) {
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
-    <title>Recipe not found · Recipetor</title>
+    <title>${escapeHtml(text(language, "public.notFound.pageTitle"))}</title>
     <style>
       :root { color-scheme: light dark; --bg: #F2F2F7; --label: #000000; --label-2: #6C6C70; --tint-text: #C93400; --on-tint: #FFFFFF; }
       @media (prefers-color-scheme: dark) { :root { --bg: #000000; --label: #FFFFFF; --label-2: #AEAEB2; --tint-text: #FF9F0A; --on-tint: #000000; } }
@@ -85,9 +105,9 @@ function notFoundPage(origin) {
   </head>
   <body>
     <main>
-      <h1>This recipe isn’t available</h1>
-      <p>It may have been made private, or the link is wrong.</p>
-      <a href="${escapeHtml(origin)}/">Open Recipetor</a>
+      <h1>${escapeHtml(text(language, "public.unavailable.title"))}</h1>
+      <p>${escapeHtml(text(language, "public.unavailable.message"))}</p>
+      <a href="${escapeHtml(origin)}/">${escapeHtml(text(language, "public.openApp"))}</a>
     </main>
   </body>
 </html>`;
@@ -109,14 +129,15 @@ export function createPublicPageHandler({ store, distDir, now = () => Date.now()
       const html = shell();
       const recipe = store.public.getPublicRecipe(recipeMatch[1]);
       if (!recipe) {
-        if (!html) return sendHtml(response, 404, notFoundPage(publicOrigin(request)));
+        const language = pageLanguage(request);
+        if (!html) return sendHtml(response, 404, notFoundPage(publicOrigin(request), language));
         // The app renders its own "not available" screen, in the current design.
         return sendHtml(
           response,
           404,
           withMeta(html, {
-            title: "Recipe not found · Recipetor",
-            description: "This recipe isn't available.",
+            title: text(language, "public.notFound.pageTitle"),
+            description: text(language, "public.unavailable.title"),
             image: null,
             url: `${publicOrigin(request)}${pathname}`,
             noindex: true,
@@ -180,7 +201,7 @@ export function createPublicPageHandler({ store, distDir, now = () => Date.now()
         200,
         withMeta(html, {
           title: "Recipetor",
-          description: "A private space for your cooking class.",
+          description: text(pageLanguage(request), "public.classMeta"),
           image: null,
           url: `${publicOrigin(request)}${pathname}`,
           noindex: true,

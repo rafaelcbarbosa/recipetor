@@ -1,4 +1,5 @@
-/** Short relative and day labels for lists (History sections, report rows, notifications). */
+/** Short relative and day labels for lists (History sections, notifications), in the current language. */
+import { formatDate, t } from "./i18n.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -9,11 +10,11 @@ function startOfDay(date: Date) {
 /** "Today", "Yesterday", or "12 November" (with the year when it isn't this year). */
 export function dayLabel(iso: string, now = new Date()): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Earlier";
+  if (Number.isNaN(date.getTime())) return t("time.earlier");
   const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return date.toLocaleDateString(undefined, {
+  if (days === 0) return t("time.today");
+  if (days === 1) return t("time.yesterday");
+  return formatDate(date, {
     day: "numeric",
     month: "long",
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
@@ -25,13 +26,13 @@ export function timeAgo(iso: string, now = new Date()): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
   const minutes = Math.max(0, Math.round((now.getTime() - then) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("time.justNow");
+  if (minutes < 60) return t("time.minutesAgo", { minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("time.hoursAgo", { hours });
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return new Date(then).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (days < 7) return t("time.daysAgo", { days });
+  return formatDate(new Date(then), { day: "numeric", month: "short" });
 }
 
 /** Groups items by day label, keeping their order. */

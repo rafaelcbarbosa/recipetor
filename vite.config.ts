@@ -34,6 +34,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: { main: "index.html", telemetry: "telemetry.html", appflow: "appflow.html" },
+      // The interface text (src/i18n, DESIGN.md 2.9) in its own file, loaded alongside the app.
+      output: { manualChunks: (id) => (id.includes("/src/i18n/") ? "i18n" : undefined) },
     },
   },
   define: { __COMMIT__: JSON.stringify(shortCommit()) },

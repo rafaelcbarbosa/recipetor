@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
 import { Badge, Button, EmptyState, LargeTitleHeader, PullToRefresh, Row, Section, SkeletonRows } from "../ui";
+import { useT } from "../lib/i18n";
 
 /** The last class list loaded, so coming back to the tab shows it at once instead of a placeholder. */
 let cachedClasses: { token: string; classes: ClassSummary[] } | null = null;
@@ -35,6 +36,7 @@ export function ClassesScreen({
   onOpenCreateForm: () => void;
   onNeedAuth?: () => void;
 }) {
+  const t = useT();
   const [classes, setClasses] = useState<ClassSummary[] | null>(() =>
     token && cachedClasses?.token === token ? cachedClasses.classes : null,
   );
@@ -47,7 +49,7 @@ export function ClassesScreen({
       if (token) cachedClasses = { token, classes: data.classes };
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load your classes.");
+      setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses((current) => current ?? []);
     }
   }
@@ -66,16 +68,16 @@ export function ClassesScreen({
   if (!token) {
     return (
       <div className="classes ui-root">
-        <LargeTitleHeader title="Classes" />
+        <LargeTitleHeader title={t("tab.classes")} />
         <div className="classes-gate">
           <EmptyState
             icon="users"
-            title="Cook together"
-            message="Join your kid's class or start one for your group."
+            title={t("classes.gate.title")}
+            message={t("classes.gate.message")}
             actions={
               onNeedAuth ? (
                 <Button block onClick={onNeedAuth}>
-                  Sign in
+                  {t("account.signIn")}
                 </Button>
               ) : undefined
             }
@@ -87,7 +89,7 @@ export function ClassesScreen({
 
   return (
     <div className="classes ui-root">
-      <LargeTitleHeader title="Classes" />
+      <LargeTitleHeader title={t("tab.classes")} />
       <PullToRefresh onRefresh={load} />
 
       {error && <p className="ui-section-footer is-error classes-error" role="alert">{error}</p>}
@@ -100,15 +102,15 @@ export function ClassesScreen({
       ) : classes.length === 0 ? (
         <EmptyState
           icon="users"
-          title="No classes yet"
-          message="Create a class for your cooking group, or join one with the code your teacher shared."
+          title={t("classes.empty.title")}
+          message={t("classes.empty.message")}
           actions={
             <>
               <Button block onClick={onOpenJoinForm}>
-                Join with a code
+                {t("classes.join")}
               </Button>
               <Button kind="tinted" block onClick={onOpenCreateForm}>
-                Create a class
+                {t("classes.create")}
               </Button>
             </>
           }
@@ -128,10 +130,8 @@ export function ClassesScreen({
                 title={item.name}
                 subtitle={
                   pending
-                    ? "Waiting for approval"
-                    : `${item.memberCount} ${item.memberCount === 1 ? "family" : "families"} · ${item.openCookAlongs} ${
-                        item.openCookAlongs === 1 ? "cook-along" : "cook-alongs"
-                      }`
+                    ? t("classes.waitingApproval")
+                    : `${t("classes.families", { count: item.memberCount })} · ${t("classes.cookAlongs", { count: item.openCookAlongs })}`
                 }
                 trailing={count > 0 ? <span className="class-count"><Badge count={count} /></span> : undefined}
                 chevron
@@ -141,8 +141,8 @@ export function ClassesScreen({
           })}
         </Section>
         <Section>
-          <Row icon="log-in" title="Join with a code" chevron onClick={onOpenJoinForm} />
-          <Row icon="plus" title="Create a class" chevron onClick={onOpenCreateForm} />
+          <Row icon="log-in" title={t("classes.join")} chevron onClick={onOpenJoinForm} />
+          <Row icon="plus" title={t("classes.create")} chevron onClick={onOpenCreateForm} />
         </Section>
         </>
       )}

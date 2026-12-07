@@ -2,10 +2,11 @@
  * Languages (DESIGN.md 2.9): the app follows the phone or browser language (the first of English or
  * Portuguese in its list), and recipes show in the reader's language when a translation exists.
  * You › Language overrides it, saved on the device and, signed in, on the account. The interface
- * strings in src/i18n are not built yet, so the setting changes recipe text only for now.
+ * text follows it too (src/lib/i18n.ts).
  */
 import { useEffect, useState } from "react";
 import type { RecipeTranslation } from "./recipe";
+import { t } from "./i18n.ts";
 
 export type AppLanguage = "en" | "pt-BR";
 
@@ -111,12 +112,11 @@ export function languageName(code: string, inLanguage: AppLanguage): string {
 
 /** The line under a translated recipe's meta (DESIGN.md 2.9, 4.2). */
 export function translationNote(from: string, reader: AppLanguage, showingOriginal: boolean) {
-  const name = languageName(from, reader);
-  if (reader === "pt-BR") {
-    // Every language name is masculine in Portuguese: "do inglês", "do espanhol".
-    return { text: `Traduzida do ${name}`, action: showingOriginal ? "Ver tradução" : "Ver original" };
-  }
-  return { text: `Translated from ${name}`, action: showingOriginal ? "Show translation" : "Show original" };
+  // Every language name is masculine in Portuguese: "Traduzida do inglês", "do espanhol".
+  return {
+    text: t("translation.from", { language: languageName(from, reader) }, reader),
+    action: t(showingOriginal ? "translation.showTranslation" : "translation.showOriginal", undefined, reader),
+  };
 }
 
 type Localizable = {

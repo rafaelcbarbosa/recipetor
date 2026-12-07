@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ToolbarButton } from "./Nav";
 import { Spinner } from "./Feedback";
 import { Button } from "./Controls";
+import { useT } from "../lib/i18n";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -64,7 +65,7 @@ export function Sheet({
   grouped = false,
   onClose,
   onConfirm,
-  confirmLabel = "Done",
+  confirmLabel,
   busy = false,
   footer,
   children,
@@ -82,6 +83,8 @@ export function Sheet({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useT();
+  confirmLabel ??= t("common.done");
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -121,10 +124,10 @@ export function Sheet({
       >
         <div className="ui-sheet-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <span className="ui-grabber" aria-hidden="true" />
-          <ToolbarButton icon="x" label="Close" onClick={() => closeRef.current()} />
+          <ToolbarButton icon="x" label={t("common.close")} onClick={() => closeRef.current()} />
           <h2 id={titleId}>{title}</h2>
           {onConfirm ? (
-            <ToolbarButton confirm label={busy ? `${confirmLabel}, saving` : confirmLabel} onClick={busy ? undefined : onConfirm}>
+            <ToolbarButton confirm label={busy ? t("common.saving", { label: confirmLabel }) : confirmLabel} onClick={busy ? undefined : onConfirm}>
               {busy ? <Spinner size={20} /> : undefined}
             </ToolbarButton>
           ) : (

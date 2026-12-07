@@ -1,4 +1,6 @@
 /** Recipe shapes from the API and small formatting helpers shared by the screens. */
+import { formatDate, formatNumber, t } from "./i18n.ts";
+import { cuisineLabel, mealLabel } from "./tags.ts";
 
 export type Nutrition = {
   calories: number | null;
@@ -83,29 +85,29 @@ export function videoSourceLabel(url: string): string {
     host = parsed.hostname.toLowerCase().replace(/^(www|m|mobile|web)\./, "");
     path = parsed.pathname.toLowerCase();
   } catch {
-    return "Video";
+    return t("video.other");
   }
   if (host === "instagram.com" || host === "instagr.am") {
-    if (/\/reels?\//.test(path)) return "Instagram reel";
-    if (/\/tv\//.test(path)) return "Instagram video";
-    return "Instagram post";
+    if (/\/reels?\//.test(path)) return t("video.instagramReel");
+    if (/\/tv\//.test(path)) return t("video.instagramVideo");
+    return t("video.instagramPost");
   }
   if (host === "facebook.com" || host === "fb.com" || host === "fb.watch") {
-    if (/\/reels?\//.test(path)) return "Facebook reel";
-    if (host === "fb.watch" || /\/videos?\/|\/watch/.test(path)) return "Facebook video";
-    return "Facebook post";
+    if (/\/reels?\//.test(path)) return t("video.facebookReel");
+    if (host === "fb.watch" || /\/videos?\/|\/watch/.test(path)) return t("video.facebookVideo");
+    return t("video.facebookPost");
   }
-  if (host.endsWith("tiktok.com")) return "TikTok video";
-  if (host === "youtu.be" || host.endsWith("youtube.com")) return /\/shorts\//.test(path) ? "YouTube short" : "YouTube video";
-  return "Video";
+  if (host.endsWith("tiktok.com")) return t("video.tiktok");
+  if (host === "youtu.be" || host.endsWith("youtube.com")) return /\/shorts\//.test(path) ? t("video.youtubeShort") : t("video.youtube");
+  return t("video.other");
 }
 
-/** "Nov 12", or "Nov 12, 2025" outside the current year. */
+/** "Nov 12" / "12 de nov.", with the year outside the current year. */
 export function shortDate(iso: string | null | undefined, today = new Date()) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, {
+  return formatDate(date, {
     month: "short",
     day: "numeric",
     ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
@@ -114,19 +116,21 @@ export function shortDate(iso: string | null | undefined, today = new Date()) {
 
 export type HistoryEntry = Recipe & { action: string; createdAt: string };
 
-const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const kcalFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+/** Who added a recipe, from the server's "you" / "a Recipetor family" / display name (DESIGN.md 4.2). */
+export function addedByName(value: string) {
+  if (value === "you") return t("recipe.addedBy.you");
+  if (value === "a Recipetor family") return t("recipe.addedBy.family");
+  return value;
+}
 
+/** "0.5" / "0,5". */
 export function formatQuantity(value: number) {
-  return numberFormatter.format(Math.round(value * 100) / 100);
+  return formatNumber(Math.round(value * 100) / 100, { maximumFractionDigits: 2 });
 }
 
+/** "1,420" / "1.420". */
 export function formatKcal(value: number) {
-  return kcalFormatter.format(value);
-}
-
-export function pluralize(count: number, singular: string, plural = `${singular}s`) {
-  return count === 1 ? singular : plural;
+  return formatNumber(value, { maximumFractionDigits: 0 });
 }
 
 export function shortenUrl(url: string) {
@@ -145,9 +149,13 @@ export function recipeBaseServings(recipe: Recipe) {
   return recipe.baseServings ?? recipe.basePortions ?? 1;
 }
 
-/** "Italian · Dinner · 30 min" */
+/** "Italian · Dinner · 30 min" / "Italiana · Jantar · 30 min" */
 export function recipeSubtitle(recipe: Recipe) {
   const meal = recipe.mealTypes?.[0] ?? (recipe.category && recipe.category !== "Other" ? recipe.category : null);
-  const parts = [recipe.cuisine, meal, recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Recipe";
+  const parts = [
+    recipe.cuisine ? cuisineLabel(recipe.cuisine) : null,
+    meal ? mealLabel(meal) : null,
+    recipe.prepTimeMinutes ? t("recipe.minutes", { minutes: recipe.prepTimeMinutes }) : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : t("recipe.fallbackSubtitle");
 }

@@ -1,4 +1,5 @@
 /** Queue job shape from GET /api/recipes/import/queue and how a job is described (DESIGN.md 4.4). */
+import { t, type MessageKey } from "./i18n.ts";
 
 export type QueueJob = {
   id: string;
@@ -21,10 +22,48 @@ export type QueueJob = {
   updatedAt: string;
 };
 
-export const STAGE_LABELS = ["Queued", "Fetching", "Extracting", "Saving"];
+const STAGE_KEYS: MessageKey[] = ["queue.stage.queued", "queue.stage.fetching", "queue.stage.extracting", "queue.stage.saving"];
+
+/** The four steps of an import, in the current language. */
+export function stageLabels() {
+  return STAGE_KEYS.map((key) => t(key));
+}
+
+/**
+ * The extractor's own step names ("Transcribing audio"…) come from the server in English; the
+ * ones it uses are translated here, and anything new shows as sent.
+ */
+const STAGE_TEXT: Record<string, MessageKey> = {
+  // server/index.js
+  "waiting for the recipe extractor": "queue.card.extractorOffline",
+  "fetching post": "queue.fetchingPost",
+  "preparing text": "queue.preparingText",
+  "normalizing recipe": "queue.normalizing",
+  "extracting recipe": "queue.extracting",
+  "saving recipe": "queue.saving",
+  // extractor/server.py and the numbered steps of extractor/recipe_extract.py
+  "starting recipe extraction": "queue.step.starting",
+  "waiting in queue": "queue.step.waitingInQueue",
+  "fetching post metadata": "queue.step.metadata",
+  "downloading media": "queue.step.downloading",
+  "transcribing audio": "queue.step.transcribing",
+  "reading on-screen text": "queue.step.onScreenText",
+  "generating thumbnail": "queue.step.thumbnail",
+  "collected context ready": "queue.step.contextReady",
+  "validating recipe json": "queue.step.validating",
+  "normalizing pasted recipe": "queue.normalizing",
+  "translating recipe": "queue.step.translating",
+};
+
+/** "Transcribing audio (faster-whisper: medium)" → "Transcrevendo o áudio". */
+export function stageText(label: string) {
+  const plain = label.replace(/\s*\(.*\)\s*$/, "").replace(/[.…]+$/, "").trim().toLowerCase();
+  const key = STAGE_TEXT[plain];
+  return key ? t(key) : label;
+}
 
 export function jobStageIndex(job: Pick<QueueJob, "status" | "stage">) {
-  if (job.status === "completed") return STAGE_LABELS.length;
+  if (job.status === "completed") return STAGE_KEYS.length;
   switch (job.stage) {
     case "queued":
       return 0;
@@ -41,48 +80,46 @@ export function jobStageIndex(job: Pick<QueueJob, "status" | "stage">) {
 
 export function jobStatusLine(job: QueueJob) {
   const textJob = job.kind === "text";
-  if (job.stageLabel) return job.stageLabel;
-  if (job.status === "pending") return "Waiting for your turn";
-  if (job.stage === "fetching") return textJob ? "Preparing text" : "Fetching the post";
-  if (job.stage === "saving") return "Saving recipe";
-  return textJob ? "Normalizing recipe" : "Extracting recipe";
+  if (job.stageLabel) return stageText(job.stageLabel);
+  if (job.status === "pending") return t("queue.waitingTurn");
+  if (job.stage === "fetching") return textJob ? t("queue.preparingText") : t("queue.fetchingPost");
+  if (job.stage === "saving") return t("queue.saving");
+  return textJob ? t("queue.normalizing") : t("queue.extracting");
 }
 
 export function jobRowSubtitle(job: QueueJob) {
   const textJob = job.kind === "text";
-  const position = job.position ? ` · position ${job.position}` : "";
-  if (job.stageLabel) return `${job.stageLabel}${position}`;
-  if (job.status === "pending") return `Waiting${position}`;
-  if (job.stage === "fetching") return `${textJob ? "Preparing text" : "Fetching recipe"}${position}`;
-  if (job.stage === "saving") return `Saving recipe${position}`;
-  return `${textJob ? "Normalizing recipe" : "Extracting recipe"}${position}`;
-}
-
-function ordinal(n: number) {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
+  const state = job.stageLabel
+    ? stageText(job.stageLabel)
+    : job.status === "pending"
+      ? t("queue.waiting")
+      : job.stage === "fetching"
+        ? textJob ? t("queue.preparingText") : t("queue.fetchingRecipe")
+        : job.stage === "saving"
+          ? t("queue.saving")
+          : textJob ? t("queue.normalizing") : t("queue.extracting");
+  return job.position ? t("queue.withPosition", { state, position: job.position }) : state;
 }
 
 /** Title of the Library queue status card (DESIGN.md 3.14): "Extracting 1 recipe · 2 waiting". */
 export function queueCardTitle(activeJobs: QueueJob[], extractorOffline: boolean) {
-  if (extractorOffline) return "Waiting for the recipe extractor";
+  if (extractorOffline) return t("queue.card.extractorOffline");
   const running = activeJobs.filter((job) => job.status === "processing").length;
   const waiting = activeJobs.length - running;
   const parts: string[] = [];
-  if (running > 0) parts.push(`Extracting ${running} ${running === 1 ? "recipe" : "recipes"}`);
-  if (waiting > 0) parts.push(`${waiting} waiting`);
+  if (running > 0) parts.push(t("queue.card.running", { count: running }));
+  if (waiting > 0) parts.push(t("queue.card.waiting", { count: waiting }));
   return parts.join(" · ");
 }
 
 /** Subtitle of the status card, from the user's best place among their own jobs. */
 export function queueCardSubtitle(activeJobs: QueueJob[]) {
   const mine = activeJobs.filter((job) => job.isMine);
-  if (mine.length === 0) return "From other families";
-  if (mine.some((job) => job.status === "processing")) return "Yours is being extracted";
+  if (mine.length === 0) return t("queue.card.others");
+  if (mine.some((job) => job.status === "processing")) return t("queue.card.yoursExtracting");
   const running = activeJobs.filter((job) => job.status === "processing").length;
   const best = Math.min(...mine.map((job) => job.position ?? Number.POSITIVE_INFINITY));
-  if (!Number.isFinite(best)) return "Yours is in line";
-  if (best <= running + 1) return "Yours is next";
-  return `Yours is ${ordinal(best)} in line`;
+  if (!Number.isFinite(best)) return t("queue.card.yoursInLine");
+  if (best <= running + 1) return t("queue.card.yoursNext");
+  return t("queue.card.yoursPlace", { place: best });
 }

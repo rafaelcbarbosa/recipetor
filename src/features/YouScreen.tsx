@@ -1,16 +1,20 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Menu, Row, Section, Sheet, TextRow } from "../ui";
 import { LANGUAGE_OPTIONS, useLanguageSetting, type LanguageSetting } from "../lib/language";
+import { useT } from "../lib/i18n";
 
 /**
  * You › Language (DESIGN.md 2.9, 4.7): a row like the others, with the choice on the right in
  * --label-2 and chevrons-up-down, opening a menu of Same as phone, English, Português (Brasil).
  */
 function LanguageRow({ onChange }: { onChange: (value: LanguageSetting) => void }) {
+  const t = useT();
   const setting = useLanguageSetting();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const current = LANGUAGE_OPTIONS.find((option) => option.value === setting) ?? LANGUAGE_OPTIONS[0];
+  // "Same as phone" is in the app's language; language names are always in their own (DESIGN.md 2.9).
+  const options = LANGUAGE_OPTIONS.map((option) => (option.value ? option : { ...option, label: t("language.sameAsPhone") }));
+  const current = options.find((option) => option.value === setting) ?? options[0];
   return (
     <li className="ui-row-item">
       <button
@@ -27,7 +31,7 @@ function LanguageRow({ onChange }: { onChange: (value: LanguageSetting) => void 
           </span>
         </span>
         <span className="ui-row-text">
-          <span className="ui-row-title">Language</span>
+          <span className="ui-row-title">{t("language.title")}</span>
         </span>
         <span className="ui-row-trailing you-language-value">
           {current.label}
@@ -37,8 +41,8 @@ function LanguageRow({ onChange }: { onChange: (value: LanguageSetting) => void 
       {open && button.current && (
         <Menu
           anchor={button.current}
-          label="Language"
-          items={LANGUAGE_OPTIONS.map((option) => ({
+          label={t("language.title")}
+          items={options.map((option) => ({
             value: option.value ?? "",
             label: option.label,
             checked: option.value === setting,
@@ -92,6 +96,7 @@ export function YouScreen({
   onDeleteAccount: () => void;
   onSaveName: (name: string) => Promise<string | null>;
 }) {
+  const t = useT();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -117,25 +122,25 @@ export function YouScreen({
   if (!user) {
     return (
       <div className="you ui-root">
-        <LargeTitleHeader title="You" />
+        <LargeTitleHeader title={t("tab.you")} />
         <div className="account-gate">
           <span className="account-gate-icon" aria-hidden="true">
             <Icon name="user" size={28} />
           </span>
-          <h2>Sign in to Recipetor</h2>
-          <p>Save favorites, rate recipes and join classes.</p>
+          <h2>{t("you.gate.title")}</h2>
+          <p>{t("you.gate.message")}</p>
           <ButtonStack>
             <Button block onClick={onSignIn}>
-              Sign in
+              {t("account.signIn")}
             </Button>
             <Button kind="tinted" block onClick={onCreateAccount}>
-              Create account
+              {t("account.createAccount")}
             </Button>
           </ButtonStack>
           <Section>
-            <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+            <Row icon="share" title={t("share.setup.title")} chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
             <LanguageRow onChange={onLanguageChange} />
-            <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
+            <Row icon="lock" title={t("screen.privacy")} chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
           </Section>
         </div>
       </div>
@@ -144,7 +149,7 @@ export function YouScreen({
 
   return (
     <div className="you ui-root">
-      <LargeTitleHeader title="You" />
+      <LargeTitleHeader title={t("tab.you")} />
       <Section>
         <Row
           // Built like a class row (DESIGN.md 4.7, 4.10): a 44 rounded tile, so both rows are 68 tall.
@@ -154,7 +159,7 @@ export function YouScreen({
             </span>
           }
           headline
-          title={user.displayName || "Your account"}
+          title={user.displayName || t("pane.you.title")}
           subtitle={user.email}
           chevron
           onClick={openEdit}
@@ -163,36 +168,36 @@ export function YouScreen({
       <Section>
         <Row
           icon="bell"
-          title="Notifications"
+          title={t("screen.notifications")}
           selected={selected === "notifications"}
           trailing={unread > 0 ? <span className="you-badge">{unread > 9 ? "9+" : unread}</span> : undefined}
           chevron
           onClick={onOpenNotifications}
         />
-        <Row icon="clock" title="History" chevron selected={selected === "history"} onClick={onOpenHistory} />
-        <Row icon="share" title="Share to Recipetor" chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
+        <Row icon="clock" title={t("screen.history")} chevron selected={selected === "history"} onClick={onOpenHistory} />
+        <Row icon="share" title={t("share.setup.title")} chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
         <LanguageRow onChange={onLanguageChange} />
-        <Row icon="lock" title="Privacy" chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
+        <Row icon="lock" title={t("screen.privacy")} chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (
         // Admin pages open outside the app, so they never take over the Home Screen app (DESIGN.md 4.7).
-        <Section header="Admin">
-          <Row icon="activity" title="Telemetry" href="/telemetry" external />
-          <Row icon="workflow" title="App flow" href="/appflow.html" external />
+        <Section header={t("you.admin")}>
+          <Row icon="activity" title={t("you.telemetry")} href="/telemetry" external />
+          <Row icon="workflow" title={t("you.appFlow")} href="/appflow.html" external />
         </Section>
       )}
       <Section>
-        <Row title="Sign out" destructive onClick={onSignOut} />
+        <Row title={t("you.signOut")} destructive onClick={onSignOut} />
       </Section>
       <Section>
-        <Row title="Delete account" destructive onClick={() => setConfirmDelete(true)} />
+        <Row title={t("you.deleteAccount")} destructive onClick={() => setConfirmDelete(true)} />
       </Section>
 
       {editing && (
-        <Sheet title="Profile" detent="medium" grouped onClose={() => setEditing(false)} onConfirm={() => void saveName()} confirmLabel="Save" busy={busy}>
+        <Sheet title={t("you.profile.title")} detent="medium" grouped onClose={() => setEditing(false)} onConfirm={() => void saveName()} confirmLabel={t("common.save")} busy={busy}>
           <form onSubmit={(event) => void saveName(event)} noValidate>
-            <Section footer={error || "Shown to the families in your classes."} error={Boolean(error)}>
-              <TextRow label="Name" value={name} onChange={setName} autoComplete="name" placeholder="Your name" maxLength={80} enterKeyHint="done" />
+            <Section footer={error || t("you.profile.footer")} error={Boolean(error)}>
+              <TextRow label={t("you.profile.name")} value={name} onChange={setName} autoComplete="name" placeholder={t("you.profile.placeholder")} maxLength={80} enterKeyHint="done" />
             </Section>
           </form>
         </Sheet>
@@ -200,13 +205,13 @@ export function YouScreen({
 
       {confirmDelete && (
         <Alert
-          title="Delete your account?"
-          message="This permanently deletes your account, favorites and history. You can't undo this."
+          title={t("you.delete.title")}
+          message={t("you.delete.message")}
           onDismiss={() => setConfirmDelete(false)}
           actions={[
-            { label: "Cancel", kind: "gray", onClick: () => setConfirmDelete(false) },
+            { label: t("common.cancel"), kind: "gray", onClick: () => setConfirmDelete(false) },
             {
-              label: "Continue",
+              label: t("common.continue"),
               kind: "danger",
               onClick: () => {
                 setConfirmDelete(false);

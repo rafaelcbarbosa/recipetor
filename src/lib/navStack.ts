@@ -3,6 +3,7 @@
  * plus screens that live outside the tabs (/join, /privacy, shared /r links opened cold, 404).
  * No React or DOM here, so it can be tested with `node --test`.
  */
+import { t, type MessageKey } from "./i18n.ts";
 
 export type Route =
   | { name: "library" }
@@ -129,27 +130,27 @@ export function depth(state: NavState): number {
   return state.stacks[state.tab].length;
 }
 
-const SCREEN_TITLES: Readonly<Record<Route["name"], string>> = {
-  library: "Library",
-  discover: "Discover",
-  add: "Add",
-  classes: "Classes",
-  class: "Class",
-  classJoin: "Join",
-  classNew: "Create",
-  join: "Join",
-  public: "Recipe",
-  you: "You",
-  history: "History",
-  notifications: "Notifications",
-  shareSetup: "Share",
-  privacy: "Privacy",
-  notFound: "Back",
+const SCREEN_TITLES: Readonly<Record<Route["name"], MessageKey>> = {
+  library: "tab.library",
+  discover: "tab.discover",
+  add: "tab.add",
+  classes: "tab.classes",
+  class: "screen.class",
+  classJoin: "screen.classJoin",
+  classNew: "screen.classNew",
+  join: "screen.classJoin",
+  public: "screen.recipe",
+  you: "tab.you",
+  history: "screen.history",
+  notifications: "screen.notifications",
+  shareSetup: "screen.share",
+  privacy: "screen.privacy",
+  notFound: "nav.back",
 };
 
 /** The short name of a page, as the action bar's back button shows it ("‹ Library", DESIGN.md 3.16). */
 export function screenTitle(path: string): string {
-  return SCREEN_TITLES[parseRoute(path).name];
+  return t(SCREEN_TITLES[parseRoute(path).name]);
 }
 
 /** The name of the page "back" returns to. At a tab root (Library's recipe detail) it is that root. */

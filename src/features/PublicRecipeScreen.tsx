@@ -4,6 +4,8 @@ import type { Nutrition, Recipe } from "../lib/recipe";
 import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
 import { RecipeDetail } from "./RecipeDetail";
 import { OriginalVideosScreen } from "./OriginalVideosScreen";
+import { sharedByText } from "./DiscoverScreen";
+import { useT } from "../lib/i18n";
 
 /** The public recipe in the shape the shared recipe screen uses; never editable here. */
 function asRecipe(recipe: PublicRecipe): Recipe {
@@ -50,8 +52,9 @@ export function PublicRecipeScreen({
   onBack?: () => void;
   onNeedAuth: () => void;
   onOpenPrivacy: () => void;
-  onNotice?: (message: string) => void;
+  onNotice?: (message: string, error?: boolean) => void;
 }) {
+  const t = useT();
   const [recipe, setRecipe] = useState<PublicRecipe | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,10 +83,10 @@ export function PublicRecipeScreen({
     setRecipe({ ...recipe, isFavorite: next });
     try {
       await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
-      onNotice?.(next ? "Saved to your library." : "Removed from your library.");
+      onNotice?.(next ? t("public.saved") : t("public.removed"));
     } catch (err) {
       setRecipe({ ...recipe, isFavorite: !next });
-      onNotice?.(err instanceof Error ? err.message : "Couldn't update your library.");
+      onNotice?.(err instanceof Error ? err.message : t("public.saveFailed"), true);
     }
   }
 
@@ -94,7 +97,7 @@ export function PublicRecipeScreen({
       if (navigator.share) await navigator.share({ title: recipe.title, url });
       else {
         await navigator.clipboard.writeText(url);
-        onNotice?.("Link copied.");
+        onNotice?.(t("public.linkCopied"));
       }
     } catch {
       // The share sheet was dismissed.
@@ -104,13 +107,13 @@ export function PublicRecipeScreen({
   if (loading || failed || !recipe) {
     return (
       <div className="public-recipe ui-root">
-        <PushedNavBar title="Recipe" onBack={onBack} />
+        <PushedNavBar title={t("screen.recipe")} onBack={onBack} />
         {loading ? (
           <div className="public-recipe-loading">
             <SkeletonRows count={4} />
           </div>
         ) : (
-          <EmptyState icon="lock" title="This recipe isn't available" message="It may have been made private, or the link is wrong." />
+          <EmptyState icon="lock" title={t("public.unavailable.title")} message={t("public.unavailable.message")} />
         )}
       </div>
     );
@@ -121,12 +124,12 @@ export function PublicRecipeScreen({
   if (showPosts) return <OriginalVideosScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
   const credit = (
     <>
-      {recipe.sharedBy || "Shared by a Recipetor family"}
+      {sharedByText(recipe.sharedBy, t)}
       {recipe.sourceUrl && (
         <>
           {" · "}
           <a href={recipe.sourceUrl} target="_blank" rel="noreferrer noopener">
-            {recipe.sourceCredit ? `Source: ${recipe.sourceCredit}` : "Original post"}
+            {recipe.sourceCredit ? t("public.source", { credit: recipe.sourceCredit }) : t("public.originalPost")}
           </a>
         </>
       )}
@@ -159,18 +162,18 @@ export function PublicRecipeScreen({
           <>
             <p className="public-privacy">
               <button type="button" className="ui-btn text ui-press" onClick={onOpenPrivacy}>
-                <span>What gets shared publicly?</span>
+                <span>{t("public.privacyLink")}</span>
               </button>
             </p>
             {!recipe.isFavorite && (
-              <div className="public-banner ui-glass" role="complementary" aria-label="Save to Recipetor">
+              <div className="public-banner ui-glass" role="complementary" aria-label={t("public.banner.label")}>
                 <img src="/favicon.svg" alt="" width={36} height={36} />
                 <span className="public-banner-text">
                   <span className="public-banner-title">Recipetor</span>
-                  <span className="public-banner-sub">Save it to your library</span>
+                  <span className="public-banner-sub">{t("public.banner.sub")}</span>
                 </span>
                 <Button small onClick={() => void toggleFavorite()}>
-                  Save
+                  {t("discover.save")}
                 </Button>
               </div>
             )}

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { bindStatusFade } from "./statusFade";
+import { useT } from "../lib/i18n";
 
 /** Sets .is-scrolled once the page scrolls past `threshold` px (collapses the large title, DESIGN.md 3.2). */
 function useScrolledPast(threshold: number) {
@@ -102,7 +103,7 @@ export function LargeTitleBreadcrumb({
 }
 
 /** The name of the screen "back" returns to, for the action bar's back button (DESIGN.md 3.16). */
-export const BackLabelContext = createContext("Back");
+export const BackLabelContext = createContext("");
 
 /**
  * Wide layout (DESIGN.md 4.20): a screen opened from the list column has no back button, since the
@@ -124,15 +125,16 @@ export function ActionBar({
   backLabel?: string;
   children?: ReactNode;
 }) {
+  const t = useT();
   const parent = useContext(BackLabelContext);
   const hideBack = useContext(HideBackContext);
-  const label = backLabel ?? parent;
+  const label = backLabel ?? (parent || t("nav.back"));
   const showBack = Boolean(onBack) && !hideBack;
   if (!showBack && !children) return null;
   return (
-    <div className="ui-actionbar ui-glass" role="toolbar" aria-label="Actions">
+    <div className="ui-actionbar ui-glass" role="toolbar" aria-label={t("nav.actions")}>
       {showBack && (
-        <button type="button" className="ui-actionbar-back ui-press" aria-label={`Back to ${label}`} onClick={onBack}>
+        <button type="button" className="ui-actionbar-back ui-press" aria-label={t("nav.backTo", { label })} onClick={onBack}>
           <Icon name="chevron-left" size={24} />
           <span>{label}</span>
         </button>
@@ -220,8 +222,9 @@ export function TabBar({
   current: string;
   onSelect: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const t = useT();
   return (
-    <nav className="ui-tabbar ui-glass" aria-label="Tabs">
+    <nav className="ui-tabbar ui-glass" aria-label={t("nav.tabs")}>
       {tabs.map((tab) => {
         const on = tab.id === current;
         const badge = tab.badge ?? 0;
@@ -321,10 +324,11 @@ export function StatusBarFade({ afterScroll = 0 }: { afterScroll?: number }) {
  * With `overHero`, it turns light while a hero image is still under it.
  */
 export function BuildLabel({ commit, overHero = 0 }: { commit: string; overHero?: number }) {
+  const t = useT();
   const past = useScrolledPast(overHero);
   if (!commit) return null;
   return (
-    <span className={`ui-build-label${overHero > 0 && !past ? " is-on-media" : ""}`} title="Build commit">
+    <span className={`ui-build-label${overHero > 0 && !past ? " is-on-media" : ""}`} title={t("nav.buildCommit")}>
       {commit}
     </span>
   );

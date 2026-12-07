@@ -1,4 +1,15 @@
 import type { RecipeTranslation } from "./recipe";
+import { serverText, t } from "./i18n";
+
+/** An error from the API: the message in the reader's language, and the server's own text. */
+export class ApiError extends Error {
+  original: string;
+  constructor(original: string) {
+    super(serverText(original));
+    this.original = original;
+  }
+}
+
 export async function apiFetch<T = unknown>(
   path: string,
   options: RequestInit & { token?: string | null } = {},
@@ -22,8 +33,8 @@ export async function apiFetch<T = unknown>(
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
-        : "Something went wrong. Try again.";
-    throw new Error(message);
+        : t("common.somethingWrong");
+    throw new ApiError(message);
   }
   return body as T;
 }
@@ -52,8 +63,8 @@ export async function uploadImage(
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
-        : "Couldn't upload that photo.";
-    throw new Error(message);
+        : t("common.uploadFailed");
+    throw new ApiError(message);
   }
   return body;
 }

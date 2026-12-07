@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from 
 import { apiFetch, type ClassSummary } from "../lib/api";
 import { formatQuantity } from "../lib/recipe";
 import { Button, Icon, ProgressBar, Row, Section, Sheet, ToolbarButton, useModal } from "../ui";
+import { useT, type MessageKey } from "../lib/i18n";
+import { unitLabel } from "../lib/tags";
 
 type Visibility = "private" | "class" | "public";
 
-const VISIBILITY_OPTIONS: ReadonlyArray<readonly [Visibility, string, string]> = [
-  ["private", "Private", "Only you."],
-  ["class", "Class only", "Approved families in the classes you choose."],
-  ["public", "Public", "Anyone, including people without an account. Your child's name and class are never shown."],
+const VISIBILITY_OPTIONS: ReadonlyArray<readonly [Visibility, MessageKey, MessageKey]> = [
+  ["private", "visibility.private", "visibility.private.about"],
+  ["class", "visibility.class", "visibility.class.about"],
+  ["public", "visibility.public", "visibility.public.about"],
 ];
 
 /** Who can see a recipe: private, chosen classes, or public. */
@@ -27,6 +29,7 @@ export function VisibilitySheet({
   onClose: () => void;
   onSaved: (visibility: Visibility, classIds: string[]) => void;
 }) {
+  const t = useT();
   const [next, setNext] = useState(visibility);
   const [selected, setSelected] = useState<string[]>(classIds);
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
@@ -42,7 +45,7 @@ export function VisibilitySheet({
   async function save() {
     if (busy) return;
     if (next === "class" && selected.length === 0) {
-      setError("Choose at least one class.");
+      setError(t("visibility.error.noClass"));
       return;
     }
     setBusy(true);
@@ -56,24 +59,24 @@ export function VisibilitySheet({
       onSaved(next, next === "class" ? selected : []);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't change who can see it.");
+      setError(err instanceof Error ? err.message : t("visibility.error.failed"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title="Visibility" detent="large" grouped onClose={onClose} onConfirm={() => void save()} confirmLabel="Save" busy={busy}>
+    <Sheet title={t("visibility.title")} detent="large" grouped onClose={onClose} onConfirm={() => void save()} confirmLabel={t("common.save")} busy={busy}>
       <Section
-        header="Who can see this recipe?"
-        footer={error && next !== "class" ? error : "Only you can change this. Class admins can hide a post but can't publish your recipe."}
+        header={t("visibility.header")}
+        footer={error && next !== "class" ? error : t("visibility.footer")}
         error={Boolean(error) && next !== "class"}
       >
         {VISIBILITY_OPTIONS.map(([value, label, description]) => (
           <Row
             key={value}
-            title={label}
-            subtitle={description}
+            title={t(label)}
+            subtitle={t(description)}
             onClick={() => {
               setNext(value);
               setError("");
@@ -83,11 +86,11 @@ export function VisibilitySheet({
         ))}
       </Section>
       {next === "class" && (
-        <Section header="Classes" footer={error || undefined} error={Boolean(error)}>
+        <Section header={t("tab.classes")} footer={error || undefined} error={Boolean(error)}>
           {classes === null ? (
-            <Row title="Loading your classes…" />
+            <Row title={t("visibility.loadingClasses")} />
           ) : classes.length === 0 ? (
-            <Row title="Join a class first." />
+            <Row title={t("visibility.joinFirst")} />
           ) : (
             classes.map((item) => {
               const on = selected.includes(item.id);
@@ -158,6 +161,7 @@ export function CookModeOverlay({
   servings?: number;
   onClose: () => void;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
@@ -182,63 +186,62 @@ export function CookModeOverlay({
   });
 
   const onTouchStart = (event: ReactTouchEvent) => {
-    const t = event.touches[0];
-    touch.current = { x: t.clientX, y: t.clientY };
+    const point = event.touches[0];
+    touch.current = { x: point.clientX, y: point.clientY };
   };
   const onTouchEnd = (event: ReactTouchEvent) => {
     const start = touch.current;
     touch.current = null;
     if (!start) return;
-    const t = event.changedTouches[0];
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
+    const point = event.changedTouches[0];
+    const dx = point.clientX - start.x;
+    const dy = point.clientY - start.y;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
   };
 
   return (
-    <div ref={ref} className="cook-mode ui-root" role="dialog" aria-modal="true" aria-label={`Cook mode: ${title}`}>
+    <div ref={ref} className="cook-mode ui-root" role="dialog" aria-modal="true" aria-label={t("cook.label", { title })}>
       <div className="cook-mode-bar">
-        <ToolbarButton icon="x" label="Close cook mode" onClick={onClose} />
-        <h2 aria-live="polite">
-          Step {Math.min(step + 1, steps.length)} of {steps.length}
-        </h2>
-        <ToolbarButton icon="list" label="Ingredients" onClick={() => setShowIngredients(true)} />
+        <ToolbarButton icon="x" label={t("cook.close")} onClick={onClose} />
+        <h2 aria-live="polite">{t("cook.stepOf", { step: Math.min(step + 1, steps.length), total: steps.length })}</h2>
+        <ToolbarButton icon="list" label={t("recipe.ingredients")} onClick={() => setShowIngredients(true)} />
       </div>
 
       <div className="cook-mode-body" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <p className="cook-mode-title">{title}</p>
         <p className="cook-mode-step">{steps[step]}</p>
-        {stepJobs[step] && <p className="cook-mode-job">Kid job: {stepJobs[step]}</p>}
+        {stepJobs[step] && <p className="cook-mode-job">{t("recipe.kidJob", { job: stepJobs[step] })}</p>}
       </div>
 
       <div className="cook-mode-foot">
-        <ProgressBar value={steps.length ? ((step + 1) / steps.length) * 100 : 0} label="Steps done" />
+        <ProgressBar value={steps.length ? ((step + 1) / steps.length) * 100 : 0} label={t("cook.progress")} />
         <div className="cook-mode-buttons">
           <Button kind="gray" block disabled={step === 0} onClick={() => go(-1)}>
-            Back
+            {t("nav.back")}
           </Button>
           {step < last ? (
             <Button block onClick={() => go(1)}>
-              Next
+              {t("common.next")}
             </Button>
           ) : (
             <Button block onClick={onClose}>
-              Done
+              {t("common.done")}
             </Button>
           )}
         </div>
       </div>
 
       {showIngredients && (
-        <Sheet title="Ingredients" detent="medium" grouped onClose={() => setShowIngredients(false)}>
-          <Section footer={servings ? `For ${servings} ${servings === 1 ? "serving" : "servings"}. Tap to tick off.` : "Tap to tick off."}>
+        <Sheet title={t("recipe.ingredients")} detent="medium" grouped onClose={() => setShowIngredients(false)}>
+          <Section footer={servings ? t("cook.ingredients.footerServings", { count: servings }) : t("cook.ingredients.footer")}>
             {ingredients.map((item, index) => {
               const on = checked.has(index);
               const amount = item.amount != null ? formatQuantity(item.amount * scale) : "";
+              const unit = item.unit ? unitLabel(item.unit, item.amount != null ? item.amount * scale : null, t.language) : "";
               return (
                 <Row
                   key={index}
-                  title={<span className={on ? "cook-mode-done" : undefined}>{[amount, item.unit, item.name].filter(Boolean).join(" ")}</span>}
+                  title={<span className={on ? "cook-mode-done" : undefined}>{[amount, unit, item.name].filter(Boolean).join(" ")}</span>}
                   leading={<Icon name={on ? "check-circle" : "circle"} size={22} className={on ? "ui-check" : "cook-mode-tick"} />}
                   onClick={() =>
                     setChecked((current) => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, type ClassSummary } from "../lib/api";
 import { Alert, Button, ButtonStack, EmptyState, PushedNavBar, Row, Section, SkeletonRows, TextRow } from "../ui";
+import { useT } from "../lib/i18n";
 
 type Lookup = {
   id: string;
@@ -25,6 +26,7 @@ export function JoinScreen({
   onOpenClass: (classId: string) => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [membership, setMembership] = useState<{ status: string; role: string } | null>(null);
   const [names, setNames] = useState<string[]>([""]);
@@ -72,7 +74,7 @@ export function JoinScreen({
   async function join() {
     const children = names.map((name) => name.trim()).filter(Boolean);
     if (children.length === 0) {
-      setError("Enter your child's first name or nickname.");
+      setError(t("classForm.join.noName"));
       return;
     }
     setJoining(true);
@@ -91,7 +93,7 @@ export function JoinScreen({
       setResult({ pending: data.pending, class: data.class });
       if (!data.pending && data.class?.id) onOpenClass(data.class.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't join that class.");
+      setError(err instanceof Error ? err.message : t("classForm.join.failed"));
     } finally {
       setJoining(false);
     }
@@ -106,7 +108,7 @@ export function JoinScreen({
       setMembership(null);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't cancel that request.");
+      setError(err instanceof Error ? err.message : t("class.cancelRequest.failed"));
     }
   }
 
@@ -118,14 +120,14 @@ export function JoinScreen({
       </div>
     );
   } else if (!lookup) {
-    body = <EmptyState icon="users" title="That code doesn’t work" message={error || "Ask your child's teacher for a new link or code."} />;
+    body = <EmptyState icon="users" title={t("join.badCode.title")} message={error || t("join.badCode.message")} />;
   } else if (membership?.status === "approved") {
     body = (
       <EmptyState
         icon="check-circle"
         title={lookup.name}
-        message="You're already in this class."
-        actions={<Button onClick={() => onOpenClass(lookup.id)}>Open class</Button>}
+        message={t("join.already")}
+        actions={<Button onClick={() => onOpenClass(lookup.id)}>{t("join.openClass")}</Button>}
       />
     );
   } else if (result?.pending || membership?.status === "pending") {
@@ -134,61 +136,61 @@ export function JoinScreen({
       <>
         <EmptyState
           icon="clock"
-          title="Waiting for approval"
-          message={`The admin of ${lookup.name} will let you in soon. You'll get an email when you're approved.`}
+          title={t("classes.waitingApproval")}
+          message={t("join.pending.message", { name: lookup.name })}
           actions={
             <>
               <Button kind="gray" onClick={refresh}>
-                Check again
+                {t("class.pending.check")}
               </Button>
               <Button kind="text" destructive onClick={() => setConfirmCancel(true)}>
-                Cancel request
+                {t("class.cancelRequest.action")}
               </Button>
             </>
           }
         />
         {(parentName.trim() || children.length > 0) && (
-          <Section header="Your request" footer={error || undefined} error={Boolean(error)}>
-            {parentName.trim() && <Row title="Your name" trailing={parentName.trim()} />}
-            {children.length > 0 && <Row title={children.length === 1 ? "Child" : "Children"} trailing={children.join(", ")} />}
+          <Section header={t("class.pending.request")} footer={error || undefined} error={Boolean(error)}>
+            {parentName.trim() && <Row title={t("join.yourName")} trailing={parentName.trim()} />}
+            {children.length > 0 && <Row title={t("class.pending.children", { count: children.length })} trailing={children.join(", ")} />}
           </Section>
         )}
       </>
     );
   } else if (!lookup.accepting) {
-    body = <EmptyState icon="lock" title="This class isn't taking new families" message="The admin may have paused joining or archived the class." />;
+    body = <EmptyState icon="lock" title={t("join.closed.title")} message={t("join.closed.message")} />;
   } else {
     body = (
       <>
         <div className="join-card">
           <h2>{lookup.name}</h2>
-          <p>You've been invited to join</p>
+          <p>{t("join.invited")}</p>
           {lookup.description && <p className="join-description">{lookup.description}</p>}
-          <p className="join-mode">{lookup.joinMode === "open" ? "Anyone with this code can join." : "A class admin reviews each request."}</p>
+          <p className="join-mode">{lookup.joinMode === "open" ? t("join.mode.open") : t("join.mode.approve")}</p>
         </div>
         {!token ? (
           <div className="join-actions">
             <ButtonStack>
               <Button block onClick={onNeedAuth}>
-                Sign in to join
+                {t("join.signIn")}
               </Button>
               <Button kind="tinted" block onClick={onNeedAuth}>
-                Create account
+                {t("account.createAccount")}
               </Button>
             </ButtonStack>
-            <p className="join-note">Parents hold the account. Your child's name is only visible to this class.</p>
+            <p className="join-note">{t("join.note")}</p>
           </div>
         ) : (
           <>
-            <Section header="Who is joining?" footer={error || "Only this class sees your child's name. It never appears on public pages."} error={Boolean(error)}>
-              <TextRow label="Your name" value={parentName} onChange={setParentName} placeholder="e.g. Alex" maxLength={80} autoComplete="name" enterKeyHint="next" />
+            <Section header={t("join.who")} footer={error || t("join.who.footer")} error={Boolean(error)}>
+              <TextRow label={t("join.yourName")} value={parentName} onChange={setParentName} placeholder={t("join.yourName.placeholder")} maxLength={80} autoComplete="name" enterKeyHint="next" />
               {names.map((name, index) => (
                 <TextRow
                   key={index}
-                  label={`Child ${index + 1}`}
+                  label={t("join.childN", { n: index + 1 })}
                   value={name}
                   onChange={(value) => setNames((current) => current.map((item, i) => (i === index ? value : item)))}
-                  placeholder="e.g. Mia"
+                  placeholder={t("join.child.placeholder")}
                   maxLength={60}
                   autoComplete="off"
                   enterKeyHint="next"
@@ -199,7 +201,7 @@ export function JoinScreen({
                 <li className="ui-row-item">
                   <div className="ui-row">
                     <Button kind="text" icon="plus" onClick={() => setNames((current) => [...current, ""])}>
-                      Add another child
+                      {t("classForm.join.addChild")}
                     </Button>
                   </div>
                 </li>
@@ -207,7 +209,7 @@ export function JoinScreen({
             </Section>
             <div className="join-actions">
               <Button block busy={joining} onClick={() => void join()}>
-                {lookup.joinMode === "open" ? "Join class" : "Request to join"}
+                {lookup.joinMode === "open" ? t("join.submit.open") : t("join.submit.approve")}
               </Button>
             </div>
           </>
@@ -218,17 +220,17 @@ export function JoinScreen({
 
   return (
     <div className="join ui-root">
-      <PushedNavBar title="Join a Class" onBack={onBack} />
+      <PushedNavBar title={t("join.title")} onBack={onBack} />
       {body}
       {confirmCancel && (
         <Alert
-          title="Cancel your request?"
-          message="You can ask to join again later with the same code."
+          title={t("class.cancelRequest.title")}
+          message={t("class.cancelRequest.message")}
           onDismiss={() => setConfirmCancel(false)}
           actions={[
-            { label: "Keep it", kind: "gray", onClick: () => setConfirmCancel(false) },
+            { label: t("class.cancelRequest.keep"), kind: "gray", onClick: () => setConfirmCancel(false) },
             {
-              label: "Cancel request",
+              label: t("class.cancelRequest.action"),
               kind: "danger",
               onClick: () => {
                 setConfirmCancel(false);

@@ -10,6 +10,8 @@ import {
   type RecipeFormValues,
 } from "../lib/recipeForm";
 import { UNIT_GROUPS } from "../units";
+import { useT } from "../lib/i18n";
+import { allergenLabel, mealLabel, unitLabel } from "../lib/tags";
 
 export const RECIPE_CATEGORIES = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack", "Other"];
 
@@ -38,6 +40,7 @@ export function RecipeFormSheet({
   onSave: (payload: RecipeFormPayload, image: RecipeImageChange) => Promise<string | null>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<RecipeFormErrors>({});
   const [submitError, setSubmitError] = useState("");
@@ -102,7 +105,7 @@ export function RecipeFormSheet({
       return;
     }
     if (values.links.includes(parsed.url)) {
-      setLinkError("That link is already attached.");
+      setLinkError(t("form.link.duplicate"));
       return;
     }
     setLinkError("");
@@ -115,12 +118,12 @@ export function RecipeFormSheet({
   return (
     <>
       <Sheet
-        title={mode === "manual" ? "New Recipe" : "Edit Recipe"}
+        title={mode === "manual" ? t("form.title.manual") : t("form.title.edit")}
         detent="large"
         grouped
         onClose={requestClose}
         onConfirm={() => void submit()}
-        confirmLabel="Save"
+        confirmLabel={t("common.save")}
         busy={saving}
       >
         <div className="recipe-form">
@@ -131,7 +134,7 @@ export function RecipeFormSheet({
           )}
 
           {mode === "manual" && source && (
-            <Section header="Source" footer="The link will be attached, so future submissions open this recipe.">
+            <Section header={t("form.source")} footer={t("form.source.footer")}>
               <Row
                 leading={<Thumb src={source.thumbnailUrl} size={56} />}
                 title={
@@ -143,37 +146,38 @@ export function RecipeFormSheet({
             </Section>
           )}
 
-          <Section header="Details" footer={errors.details} error={Boolean(errors.details)}>
+          <Section header={t("form.details")} footer={errors.details} error={Boolean(errors.details)}>
             <TextRow
-              label="Title"
+              label={t("form.titleField")}
               value={values.title}
               onChange={(value) => set("title", value)}
-              placeholder="Required"
+              placeholder={t("common.required")}
               maxLength={150}
               enterKeyHint="next"
               error={Boolean(errors.details) && !values.title.trim()}
             />
             <PickerRow
-              label="Category"
+              label={t("form.category")}
               value={values.category}
               options={RECIPE_CATEGORIES}
+              format={(category) => mealLabel(category, t.language)}
               onChange={(value) => set("category", value)}
             />
             <TextRow
-              label="Cuisine"
+              label={t("library.filter.cuisine")}
               value={values.cuisine}
               onChange={(value) => set("cuisine", value)}
-              placeholder="e.g. Italian"
+              placeholder={t("form.cuisinePlaceholder")}
               maxLength={50}
               enterKeyHint="next"
             />
             <Row
-              title="Servings"
+              title={t("form.servings")}
               trailing={
                 <>
                   <span>{values.servings ?? "–"}</span>
                   <Stepper
-                    label="servings"
+                    label={t("recipe.servingsLabel")}
                     value={values.servings ?? 0}
                     min={0}
                     max={1000}
@@ -183,34 +187,34 @@ export function RecipeFormSheet({
               }
             />
             <TextRow
-              label="Prep time"
+              label={t("form.prep")}
               value={values.prep}
               onChange={(value) => set("prep", value.replace(/[^\d]/g, ""))}
-              placeholder="Optional"
+              placeholder={t("common.optional")}
               inputMode="numeric"
               enterKeyHint="next"
               suffix="min"
-              error={Boolean(errors.details) && /Prep/.test(errors.details ?? "")}
+              error={errors.details === t("form.error.prep")}
             />
           </Section>
 
-          <Section header="Description">
+          <Section header={t("form.description")}>
             <MultilineRow
-              label="Description"
+              label={t("form.description")}
               value={values.description}
               onChange={(value) => set("description", value)}
-              placeholder="Optional"
+              placeholder={t("common.optional")}
               maxLength={500}
             />
           </Section>
 
           {mode === "edit" && (
-            <Section header="Photo">
+            <Section header={t("form.photo")}>
               <li className="ui-row-item">
                 <div className="ui-row recipe-form-photo">
                   <Thumb src={shownImage} size={60} />
                   <label className="ui-btn ui-press text">
-                    <span>Choose photo</span>
+                    <span>{t("form.photo.choose")}</span>
                     <input type="file" accept="image/*" className="ui-sr" onChange={onImagePicked} />
                   </label>
                   {shownImage && (
@@ -223,7 +227,7 @@ export function RecipeFormSheet({
                         setImageRemoved(true);
                       }}
                     >
-                      Remove
+                      {t("common.remove")}
                     </Button>
                   )}
                 </div>
@@ -232,30 +236,30 @@ export function RecipeFormSheet({
           )}
 
           {mode === "manual" && (
-            <Section header="Ingredients" footer={errors.ingredients} error={Boolean(errors.ingredients)}>
+            <Section header={t("recipe.ingredients")} footer={errors.ingredients} error={Boolean(errors.ingredients)}>
               {values.ingredients.map((item, index) => (
                 <li className="ui-row-item" key={index}>
                   <div className="ui-field-row recipe-form-ingredient">
                     <input
                       className="recipe-form-amount"
-                      aria-label={`Ingredient ${index + 1} amount`}
+                      aria-label={t("form.ingredient.amount", { n: index + 1 })}
                       inputMode="decimal"
-                      placeholder="Qty"
+                      placeholder={t("form.ingredient.qty")}
                       value={item.amount}
                       onChange={(event) => setIngredient(index, { amount: event.target.value })}
                     />
                     <select
                       className="recipe-form-unit"
-                      aria-label={`Ingredient ${index + 1} unit`}
+                      aria-label={t("form.ingredient.unit", { n: index + 1 })}
                       value={item.unit}
                       onChange={(event) => setIngredient(index, { unit: event.target.value })}
                     >
                       <option value="">–</option>
                       {UNIT_GROUPS.map((group) => (
-                        <optgroup key={group.label} label={group.label}>
+                        <optgroup key={group.label} label={t(`unitGroup.${group.label.toLowerCase() as "weight" | "volume" | "count"}`)}>
                           {group.units.map((unit) => (
                             <option key={unit} value={unit}>
-                              {unit}
+                              {unitLabel(unit, null, t.language)}
                             </option>
                           ))}
                         </optgroup>
@@ -263,8 +267,8 @@ export function RecipeFormSheet({
                     </select>
                     <input
                       className="recipe-form-name"
-                      aria-label={`Ingredient ${index + 1} name`}
-                      placeholder="Ingredient"
+                      aria-label={t("form.ingredient.name", { n: index + 1 })}
+                      placeholder={t("form.ingredient.placeholder")}
                       maxLength={250}
                       enterKeyHint="next"
                       value={item.name}
@@ -273,7 +277,7 @@ export function RecipeFormSheet({
                     <button
                       type="button"
                       className="recipe-form-icon ui-press"
-                      aria-label={`Calories for ingredient ${index + 1}`}
+                      aria-label={t("form.ingredient.caloriesFor", { n: index + 1 })}
                       aria-expanded={kcalOpen.has(index)}
                       onClick={() =>
                         setKcalOpen((current) => {
@@ -289,7 +293,7 @@ export function RecipeFormSheet({
                     <button
                       type="button"
                       className="recipe-form-icon is-remove ui-press"
-                      aria-label={`Remove ingredient ${index + 1}`}
+                      aria-label={t("form.ingredient.remove", { n: index + 1 })}
                       disabled={values.ingredients.length <= 1}
                       onClick={() => set("ingredients", values.ingredients.filter((_, i) => i !== index))}
                     >
@@ -299,9 +303,9 @@ export function RecipeFormSheet({
                   {kcalOpen.has(index) && (
                     <div className="ui-field-row recipe-form-kcal">
                       <input
-                        aria-label={`Ingredient ${index + 1} calories`}
+                        aria-label={t("form.ingredient.calories", { n: index + 1 })}
                         inputMode="decimal"
-                        placeholder="Calories (optional)"
+                        placeholder={t("form.ingredient.caloriesPlaceholder")}
                         value={item.kcal}
                         onChange={(event) => setIngredient(index, { kcal: event.target.value })}
                       />
@@ -313,28 +317,28 @@ export function RecipeFormSheet({
               <li className="ui-row-item">
                 <div className="ui-row">
                   <Button kind="text" icon="plus" onClick={() => set("ingredients", [...values.ingredients, emptyIngredient()])}>
-                    Add ingredient
+                    {t("form.ingredient.add")}
                   </Button>
                 </div>
               </li>
             </Section>
           )}
 
-          <Section header="Steps" footer={errors.steps ?? "One step per line."} error={Boolean(errors.steps)}>
+          <Section header={t("recipe.steps")} footer={errors.steps ?? t("form.steps.footer")} error={Boolean(errors.steps)}>
             <MultilineRow
-              label="Steps"
+              label={t("recipe.steps")}
               value={values.steps}
               onChange={(value) => set("steps", value)}
-              placeholder="One step per line"
+              placeholder={t("form.steps.placeholder")}
               minHeight={132}
             />
           </Section>
 
           {mode === "edit" && (
             <>
-              <Section header="Allergens" footer="Shown on the recipe and used by the Allergens filter.">
+              <Section header={t("library.filter.allergens")} footer={t("form.allergens.footer")}>
                 <li className="ui-row-item">
-                  <div className="ui-row recipe-form-tags" role="group" aria-label="Allergens">
+                  <div className="ui-row recipe-form-tags" role="group" aria-label={t("library.filter.allergens")}>
                     {allergenChoices.map((tag) => {
                       const on = values.allergens.includes(tag);
                       return (
@@ -348,7 +352,7 @@ export function RecipeFormSheet({
                           }
                         >
                           {on && <Icon name="check" size={13} />}
-                          {tag}
+                          {allergenLabel(tag, t.language)}
                         </button>
                       );
                     })}
@@ -356,18 +360,18 @@ export function RecipeFormSheet({
                 </li>
               </Section>
 
-              <Section header="Kid jobs" footer="Optional. One per step, in the same order.">
+              <Section header={t("form.kidJobs")} footer={t("form.kidJobs.footer")}>
                 <MultilineRow
-                  label="Kid jobs"
+                  label={t("form.kidJobs")}
                   value={values.stepJobs}
                   onChange={(value) => set("stepJobs", value)}
-                  placeholder={"Stir the sauce\nSprinkle the cheese"}
+                  placeholder={t("form.kidJobs.placeholder")}
                 />
               </Section>
 
               <Section
-                header="Original videos"
-                footer={linkError || "Future submissions of these links open this recipe."}
+                header={t("videos.title")}
+                footer={linkError || t("form.links.footer")}
                 error={Boolean(linkError)}
               >
                 {values.links.map((link) => (
@@ -379,7 +383,7 @@ export function RecipeFormSheet({
                       <button
                         type="button"
                         className="recipe-form-icon is-remove ui-press"
-                        aria-label={`Remove ${link}`}
+                        aria-label={t("form.links.remove", { link })}
                         onClick={() => set("links", values.links.filter((item) => item !== link))}
                       >
                         <Icon name="minus-circle" size={22} />
@@ -392,8 +396,8 @@ export function RecipeFormSheet({
                     <input
                       type="url"
                       inputMode="url"
-                      aria-label="Add a link"
-                      placeholder="Add a link"
+                      aria-label={t("form.links.add")}
+                      placeholder={t("form.links.add")}
                       enterKeyHint="done"
                       value={newLink}
                       onChange={(event) => {
@@ -408,7 +412,7 @@ export function RecipeFormSheet({
                       }}
                     />
                     <Button kind="text" main onClick={addLink}>
-                      Add
+                      {t("ingredient.add")}
                     </Button>
                   </div>
                 </li>
@@ -420,12 +424,12 @@ export function RecipeFormSheet({
 
       {confirmDiscard && (
         <Alert
-          title="Discard changes?"
-          message="Your edits to this recipe will be lost."
+          title={t("form.discard.title")}
+          message={t("form.discard.message")}
           onDismiss={() => setConfirmDiscard(false)}
           actions={[
-            { label: "Keep editing", kind: "gray", onClick: () => setConfirmDiscard(false) },
-            { label: "Discard", kind: "danger", onClick: onClose },
+            { label: t("form.discard.keep"), kind: "gray", onClick: () => setConfirmDiscard(false) },
+            { label: t("form.discard.action"), kind: "danger", onClick: onClose },
           ]}
         />
       )}

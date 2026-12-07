@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
-import { localizeRecipe, useReaderLanguage } from "../lib/language";
+import { localizeRecipe } from "../lib/language";
+import { useT } from "../lib/i18n";
+import { addedByName, recipeSubtitle } from "../lib/recipe";
 import { Button, EmptyState, Icon, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows } from "../ui";
 
 type PublicSummary = Pick<
@@ -23,7 +25,13 @@ type PublicSummary = Pick<
 >;
 
 const meta = (recipe: PublicSummary) =>
-  [recipe.cuisine, recipe.mealTypes?.[0], recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null].filter(Boolean).join(" · ");
+  recipe.cuisine || recipe.mealTypes?.length || recipe.prepTimeMinutes ? recipeSubtitle({ ...recipe, category: "Other" }) : "";
+
+/** The server sends "Shared by Ana" / "Shared by a Recipetor family". */
+export function sharedByText(sharedBy: string | null | undefined, t: ReturnType<typeof useT>) {
+  const name = sharedBy?.replace(/^Shared by /, "").trim();
+  return t("discover.sharedBy", { name: name ? addedByName(name) : t("recipe.addedBy.family") });
+}
 
 /** Discover (DESIGN.md 4.9): public recipes from other families. Tapping one opens its read-only page. */
 export function DiscoverScreen({
@@ -39,7 +47,8 @@ export function DiscoverScreen({
   onBack?: () => void;
   onNeedAuth: () => void;
 }) {
-  const reader = useReaderLanguage();
+  const t = useT();
+  const reader = t.language;
   const [query, setQuery] = useState("");
   const [recipes, setRecipes] = useState<PublicSummary[] | null>(null);
   const [page, setPage] = useState(1);
@@ -60,7 +69,7 @@ export function DiscoverScreen({
       setPage(nextPage);
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load Discover.");
+      setError(err instanceof Error ? err.message : t("discover.loadFailed"));
       setRecipes((current) => current ?? []);
     } finally {
       setLoadingMore(false);
@@ -85,7 +94,7 @@ export function DiscoverScreen({
       await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
     } catch (err) {
       setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: !next } : item)) ?? null);
-      setError(err instanceof Error ? err.message : "Couldn't save that recipe.");
+      setError(err instanceof Error ? err.message : t("discover.saveFailed"));
     } finally {
       setSaving(null);
     }
@@ -96,16 +105,19 @@ export function DiscoverScreen({
 
   return (
     <div className="discover ui-root">
-      <LargeTitleHeader title="Discover" />
+      <LargeTitleHeader title={t("tab.discover")} />
       <PullToRefresh onRefresh={() => load(1, false)} />
-      <SearchField value={query} onChange={setQuery} placeholder="Search shared recipes" label="Search shared recipes" />
+      <SearchField value={query} onChange={setQuery} placeholder={t("discover.search")} label={t("discover.search")} />
 
       {!token && (
         <p className="discover-note">
-          <button type="button" className="ui-btn text ui-press" onClick={onNeedAuth}>
-            <span>Sign in</span>
-          </button>{" "}
-          to save recipes and report anything that looks wrong.
+          {t.parts("discover.signInNote", {
+            signIn: (
+              <button key="sign-in" type="button" className="ui-btn text ui-press" onClick={onNeedAuth}>
+                <span>{t("account.signIn")}</span>
+              </button>
+            ),
+          })}
         </p>
       )}
       {error && <p className="ui-section-footer is-error discover-error" role="alert">{error}</p>}
@@ -117,15 +129,15 @@ export function DiscoverScreen({
       ) : recipes.length === 0 ? (
         <EmptyState
           icon="compass"
-          title={searching ? `No results for “${query.trim()}”` : "Nothing here yet"}
-          message={searching ? "Try another word." : "When families share a recipe publicly, it appears here."}
+          title={searching ? t("library.noResultsFor", { query: query.trim() }) : t("history.empty.title")}
+          message={searching ? t("discover.noResults.message") : t("discover.empty.message")}
         />
       ) : (
         <>
           {featured.length > 0 && (
             <section className="discover-featured" aria-labelledby="discover-featured-title">
               <h2 id="discover-featured-title" className="ui-section-header">
-                From other families
+                {t("queue.card.others")}
               </h2>
               <div className="discover-carousel">
                 {featured.map((recipe) => (
@@ -134,27 +146,27 @@ export function DiscoverScreen({
                       {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
                     </span>
                     <span className="discover-card-title">{localizeRecipe(recipe, reader).recipe.title}</span>
-                    <span className="discover-card-credit">{recipe.sharedBy || "Shared by a Recipetor family"}</span>
+                    <span className="discover-card-credit">{sharedByText(recipe.sharedBy, t)}</span>
                   </button>
                 ))}
               </div>
             </section>
           )}
 
-          <Section header={searching ? "Results" : "New"}>
+          <Section header={searching ? t("discover.results") : t("discover.new")}>
             {recipes.map((recipe) => (
               <RecipeRow
                 key={recipe.id}
                 selected={recipe.id === selectedId}
                 title={localizeRecipe(recipe, reader).recipe.title}
                 imageUrl={recipe.imageUrl}
-                meta={meta(recipe) || recipe.sharedBy}
+                meta={meta(recipe) || sharedByText(recipe.sharedBy, t)}
                 rating={recipe.ratingAvg}
                 ratingCount={recipe.ratingCount}
                 onOpen={() => onOpenRecipe(recipe.id)}
                 trailing={
                   <Button kind={recipe.isFavorite ? "gray" : "tinted"} small busy={saving === recipe.id} onClick={() => void toggleSave(recipe)}>
-                    {recipe.isFavorite ? "Saved" : "Save"}
+                    {recipe.isFavorite ? t("discover.saved") : t("discover.save")}
                   </Button>
                 }
               />
@@ -164,7 +176,7 @@ export function DiscoverScreen({
           {hasMore && (
             <div className="discover-more">
               <Button kind="gray" block busy={loadingMore} onClick={() => void load(page + 1, true)}>
-                Load more
+                {t("discover.loadMore")}
               </Button>
             </div>
           )}

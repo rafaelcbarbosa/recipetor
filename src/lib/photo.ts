@@ -1,7 +1,9 @@
+import { t } from "./i18n";
+
 export async function compressPhoto(file: File, maxDimension = 1600, quality = 0.82): Promise<Blob> {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) {
-    if (file.size > 6 * 1024 * 1024) throw new Error("That photo is too large. Try another one.");
+    if (file.size > 6 * 1024 * 1024) throw new Error(t("photo.tooLarge"));
     return file;
   }
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));

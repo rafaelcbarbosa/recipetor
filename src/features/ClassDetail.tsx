@@ -10,6 +10,9 @@ import {
   type JoinRequest,
 } from "../lib/api";
 import { compressPhoto } from "../lib/photo";
+import { formatDate, useT, type Translate } from "../lib/i18n";
+import { formatQuantity } from "../lib/recipe";
+import { allergenLabel, unitLabel } from "../lib/tags";
 import {
   Button,
   ButtonStack,
@@ -52,6 +55,18 @@ type Tab = "cook-alongs" | "gallery" | "families";
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
+/** A Cook-Along's due date ("2026-12-12") as "Fri, Dec 12" / "sex., 12 de dez.". */
+function dueDateLabel(date: string) {
+  const parsed = new Date(`${date}T12:00:00`);
+  return Number.isNaN(parsed.getTime()) ? date : formatDate(parsed, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** "Open · due Fri, Dec 12" / "Aberto · até sex., 12 de dez." */
+function cookAlongStatus(t: Translate, item: Pick<CookAlong, "status" | "dueDate">) {
+  const status = item.status === "open" ? t("cookAlong.open") : t("cookAlong.closed");
+  return item.dueDate ? t("cookAlong.statusDue", { status, date: dueDateLabel(item.dueDate) }) : status;
+}
+
 /** Class detail (DESIGN.md 4.11), pushed from Classes. */
 export function ClassDetailScreen({
   classId,
@@ -66,6 +81,7 @@ export function ClassDetailScreen({
   onOpenRecipe: (recipeId: string) => void;
   onOpenLibrary: () => void;
 }) {
+  const t = useT();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -89,7 +105,7 @@ export function ClassDetailScreen({
       setDetail(data);
       setError("");
     } catch (err) {
-      setError(errorText(err, "Couldn't open that class."));
+      setError(errorText(err, t("class.error.open")));
     } finally {
       setLoading(false);
     }
@@ -119,9 +135,9 @@ export function ClassDetailScreen({
         }
       }
     } catch (err) {
-      setError(errorText(err, "Couldn't load that."));
+      setError(errorText(err, t("class.error.load")));
     }
-  }, [classId, detail, isAdmin, tab, token]);
+  }, [classId, detail, isAdmin, tab, token, t]);
 
   useEffect(() => {
     void loadTab();
@@ -134,10 +150,10 @@ export function ClassDetailScreen({
 
   async function cancelRequest() {
     const { ok } = await confirmAlert({
-      title: "Cancel your request?",
-      message: "You can ask to join again later with the same code.",
-      confirmLabel: "Cancel request",
-      cancelLabel: "Keep it",
+      title: t("class.cancelRequest.title"),
+      message: t("class.cancelRequest.message"),
+      confirmLabel: t("class.cancelRequest.action"),
+      cancelLabel: t("class.cancelRequest.keep"),
       destructive: true,
     });
     if (!ok) return;
@@ -145,15 +161,15 @@ export function ClassDetailScreen({
       await apiFetch(`/api/classes/${classId}/cancel-request`, { method: "POST", token });
       onBack();
     } catch (err) {
-      setError(errorText(err, "Couldn't cancel that request."));
+      setError(errorText(err, t("class.cancelRequest.failed")));
     }
   }
 
   async function leave() {
     const { ok } = await confirmAlert({
-      title: "Leave this class?",
-      message: "Your child's posts will be hidden from the class.",
-      confirmLabel: "Leave",
+      title: t("class.leave.title"),
+      message: t("class.leave.message"),
+      confirmLabel: t("class.leave.action"),
       destructive: true,
     });
     if (!ok) return;
@@ -161,7 +177,7 @@ export function ClassDetailScreen({
       await apiFetch(`/api/classes/${classId}/leave`, { method: "POST", token });
       onBack();
     } catch (err) {
-      setError(errorText(err, "Couldn't leave the class."));
+      setError(errorText(err, t("class.leave.failed")));
     }
   }
 
@@ -169,7 +185,7 @@ export function ClassDetailScreen({
     const link = current.joinLink ?? (current.joinCode ? `${window.location.origin}/join/${current.joinCode}` : "");
     if (!link) return;
     try {
-      if (navigator.share) await navigator.share({ title: current.name, text: `Join ${current.name} on Recipetor`, url: link });
+      if (navigator.share) await navigator.share({ title: current.name, text: t("class.shareCode.text", { name: current.name }), url: link });
       else await navigator.clipboard.writeText(link);
     } catch {
       // Share sheet dismissed.
@@ -179,13 +195,13 @@ export function ClassDetailScreen({
   if (loading || !detail?.class) {
     return (
       <div className="class-detail ui-root">
-        <PushedNavBar title="Class" onBack={onBack} />
+        <PushedNavBar title={t("screen.class")} onBack={onBack} />
         {loading ? (
           <div className="class-loading">
             <SkeletonRows count={3} />
           </div>
         ) : (
-          <EmptyState icon="users" title="This class isn't available" message={error || "You may have left it, or the link is wrong."} />
+          <EmptyState icon="users" title={t("class.unavailable.title")} message={error || t("class.unavailable.message")} />
         )}
       </div>
     );
@@ -200,22 +216,22 @@ export function ClassDetailScreen({
         <PushedNavBar title={current.name} onBack={onBack} />
         <EmptyState
           icon="clock"
-          title="Waiting for approval"
-          message="The class admin will let you in soon. You'll get an email when you're approved."
+          title={t("classes.waitingApproval")}
+          message={t("class.pending.message")}
           actions={
             <>
               <Button kind="gray" onClick={() => void load()}>
-                Check again
+                {t("class.pending.check")}
               </Button>
               <Button kind="text" destructive onClick={() => void cancelRequest()}>
-                Cancel request
+                {t("class.cancelRequest.action")}
               </Button>
             </>
           }
         />
         {children.length > 0 && (
-          <Section header="Your request" footer={error || undefined} error={Boolean(error)}>
-            <Row title={children.length === 1 ? "Child" : "Children"} trailing={children.map((child) => child.displayName).join(", ")} />
+          <Section header={t("class.pending.request")} footer={error || undefined} error={Boolean(error)}>
+            <Row title={t("class.pending.children", { count: children.length })} trailing={children.map((child) => child.displayName).join(", ")} />
           </Section>
         )}
       </div>
@@ -224,9 +240,9 @@ export function ClassDetailScreen({
 
   const canShareCode = Boolean(current.joinLink || current.joinCode);
   const menuItems = [
-    { value: "cookbook", label: "Class cookbook" },
-    { value: "library", label: "Your recipes" },
-    { value: "leave", label: "Leave class", destructive: true, groupStart: true },
+    { value: "cookbook", label: t("class.cookbook") },
+    { value: "library", label: t("class.menu.library") },
+    { value: "leave", label: t("class.menu.leave"), destructive: true, groupStart: true },
   ];
 
   return (
@@ -236,10 +252,10 @@ export function ClassDetailScreen({
         onBack={onBack}
         trailing={
           <>
-            {canShareCode && <ActionButton icon="share" label="Share code" onClick={() => void shareCode(current)} />}
-            {isAdmin && <ActionButton icon="settings" label="Class settings" onClick={() => setShowSettings(true)} />}
+            {canShareCode && <ActionButton icon="share" label={t("class.shareCode")} onClick={() => void shareCode(current)} />}
+            {isAdmin && <ActionButton icon="settings" label={t("class.settings")} onClick={() => setShowSettings(true)} />}
             <span ref={moreRef} className="ui-menu-anchor">
-              <ActionButton icon="ellipsis" label="More" onClick={() => setMenuOpen((open) => !open)} />
+              <ActionButton icon="ellipsis" label={t("common.more")} onClick={() => setMenuOpen((open) => !open)} />
             </span>
           </>
         }
@@ -247,7 +263,7 @@ export function ClassDetailScreen({
       {menuOpen && moreRef.current && (
         <Menu
           anchor={moreRef.current}
-          label="Class"
+          label={t("screen.class")}
           items={menuItems}
           onSelect={(value) => {
             setMenuOpen(false);
@@ -261,20 +277,24 @@ export function ClassDetailScreen({
 
       <div className="class-tabs">
         <Segmented
-          label="Class sections"
+          label={t("class.sections")}
           role="tablist"
+          fit={t.language === "pt-BR"}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "cook-alongs", label: "Cook-Alongs" },
-            { value: "gallery", label: "Gallery" },
-            { value: "families", label: isAdmin && current.pendingApprovals > 0 ? `Families (${current.pendingApprovals})` : "Families" },
+            { value: "cook-alongs", label: t("class.tab.cookAlongs") },
+            { value: "gallery", label: t("class.tab.gallery") },
+            {
+              value: "families",
+              label: isAdmin && current.pendingApprovals > 0 ? t("class.tab.familiesCount", { count: current.pendingApprovals }) : t("class.tab.families"),
+            },
           ]}
         />
       </div>
       <p className="class-subtitle">
-        {current.memberCount} {current.memberCount === 1 ? "family" : "families"}
-        {current.archived ? " · Archived: you can still read the cookbook and gallery" : ""}
+        {t("classes.families", { count: current.memberCount })}
+        {current.archived ? t("class.archived") : ""}
       </p>
 
       {error && <p className="ui-section-footer is-error class-error" role="alert">{error}</p>}
@@ -286,11 +306,11 @@ export function ClassDetailScreen({
               <ButtonStack>
                 {isAdmin && (
                   <Button block icon="plus" onClick={() => setShowCookAlongForm(true)}>
-                    New Cook-Along
+                    {t("cookAlong.new")}
                   </Button>
                 )}
                 <Button kind={isAdmin ? "tinted" : "filled"} block icon="camera" onClick={() => setShowPost(true)}>
-                  Share a cook
+                  {t("post.share")}
                 </Button>
               </ButtonStack>
             </div>
@@ -298,8 +318,8 @@ export function ClassDetailScreen({
           {cookAlongs.length === 0 ? (
             <EmptyState
               icon="chef-hat"
-              title="No Cook-Alongs yet"
-              message={isAdmin ? "Start one so families know what to cook this week." : "Your class admin will start one soon."}
+              title={t("cookAlong.empty.title")}
+              message={isAdmin ? t("cookAlong.empty.admin") : t("cookAlong.empty.family")}
             />
           ) : (
             <Section>
@@ -308,8 +328,8 @@ export function ClassDetailScreen({
                   key={item.id}
                   headline
                   title={item.title}
-                  subtitle={`${item.status === "open" ? "Open" : "Closed"}${item.dueDate ? ` · due ${item.dueDate}` : ""}`}
-                  trailing={`${item.postCount} ${item.postCount === 1 ? "cook" : "cooks"}`}
+                  subtitle={cookAlongStatus(t, item)}
+                  trailing={t("cookAlong.cooks", { count: item.postCount })}
                   chevron
                   onClick={() => setActiveCookAlong(item)}
                 />
@@ -323,16 +343,16 @@ export function ClassDetailScreen({
         <>
           <div className="class-actions is-row">
             <Button kind="gray" small icon="book-open" onClick={() => setShowCookbook(true)}>
-              Class cookbook
+              {t("class.cookbook")}
             </Button>
             {gallery.some((post) => !post.hidden) && (
               <Button kind="gray" small onClick={() => setPresentAt(0)}>
-                Present
+                {t("gallery.present")}
               </Button>
             )}
           </div>
           {gallery.length === 0 ? (
-            <EmptyState icon="camera" title="The gallery is empty" message="Photos shared in Cook-Alongs show up here for the whole class." />
+            <EmptyState icon="camera" title={t("gallery.empty.title")} message={t("gallery.empty.message")} />
           ) : (
             <div className="class-gallery">
               {gallery.map((post, index) => (
@@ -340,7 +360,7 @@ export function ClassDetailScreen({
                   key={post.id}
                   type="button"
                   className={`class-gallery-item ui-press${post.hidden ? " is-hidden" : ""}`}
-                  aria-label={`${post.childName}: ${post.recipeTitle}${post.hidden ? " (hidden)" : ""}`}
+                  aria-label={post.hidden ? t("gallery.itemHidden", { child: post.childName, recipe: post.recipeTitle }) : `${post.childName}: ${post.recipeTitle}`}
                   onClick={() => setPresentAt(index)}
                 >
                   {post.photoUrl ? <img src={post.photoUrl} alt="" loading="lazy" /> : <Icon name="utensils" size={24} />}
@@ -452,6 +472,7 @@ function CookAlongSheet({
   onOpenRecipe: (recipeId: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [posts, setPosts] = useState<ClassPost[] | null>(null);
   const [error, setError] = useState("");
   const [showPost, setShowPost] = useState(false);
@@ -462,10 +483,10 @@ function CookAlongSheet({
       setPosts(data.posts);
       setError("");
     } catch (err) {
-      setError(errorText(err, "Couldn't load posts."));
+      setError(errorText(err, t("post.error.load")));
       setPosts((current) => current ?? []);
     }
-  }, [cookAlong.id, token]);
+  }, [cookAlong.id, token, t]);
 
   useEffect(() => {
     void load();
@@ -476,15 +497,15 @@ function CookAlongSheet({
       await apiFetch(`/api/posts/${post.id}/${post.hidden ? "unhide" : "hide"}`, { method: "POST", token });
       await load();
     } catch (err) {
-      setError(errorText(err, "Couldn't update that post."));
+      setError(errorText(err, t("post.error.update")));
     }
   }
 
   async function remove(post: ClassPost) {
     const { ok } = await confirmAlert({
-      title: isAdmin && !post.isMine ? "Remove this family's post?" : "Delete your post?",
-      message: "The photo and note leave the class gallery.",
-      confirmLabel: "Delete",
+      title: isAdmin && !post.isMine ? t("post.remove.title") : t("post.delete.title"),
+      message: t("post.delete.message"),
+      confirmLabel: t("common.delete"),
       destructive: true,
     });
     if (!ok) return;
@@ -492,23 +513,20 @@ function CookAlongSheet({
       await apiFetch(`/api/posts/${post.id}`, { method: "DELETE", token });
       await load();
     } catch (err) {
-      setError(errorText(err, "Couldn't delete that post."));
+      setError(errorText(err, t("post.error.delete")));
     }
   }
 
   return (
     <Sheet title={cookAlong.title} detent="large" grouped onClose={onClose}>
       <div className="cook-along-prompt">
-        <p>{cookAlong.prompt || "Share what your family cooked."}</p>
-        <span>
-          {cookAlong.status === "open" ? "Open" : "Closed"}
-          {cookAlong.dueDate ? ` · due ${cookAlong.dueDate}` : ""}
-        </span>
+        <p>{cookAlong.prompt || t("cookAlong.defaultPrompt")}</p>
+        <span>{cookAlongStatus(t, cookAlong)}</span>
       </div>
       {cookAlong.status === "open" && (
         <div className="class-actions">
           <Button block icon="camera" onClick={() => setShowPost(true)}>
-            Share a cook
+            {t("post.share")}
           </Button>
         </div>
       )}
@@ -518,9 +536,9 @@ function CookAlongSheet({
           <SkeletonRows count={2} />
         </div>
       ) : posts.length === 0 ? (
-        <EmptyState icon="camera" title="No cooks yet" message="Be the first to share a photo of your family's dish." />
+        <EmptyState icon="camera" title={t("post.empty.title")} message={t("post.empty.message")} />
       ) : (
-        <Section header={`${posts.length} ${posts.length === 1 ? "cook" : "cooks"}`}>
+        <Section header={t("cookAlong.cooks", { count: posts.length })}>
           {posts.map((post) => (
             <li className="ui-row-item" key={post.id}>
               <div className={`ui-row has-leading class-post${post.hidden ? " is-hidden" : ""}`}>
@@ -536,19 +554,19 @@ function CookAlongSheet({
                     {post.recipeTitle}
                   </button>
                   <span className="ui-row-subtitle">
-                    {new Date(post.createdAt).toLocaleDateString()}
-                    {post.hidden ? " · Hidden" : ""}
+                    {formatDate(new Date(post.createdAt), { day: "numeric", month: "short", year: "numeric" })}
+                    {post.hidden ? ` · ${t("post.hidden")}` : ""}
                   </span>
                 </span>
                 <span className="class-post-actions">
                   {isAdmin && (
                     <Button kind="text" onClick={() => void toggleHidden(post)}>
-                      {post.hidden ? "Unhide" : "Hide"}
+                      {post.hidden ? t("post.unhide") : t("post.hide")}
                     </Button>
                   )}
                   {post.canDelete && (
                     <Button kind="text" destructive onClick={() => void remove(post)}>
-                      Delete
+                      {t("common.delete")}
                     </Button>
                   )}
                 </span>
@@ -600,6 +618,7 @@ function PostSheet({
   onClose: () => void;
   onPosted: () => void;
 }) {
+  const t = useT();
   const openCookAlongs = cookAlongs.filter((item) => item.status === "open");
   const [selectedCookAlong, setSelectedCookAlong] = useState(cookAlong?.id ?? openCookAlongs[0]?.id ?? "");
   const [childId, setChildId] = useState(children[0]?.id ?? "");
@@ -616,8 +635,8 @@ function PostSheet({
   useEffect(() => {
     apiFetch<{ recipes: RecipeOption[] }>("/api/recipes", { token })
       .then((data) => setRecipes(data.recipes))
-      .catch(() => setError("Couldn't load your recipes."));
-  }, [token]);
+      .catch(() => setError(t("post.error.recipes")));
+  }, [token, t]);
 
   useEffect(() => {
     if (!photo) {
@@ -631,13 +650,13 @@ function PostSheet({
 
   const cookAlongOptions = labelled(openCookAlongs, (item) => item.title);
   const childOptions = labelled(children, (child) => child.displayName);
-  const recipeOptions = labelled(recipes, (item) => (item.visibility === "private" ? `${item.title} (Private)` : item.title));
+  const recipeOptions = labelled(recipes, (item) => (item.visibility === "private" ? t("post.recipePrivate", { title: item.title }) : item.title));
 
   async function submit() {
     if (busy) return;
-    if (!selectedCookAlong) return setError("There's no open Cook-Along right now.");
-    if (!childId) return setError(children.length ? "Choose who cooked." : "Add your child under Families first.");
-    if (!recipeId) return setError("Choose the recipe you cooked.");
+    if (!selectedCookAlong) return setError(t("post.error.noCookAlong"));
+    if (!childId) return setError(children.length ? t("post.error.noChild") : t("post.error.addChild"));
+    if (!recipeId) return setError(t("post.error.noRecipe"));
     setBusy(true);
     setError("");
     try {
@@ -652,44 +671,44 @@ function PostSheet({
       }
       onPosted();
     } catch (err) {
-      setError(errorText(err, "Couldn't share that post."));
+      setError(errorText(err, t("post.error.share")));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title="Share a Cook" detent="large" grouped onClose={onClose} onConfirm={() => void submit()} confirmLabel="Share" busy={busy}>
+    <Sheet title={t("post.sheet.title")} detent="large" grouped onClose={onClose} onConfirm={() => void submit()} confirmLabel={t("screen.share")} busy={busy}>
       <Section footer={error || undefined} error={Boolean(error)}>
         {cookAlongOptions.length > 1 && (
           <PickerRow
-            label="Cook-Along"
+            label={t("cookAlong.name")}
             value={cookAlongOptions.find((option) => option.item.id === selectedCookAlong)?.label ?? ""}
             options={cookAlongOptions.map((option) => option.label)}
             onChange={(label) => setSelectedCookAlong(cookAlongOptions.find((option) => option.label === label)?.item.id ?? "")}
           />
         )}
         <PickerRow
-          label="Who cooked?"
-          value={childOptions.find((option) => option.item.id === childId)?.label ?? (children.length ? "" : "Add a child first")}
+          label={t("post.whoCooked")}
+          value={childOptions.find((option) => option.item.id === childId)?.label ?? (children.length ? "" : t("post.addChildFirst"))}
           options={childOptions.map((option) => option.label)}
           onChange={(label) => setChildId(childOptions.find((option) => option.label === label)?.item.id ?? "")}
         />
         <PickerRow
-          label="Recipe"
-          value={recipeOptions.find((option) => option.item.id === recipeId)?.label ?? "Choose"}
+          label={t("screen.recipe")}
+          value={recipeOptions.find((option) => option.item.id === recipeId)?.label ?? t("post.choose")}
           options={recipeOptions.map((option) => option.label)}
           onChange={(label) => setRecipeId(recipeOptions.find((option) => option.label === label)?.item.id ?? "")}
         />
-        <TextRow label="Note" value={note} onChange={setNote} placeholder="What did they think?" maxLength={140} enterKeyHint="done" />
+        <TextRow label={t("post.note")} value={note} onChange={setNote} placeholder={t("post.notePlaceholder")} maxLength={140} enterKeyHint="done" />
       </Section>
 
-      <Section header="Photo">
+      <Section header={t("form.photo")}>
         <li className="ui-row-item">
           <div className="ui-row class-photo-row">
             <Thumb src={preview} size={60} />
             <label className="ui-btn ui-press text">
-              <span>{preview ? "Change photo" : "Take or choose a photo"}</span>
+              <span>{preview ? t("post.changePhoto") : t("post.takePhoto")}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -706,11 +725,11 @@ function PostSheet({
         <Section
           footer={
             selectedRecipe.canEdit
-              ? "Only your own recipes can be made public."
-              : "This recipe stays Class only. Only its owner can make it public."
+              ? t("post.publish.own")
+              : t("post.publish.notOwn")
           }
         >
-          {selectedRecipe.canEdit && <SwitchRow label="Also share on Discover" checked={publish} onChange={setPublish} />}
+          {selectedRecipe.canEdit && <SwitchRow label={t("post.publish")} checked={publish} onChange={setPublish} />}
         </Section>
       )}
     </Sheet>
@@ -728,6 +747,7 @@ function CookAlongForm({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const t = useT();
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -736,7 +756,7 @@ function CookAlongForm({
 
   async function submit() {
     if (busy) return;
-    if (!title.trim()) return setError("Give the Cook-Along a title.");
+    if (!title.trim()) return setError(t("cookAlong.form.noTitle"));
     setBusy(true);
     setError("");
     try {
@@ -747,21 +767,21 @@ function CookAlongForm({
       });
       onCreated();
     } catch (err) {
-      setError(errorText(err, "Couldn't start that Cook-Along."));
+      setError(errorText(err, t("cookAlong.form.failed")));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title="New Cook-Along" detent="large" grouped onClose={onClose} onConfirm={() => void submit()} confirmLabel="Start" busy={busy}>
-      <Section footer={error || "Families see the prompt and share what they cooked."} error={Boolean(error)}>
-        <TextRow label="Title" value={title} onChange={setTitle} placeholder="This week: soup" maxLength={120} enterKeyHint="next" error={Boolean(error) && !title.trim()} />
-        <MultilineRow label="Prompt" value={prompt} onChange={setPrompt} placeholder="Prompt (optional): cook any soup together." maxLength={500} />
+    <Sheet title={t("cookAlong.new")} detent="large" grouped onClose={onClose} onConfirm={() => void submit()} confirmLabel={t("cookAlong.form.start")} busy={busy}>
+      <Section footer={error || t("cookAlong.form.footer")} error={Boolean(error)}>
+        <TextRow label={t("form.titleField")} value={title} onChange={setTitle} placeholder={t("cookAlong.form.titlePlaceholder")} maxLength={120} enterKeyHint="next" error={Boolean(error) && !title.trim()} />
+        <MultilineRow label={t("cookAlong.form.prompt")} value={prompt} onChange={setPrompt} placeholder={t("cookAlong.form.promptPlaceholder")} maxLength={500} />
         <li className="ui-row-item">
           <div className="ui-field-row">
             <label className="ui-field-label" htmlFor="cook-along-due">
-              Due date
+              {t("cookAlong.form.due")}
             </label>
             <input id="cook-along-due" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
           </div>
@@ -790,6 +810,7 @@ function PresentationMode({
   onChanged: () => Promise<void>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [index, setIndex] = useState(Math.min(start, Math.max(0, posts.length - 1)));
   const touch = useRef<number | null>(null);
   const post = posts[index];
@@ -816,7 +837,7 @@ function PresentationMode({
       className="presentation-v2 ui-root"
       role="dialog"
       aria-modal="true"
-      aria-label="Gallery"
+      aria-label={t("class.tab.gallery")}
       onTouchStart={(event: ReactTouchEvent) => (touch.current = event.touches[0].clientX)}
       onTouchEnd={(event: ReactTouchEvent) => {
         const startX = touch.current;
@@ -827,24 +848,24 @@ function PresentationMode({
       }}
     >
       <div className="presentation-v2-bar">
-        <ToolbarButton icon="x" label="Close" onClick={onClose} />
+        <ToolbarButton icon="x" label={t("common.close")} onClick={onClose} />
         <span>{posts.length ? `${index + 1} / ${posts.length}` : ""}</span>
         {isAdmin && post ? (
           <Button kind="gray" small onClick={() => void toggleHidden()}>
-            {post.hidden ? "Unhide" : "Hide"}
+            {post.hidden ? t("post.unhide") : t("post.hide")}
           </Button>
         ) : (
           <span />
         )}
       </div>
       <div className="presentation-v2-stage">
-        {post?.photoUrl ? <img src={post.photoUrl} alt={`${post.childName}'s dish`} /> : <Icon name="utensils" size={48} />}
+        {post?.photoUrl ? <img src={post.photoUrl} alt={t("gallery.dishOf", { child: post.childName })} /> : <Icon name="utensils" size={48} />}
       </div>
       {post && (
         <div className="presentation-v2-caption">
           <p className="presentation-v2-child">
             {post.childName}
-            {post.hidden ? " · Hidden" : ""}
+            {post.hidden ? ` · ${t("post.hidden")}` : ""}
           </p>
           <button type="button" onClick={() => onOpenRecipe(post.recipeId)}>
             {post.recipeTitle}
@@ -853,14 +874,15 @@ function PresentationMode({
         </div>
       )}
       <div className="presentation-v2-nav">
-        <ToolbarButton icon="chevron-left" label="Previous" onClick={() => go(-1)} />
-        <ToolbarButton icon="chevron-right" label="Next" onClick={() => go(1)} />
+        <ToolbarButton icon="chevron-left" label={t("common.previous")} onClick={() => go(-1)} />
+        <ToolbarButton icon="chevron-right" label={t("common.next")} onClick={() => go(1)} />
       </div>
     </div>
   );
 }
 
 function CookbookView({ classId, token, onClose }: { classId: string; token: string | null; onClose: () => void }) {
+  const t = useT();
   const [data, setData] = useState<{
     class: ClassSummary;
     exportedAt: string;
@@ -888,9 +910,9 @@ function CookbookView({ classId, token, onClose }: { classId: string; token: str
   return (
     <div className="cookbook-overlay ui-root">
       <div className="cookbook-toolbar">
-        <ToolbarButton icon="x" label="Close cookbook" onClick={onClose} />
+        <ToolbarButton icon="x" label={t("cookbook.close")} onClick={onClose} />
         <Button small onClick={() => window.print()}>
-          Print or save PDF
+          {t("cookbook.print")}
         </Button>
       </div>
       {error && <p className="ui-section-footer is-error class-error" role="alert">{error}</p>}
@@ -901,35 +923,40 @@ function CookbookView({ classId, token, onClose }: { classId: string; token: str
       ) : (
         <article className="cookbook-print">
           <header className="cookbook-cover">
-            <p className="cookbook-eyebrow">Class cookbook</p>
+            <p className="cookbook-eyebrow">{t("class.cookbook")}</p>
             <h1>{data.class.name}</h1>
             <p>
-              {data.recipes.length} {data.recipes.length === 1 ? "recipe" : "recipes"} · {new Date(data.exportedAt).toLocaleDateString()}
+              {t("library.countRecipes", { count: data.recipes.length })} ·{" "}
+              {formatDate(new Date(data.exportedAt), { day: "numeric", month: "long", year: "numeric" })}
             </p>
           </header>
           {data.recipes.length === 0 ? (
-            <p>No class recipes yet. Share a Cook-Along to start the cookbook.</p>
+            <p>{t("cookbook.empty")}</p>
           ) : (
             data.recipes.map((recipe) => (
               <section key={recipe.id} className="cookbook-recipe">
                 <h2>{recipe.title}</h2>
                 {recipe.description && <p>{recipe.description}</p>}
                 <p className="cookbook-meta">
-                  {recipe.prepTimeMinutes} min
-                  {recipe.baseServings ? ` · serves ${recipe.baseServings}` : ""}
-                  {recipe.allergenTags.length ? ` · ${recipe.allergenTags.join(", ")}` : ""}
+                  {t("recipe.minutes", { minutes: recipe.prepTimeMinutes })}
+                  {recipe.baseServings ? ` · ${t("cookbook.serves", { count: recipe.baseServings })}` : ""}
+                  {recipe.allergenTags.length ? ` · ${recipe.allergenTags.map((tag) => allergenLabel(tag, t.language)).join(", ")}` : ""}
                 </p>
                 <div className="cookbook-columns">
                   <div>
-                    <h3>Ingredients</h3>
+                    <h3>{t("recipe.ingredients")}</h3>
                     <ul>
                       {recipe.ingredients.map((item, index) => (
-                        <li key={index}>{[item.amount, item.unit, item.name].filter(Boolean).join(" ")}</li>
+                        <li key={index}>
+                          {[item.amount != null ? formatQuantity(item.amount) : null, item.unit ? unitLabel(item.unit, item.amount, t.language) : null, item.name]
+                            .filter(Boolean)
+                            .join(" ")}
+                        </li>
                       ))}
                     </ul>
                   </div>
                   <div>
-                    <h3>Steps</h3>
+                    <h3>{t("recipe.steps")}</h3>
                     <ol>
                       {recipe.steps.map((step, index) => (
                         <li key={index}>{step}</li>
@@ -967,6 +994,7 @@ function FamiliesTab({
   onChanged: () => Promise<void>;
   onError: (message: string) => void;
 }) {
+  const t = useT();
   const [newChild, setNewChild] = useState("");
   const [busy, setBusy] = useState(false);
   const [memberMenu, setMemberMenu] = useState<{ member: ClassMember; anchor: HTMLElement } | null>(null);
@@ -988,70 +1016,70 @@ function FamiliesTab({
     if (!name) return;
     await act(
       () => apiFetch(`/api/classes/${classId}/children`, { method: "POST", token, body: JSON.stringify({ displayName: name }) }),
-      "Couldn't add that child.",
+      t("families.error.addChild"),
     );
     setNewChild("");
   }
 
   async function removeChild(child: Child) {
     const { ok } = await confirmAlert({
-      title: `Remove ${child.displayName}?`,
-      message: "Their name and any gallery posts for this child leave the class.",
-      confirmLabel: "Remove",
+      title: t("families.removeChild.title", { name: child.displayName }),
+      message: t("families.removeChild.message"),
+      confirmLabel: t("common.remove"),
       destructive: true,
     });
-    if (ok) await act(() => apiFetch(`/api/classes/${classId}/children/${child.id}`, { method: "DELETE", token }), "Couldn't remove that child.");
+    if (ok) await act(() => apiFetch(`/api/classes/${classId}/children/${child.id}`, { method: "DELETE", token }), t("families.error.removeChild"));
   }
 
   async function decide(memberId: string, decision: "approve" | "decline") {
     let message = "";
     if (decision === "decline") {
       const answer = await confirmAlert({
-        title: "Decline this request?",
-        message: "You can add a short note for the family.",
-        confirmLabel: "Decline",
+        title: t("families.decline.title"),
+        message: t("families.decline.message"),
+        confirmLabel: t("families.decline"),
         destructive: true,
-        input: { label: "Message to the family", placeholder: "Optional message" },
+        input: { label: t("families.decline.input"), placeholder: t("families.decline.placeholder") },
       });
       if (!answer.ok) return;
       message = answer.value;
     }
     await act(
       () => apiFetch(`/api/classes/${classId}/requests/${memberId}`, { method: "POST", token, body: JSON.stringify({ decision, message }) }),
-      "Couldn't update that request.",
+      t("families.error.request"),
     );
   }
 
   async function approveAll() {
-    const { ok } = await confirmAlert({ title: `Approve all ${requests.length} requests?`, confirmLabel: "Approve all" });
-    if (ok) await act(() => apiFetch(`/api/classes/${classId}/requests/approve-all`, { method: "POST", token }), "Couldn't approve those requests.");
+    const { ok } = await confirmAlert({ title: t("families.approveAll.title", { count: requests.length }), confirmLabel: t("families.approveAll") });
+    if (ok) await act(() => apiFetch(`/api/classes/${classId}/requests/approve-all`, { method: "POST", token }), t("families.error.approveAll"));
   }
 
   async function onMemberAction(member: ClassMember, value: string) {
     setMemberMenu(null);
     if (value === "admin") {
-      await act(() => apiFetch(`/api/classes/${classId}/members/${member.id}/admin`, { method: "POST", token }), "Couldn't make that member an admin.");
+      await act(() => apiFetch(`/api/classes/${classId}/members/${member.id}/admin`, { method: "POST", token }), t("families.error.makeAdmin"));
     } else if (value === "remove") {
       const { ok } = await confirmAlert({
-        title: `Remove ${member.displayName || "this family"}?`,
-        message: "They lose access to the class and its gallery.",
-        confirmLabel: "Remove",
+        title: member.displayName ? t("families.removeChild.title", { name: member.displayName }) : t("families.removeFamily.title"),
+        message: t("families.removeFamily.message"),
+        confirmLabel: t("common.remove"),
         destructive: true,
       });
-      if (ok) await act(() => apiFetch(`/api/classes/${classId}/members/${member.id}`, { method: "DELETE", token }), "Couldn't remove that member.");
+      if (ok) await act(() => apiFetch(`/api/classes/${classId}/members/${member.id}`, { method: "DELETE", token }), t("families.error.removeMember"));
     }
   }
 
   return (
     <>
-      <Section header="Your children" footer="Other families in this class can see these names; public pages never do.">
+      <Section header={t("families.children")} footer={t("families.children.footer")}>
         {children.map((child) => (
           <Row
             key={child.id}
             title={child.displayName}
             trailing={
               <Button kind="text" destructive disabled={busy} onClick={() => void removeChild(child)}>
-                Remove
+                {t("common.remove")}
               </Button>
             }
           />
@@ -1060,12 +1088,12 @@ function FamiliesTab({
           <li className="ui-row-item">
             <div className="ui-field-row">
               <input
-                aria-label="Child's first name or nickname"
+                aria-label={t("classForm.join.child")}
                 value={newChild}
                 maxLength={60}
                 autoComplete="off"
                 enterKeyHint="done"
-                placeholder="Add a child (first name or nickname)"
+                placeholder={t("families.addChild.placeholder")}
                 onChange={(event) => setNewChild(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -1075,7 +1103,7 @@ function FamiliesTab({
                 }}
               />
               <Button kind="text" main disabled={busy || !newChild.trim()} onClick={() => void addChild()}>
-                Add
+                {t("ingredient.add")}
               </Button>
             </div>
           </li>
@@ -1083,47 +1111,47 @@ function FamiliesTab({
       </Section>
 
       {isAdmin && requests.length > 0 && (
-        <Section header="Requests to join">
+        <Section header={t("families.requests")}>
           {requests.map((request) => (
             <Row
               key={request.id}
               headline
               title={request.displayName || request.email}
-              subtitle={request.children.map((child) => child.displayName).join(", ") || "No child listed"}
+              subtitle={request.children.map((child) => child.displayName).join(", ") || t("families.noChild")}
               trailing={
                 <span className="class-request-actions">
                   <Button small disabled={busy} onClick={() => void decide(request.id, "approve")}>
-                    Approve
+                    {t("families.approve")}
                   </Button>
                   <Button kind="gray" small disabled={busy} onClick={() => void decide(request.id, "decline")}>
-                    Decline
+                    {t("families.decline")}
                   </Button>
                 </span>
               }
             />
           ))}
-          {requests.length > 1 && <Row title="Approve all" centered onClick={() => void approveAll()} />}
+          {requests.length > 1 && <Row title={t("families.approveAll")} centered onClick={() => void approveAll()} />}
         </Section>
       )}
 
-      <Section header="Members">
+      <Section header={t("families.members")}>
         {members.map((member) => (
           <Row
             key={member.id}
             headline
             title={
               <span className="class-member-title">
-                {member.displayName || (isAdmin ? member.email : "A family")}
-                {member.role === "admin" && <span className="class-admin-chip">Admin</span>}
+                {member.displayName || (isAdmin ? member.email : t("families.aFamily"))}
+                {member.role === "admin" && <span className="class-admin-chip">{t("you.admin")}</span>}
               </span>
             }
-            subtitle={member.children.map((child) => child.displayName).join(", ") || "No child listed"}
+            subtitle={member.children.map((child) => child.displayName).join(", ") || t("families.noChild")}
             trailing={
               isAdmin && member.role !== "admin" ? (
                 <button
                   type="button"
                   className="ui-toolbar-btn ui-press class-member-more"
-                  aria-label={`Options for ${member.displayName || "this family"}`}
+                  aria-label={member.displayName ? t("families.optionsFor", { name: member.displayName }) : t("families.optionsForFamily")}
                   onClick={(event) => setMemberMenu({ member, anchor: event.currentTarget })}
                 >
                   <Icon name="ellipsis" size={20} />
@@ -1136,10 +1164,10 @@ function FamiliesTab({
       {memberMenu && (
         <Menu
           anchor={memberMenu.anchor}
-          label="Member"
+          label={t("families.member")}
           items={[
-            { value: "admin", label: "Make admin" },
-            { value: "remove", label: "Remove from class", destructive: true },
+            { value: "admin", label: t("families.makeAdmin") },
+            { value: "remove", label: t("families.removeFromClass"), destructive: true },
           ]}
           onSelect={(value) => void onMemberAction(memberMenu.member, value)}
           onClose={() => setMemberMenu(null)}
@@ -1164,6 +1192,7 @@ function SettingsSheet({
   onClose: () => void;
   onLeft: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(current.name);
   const [description, setDescription] = useState(current.description);
   const [joinMode, setJoinMode] = useState(current.joinMode);
@@ -1185,7 +1214,7 @@ function SettingsSheet({
       if (data.class.joinCode) setJoinCode(data.class.joinCode);
       await onChanged();
     } catch (err) {
-      setError(errorText(err, "Couldn't save those settings."));
+      setError(errorText(err, t("settings.error.save")));
     } finally {
       setBusy(false);
     }
@@ -1193,9 +1222,9 @@ function SettingsSheet({
 
   async function regenerate() {
     const { ok } = await confirmAlert({
-      title: "Reset the class code?",
-      message: "The old code and link stop working.",
-      confirmLabel: "Reset code",
+      title: t("settings.resetCode.title"),
+      message: t("settings.resetCode.message"),
+      confirmLabel: t("settings.resetCode"),
       destructive: true,
     });
     if (!ok) return;
@@ -1205,7 +1234,7 @@ function SettingsSheet({
       if (data.class.joinCode) setJoinCode(data.class.joinCode);
       await onChanged();
     } catch (err) {
-      setError(errorText(err, "Couldn't reset the code."));
+      setError(errorText(err, t("settings.error.resetCode")));
     } finally {
       setBusy(false);
     }
@@ -1214,9 +1243,9 @@ function SettingsSheet({
   async function toggleArchive() {
     if (!current.archived) {
       const { ok } = await confirmAlert({
-        title: "Archive this class?",
-        message: "The gallery and cookbook stay readable, but no new Cook-Alongs can start.",
-        confirmLabel: "Archive",
+        title: t("settings.archive.title"),
+        message: t("settings.archive.message"),
+        confirmLabel: t("settings.archive.action"),
         destructive: true,
       });
       if (!ok) return;
@@ -1226,9 +1255,9 @@ function SettingsSheet({
 
   async function leave() {
     const { ok } = await confirmAlert({
-      title: "Leave this class?",
-      message: "Your child's posts will be hidden from the class.",
-      confirmLabel: "Leave",
+      title: t("class.leave.title"),
+      message: t("class.leave.message"),
+      confirmLabel: t("class.leave.action"),
       destructive: true,
     });
     if (!ok) return;
@@ -1237,7 +1266,7 @@ function SettingsSheet({
       onClose();
       onLeft();
     } catch (err) {
-      setError(errorText(err, "Couldn't leave the class."));
+      setError(errorText(err, t("class.leave.failed")));
     }
   }
 
@@ -1245,17 +1274,17 @@ function SettingsSheet({
   const detailsChanged = name !== current.name || description !== current.description;
 
   return (
-    <Sheet title="Class Settings" detent="large" grouped onClose={onClose}>
+    <Sheet title={t("settings.title")} detent="large" grouped onClose={onClose}>
       {error && <p className="ui-section-footer is-error class-error" role="alert">{error}</p>}
-      <Section header="Class details">
-        <TextRow label="Name" value={name} onChange={setName} maxLength={80} enterKeyHint="next" />
-        <MultilineRow label="Description" value={description} onChange={setDescription} placeholder="Description" maxLength={300} />
-        {detailsChanged && <Row title="Save details" centered onClick={() => void patch({ name, description })} />}
+      <Section header={t("settings.details")}>
+        <TextRow label={t("you.profile.name")} value={name} onChange={setName} maxLength={80} enterKeyHint="next" />
+        <MultilineRow label={t("form.description")} value={description} onChange={setDescription} placeholder={t("form.description")} maxLength={300} />
+        {detailsChanged && <Row title={t("settings.saveDetails")} centered onClick={() => void patch({ name, description })} />}
       </Section>
 
-      <Section header="Joining" footer={joinMode === "approve" ? "You approve each family before they see the class." : "Families join instantly with the code."}>
+      <Section header={t("settings.joining")} footer={joinMode === "approve" ? t("settings.joining.approve") : t("settings.joining.open")}>
         <SwitchRow
-          label="Review each request"
+          label={t("settings.review")}
           checked={joinMode === "approve"}
           onChange={(checked) => {
             const next = checked ? "approve" : "open";
@@ -1264,7 +1293,7 @@ function SettingsSheet({
           }}
         />
         <SwitchRow
-          label="Accept new families"
+          label={t("settings.accept")}
           checked={joinCodeActive}
           onChange={(checked) => {
             setJoinCodeActive(checked);
@@ -1273,7 +1302,7 @@ function SettingsSheet({
         />
         {joinCode && (
           <Row
-            title="Class code"
+            title={t("classForm.join.code")}
             trailing={
               <>
                 <span className="class-code">{joinCode}</span>
@@ -1285,22 +1314,22 @@ function SettingsSheet({
                     setCopied(true);
                   }}
                 >
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? t("settings.copied") : t("settings.copy")}
                 </Button>
               </>
             }
           />
         )}
-        {joinCode && <Row title="Reset code" onClick={() => void regenerate()} />}
+        {joinCode && <Row title={t("settings.resetCode")} onClick={() => void regenerate()} />}
       </Section>
 
-      <Section footer={current.archived ? "Unarchive to start new Cook-Alongs again." : "Archiving keeps the gallery and cookbook but stops new Cook-Alongs."}>
-        <Row title={current.archived ? "Unarchive class" : "Archive class"} destructive={!current.archived} centered onClick={() => void toggleArchive()} />
+      <Section footer={current.archived ? t("settings.unarchive.footer") : t("settings.archive.footer")}>
+        <Row title={current.archived ? t("settings.unarchive") : t("settings.archive")} destructive={!current.archived} centered onClick={() => void toggleArchive()} />
       </Section>
       <Section>
-        <Row title="Leave class" destructive centered onClick={() => void leave()} />
+        <Row title={t("class.menu.leave")} destructive centered onClick={() => void leave()} />
       </Section>
-      {busy && <span className="ui-sr" role="status">Saving…</span>}
+      {busy && <span className="ui-sr" role="status">{t("settings.saving")}</span>}
     </Sheet>
   );
 }

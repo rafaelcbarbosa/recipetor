@@ -4,7 +4,8 @@
  * No React or DOM here, so it is tested with `node --test`.
  */
 
-import { checkImportLink, findImportLink } from "../../shared/import-link.js";
+import { checkImportLink as checkLink, findImportLink } from "../../shared/import-link.js";
+import { t, type MessageKey } from "./i18n.ts";
 
 export type IngredientDraft = { amount: string; unit: string; name: string; kcal: string };
 
@@ -64,11 +65,11 @@ export function validateRecipeForm(
   const prep = optionalNumber(values.prep);
   const servings = values.servings;
 
-  if (!title) errors.details = "Add a title.";
+  if (!title) errors.details = t("form.error.title");
   else if (prep != null && (!Number.isInteger(prep) || prep < 1 || prep > 1440))
-    errors.details = "Prep time must be a whole number from 1 to 1440 minutes.";
+    errors.details = t("form.error.prep");
   else if (servings != null && (!Number.isFinite(servings) || servings < 1 || servings > 1000))
-    errors.details = "Servings must be from 1 to 1000.";
+    errors.details = t("form.error.servings");
 
   const ingredients =
     mode === "manual"
@@ -83,23 +84,23 @@ export function validateRecipeForm(
       : [];
   if (mode === "manual") {
     const unnamedWithAmount = values.ingredients.some((item) => !item.name.trim() && item.amount.trim());
-    if (ingredients.length === 0) errors.ingredients = "Add at least one ingredient.";
-    else if (unnamedWithAmount) errors.ingredients = "Give every ingredient a name.";
+    if (ingredients.length === 0) errors.ingredients = t("form.error.noIngredients");
+    else if (unnamedWithAmount) errors.ingredients = t("form.error.ingredientName");
     else if (ingredients.some((item) => item.amount != null && (!Number.isFinite(item.amount) || item.amount < 0)))
-      errors.ingredients = "Amounts must be numbers, like 2 or 0.5.";
+      errors.ingredients = t("form.error.amounts");
     else if (
       ingredients.some(
         (item) => item.nutrition.calories != null && (!Number.isFinite(item.nutrition.calories) || item.nutrition.calories < 0),
       )
     )
-      errors.ingredients = "Calories must be numbers, like 120.";
+      errors.ingredients = t("form.error.calories");
   }
 
   const steps = values.steps
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  if (steps.length === 0) errors.steps = "Add at least one step.";
+  if (steps.length === 0) errors.steps = t("form.error.steps");
 
   if (Object.keys(errors).length > 0) return { errors, payload: null };
 
@@ -127,13 +128,22 @@ export function validateRecipeForm(
   };
 }
 
+const LINK_ERRORS: Record<"empty" | "incomplete" | "unsupported", MessageKey> = {
+  empty: "link.error.empty",
+  incomplete: "link.error.incomplete",
+  unsupported: "link.error.unsupported",
+};
+
+/** A link to import from Add: a public Instagram, Facebook or TikTok post or video (DESIGN.md 4.5). */
+export function checkImportLink(input: string): { url: string } | { error: string } {
+  const result = checkLink(input);
+  return "url" in result ? result : { error: t(LINK_ERRORS[result.code]) };
+}
+
 /** A link to attach in Edit recipe: the same posts and videos Add accepts (shared/import-link.js). */
 export function parseSourceLink(input: string): { url: string } | { error: string } {
   return checkImportLink(input);
 }
-
-/** A link to import from Add: a public Instagram, Facebook or TikTok post or video (DESIGN.md 4.5). */
-export { checkImportLink };
 
 /** Finds the link in text shared to the app (share_target puts it in url, text or title). */
 export function sharedLinkFrom(params: URLSearchParams): string {

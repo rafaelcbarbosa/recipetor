@@ -5,9 +5,10 @@ import {
   jobStatusLine,
   queueCardSubtitle,
   queueCardTitle,
-  STAGE_LABELS,
+  stageLabels,
   type QueueJob,
 } from "../lib/queue";
+import { useT } from "../lib/i18n";
 
 /** DOM id of a queue row, so the Add sheet can scroll to a job (DESIGN.md 4.5, "already queued"). */
 export function queueRowId(jobId: string) {
@@ -31,10 +32,11 @@ export function QueueSections({
   onEnterManually: (job: QueueJob) => void;
   onRetryText: (job: QueueJob) => void;
 }) {
+  const t = useT();
   return (
     <>
       {ownJob && (
-        <Section header="Your recipe" footer="You can add another link while this one runs.">
+        <Section header={t("queue.own.header")} footer={t("queue.own.footer")}>
           <li className="ui-row-item">
             <div className="queue-own" role="status" aria-live="polite">
               <div className="queue-own-top">
@@ -45,14 +47,14 @@ export function QueueSections({
                 {jobStatusLine(ownJob)}
                 {ownJob.status === "processing" && ownJob.progress != null ? ` · ${Math.round(ownJob.progress)}%` : ""}
               </span>
-              <StepProgress steps={STAGE_LABELS} current={jobStageIndex(ownJob)} />
+              <StepProgress steps={stageLabels()} current={jobStageIndex(ownJob)} />
             </div>
           </li>
         </Section>
       )}
 
       {activeJobs.length > 0 && (
-        <Section header="In the queue">
+        <Section header={t("queue.inQueue")}>
           {activeJobs.map((job) => (
             <Row
               key={job.id}
@@ -60,7 +62,7 @@ export function QueueSections({
               leading={
                 job.status === "processing" ? (
                   <span className="queue-lead">
-                    <Spinner size={22} label="Running" />
+                    <Spinner size={22} label={t("queue.running")} />
                   </span>
                 ) : (
                   <span className="queue-lead is-waiting">
@@ -81,7 +83,7 @@ export function QueueSections({
       )}
 
       {failedJobs.length > 0 && (
-        <Section header="Couldn’t be extracted (last 24 h)">
+        <Section header={t("queue.failed.header")}>
           {failedJobs.map((job) => {
             const text = job.kind === "text";
             return (
@@ -109,11 +111,11 @@ export function QueueSections({
                     {job.isMine && <YouChip />}
                   </span>
                 }
-                subtitle={text ? "Couldn’t turn this text into a recipe" : "Couldn’t read this post"}
+                subtitle={text ? t("queue.failed.text") : t("queue.failed.link")}
                 trailing={
                   job.canRetry ? (
                     <Button kind="tinted" small onClick={() => (text ? onRetryText(job) : onEnterManually(job))}>
-                      {text ? "Try again" : "Enter manually"}
+                      {text ? t("common.tryAgain") : t("queue.failed.enterManually")}
                     </Button>
                   ) : undefined
                 }
@@ -136,6 +138,8 @@ export function QueueStatusCard({
   extractorOffline: boolean;
   onOpen: () => void;
 }) {
+  // Redraws when the language changes.
+  useT();
   if (activeJobs.length === 0) return null;
   return (
     <button type="button" className="queue-card ui-press" onClick={onOpen}>

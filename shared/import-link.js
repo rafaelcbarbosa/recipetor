@@ -93,20 +93,23 @@ const LINK_IN_TEXT =
 
 /**
  * App check for what someone pasted or shared: picks the link out of surrounding text ("Watch this
- * reel… https://…"), adds a missing https://, and returns { url } (canonical) or { error }.
+ * reel… https://…"), adds a missing https://, and returns { url } (canonical) or { error, code }.
+ * The app shows the error in the reader's language by its code (src/lib/recipeForm.ts).
  */
 export function checkImportLink(input) {
   const trimmed = String(input ?? "").trim();
-  if (!trimmed) return { error: "Paste a link first." };
+  if (!trimmed) return { error: "Paste a link first.", code: "empty" };
   const value = trimmed.match(LINK_IN_TEXT)?.[0] ?? trimmed;
   let url;
   try {
     url = new URL(/^https?:\/\//i.test(value) ? value.replace(/^http:/i, "https:") : `https://${value}`);
   } catch {
-    return { error: "That isn't a complete link. Paste the whole link." };
+    return { error: "That isn't a complete link. Paste the whole link.", code: "incomplete" };
   }
   const canonical = canonicalSourceUrl(url);
-  return canonical ? { url: canonical } : { error: `That doesn't look like an ${IMPORT_SOURCES} post or video link.` };
+  return canonical
+    ? { url: canonical }
+    : { error: `That doesn't look like an ${IMPORT_SOURCES} post or video link.`, code: "unsupported" };
 }
 
 /** The first supported link in shared text, or else the first link of any kind. */

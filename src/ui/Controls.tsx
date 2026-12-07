@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttribute
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 import { Spinner } from "./Feedback";
+import { useT } from "../lib/i18n";
 
 /* ---------- 3.4 Buttons ---------- */
 
@@ -65,14 +66,17 @@ export function ButtonStack({ children }: { children: ReactNode }) {
 export function SearchField({
   value,
   onChange,
-  placeholder = "Search",
-  label = "Search",
+  placeholder,
+  label,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
 }) {
+  const t = useT();
+  placeholder ??= t("common.search");
+  label ??= t("common.search");
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -100,7 +104,7 @@ export function SearchField({
           <button
             type="button"
             className="ui-search-clear"
-            aria-label="Clear search"
+            aria-label={t("common.clearSearch")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               onChange("");
@@ -134,6 +138,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   role = "radiogroup",
+  fit = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
@@ -141,13 +146,34 @@ export function Segmented<T extends string>({
   label: string;
   /** "tablist" when it switches views, "radiogroup" when it filters. */
   role?: "radiogroup" | "tablist";
+  /** Segments size to their text instead of equal parts, so a long label stays on one line (DESIGN.md 2.9). */
+  fit?: boolean;
 }) {
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const itemRole = role === "tablist" ? "tab" : "radio";
   const move = (delta: number) => onChange(options[(index + delta + options.length) % options.length].value);
+  const box = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  const labels = options.map((o) => o.label).join("|");
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const measure = () => {
+      const button = box.current?.querySelectorAll<HTMLElement>(".ui-segment")[index];
+      if (button) setThumb({ left: button.offsetLeft, width: button.offsetWidth });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (box.current) observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [fit, index, labels]);
+  const thumbStyle =
+    fit && thumb
+      ? { width: thumb.width, transform: `translateX(${thumb.left - 3}px)` }
+      : { width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` };
   return (
     <div
-      className="ui-segmented"
+      ref={box}
+      className={`ui-segmented${fit ? " is-fit" : ""}`}
       role={role}
       aria-label={label}
       onKeyDown={(e) => {
@@ -158,7 +184,7 @@ export function Segmented<T extends string>({
       <span
         className="ui-segment-thumb"
         aria-hidden="true"
-        style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        style={thumbStyle}
       />
       {options.map((o) => {
         const on = o.value === value;
@@ -515,11 +541,14 @@ export function PickerRow({
   value,
   options,
   onChange,
+  format = (option) => option,
 }: {
   label: string;
   value: string;
   options: string[];
   onChange: (value: string) => void;
+  /** How a value reads (a stored "Lunch" shows as "Almoço"). */
+  format?: (option: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -536,7 +565,7 @@ export function PickerRow({
         >
           <span>{label}</span>
           <span className="ui-field-value">
-            {value}
+            {format(value)}
             <Icon name="chevrons-up-down" size={13} />
           </span>
         </button>
@@ -544,7 +573,7 @@ export function PickerRow({
           <Menu
             anchor={btn.current}
             label={label}
-            items={options.map((o) => ({ value: o, label: o, checked: o === value }))}
+            items={options.map((o) => ({ value: o, label: format(o), checked: o === value }))}
             onSelect={onChange}
             onClose={() => setOpen(false)}
           />
@@ -599,12 +628,13 @@ export function Stepper({
   max?: number;
   label: string;
 }) {
+  const t = useT();
   return (
     <span className="ui-stepper" role="group" aria-label={label}>
-      <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+      <button type="button" aria-label={t("common.decrease", { label })} disabled={value <= min} onClick={() => onChange(value - 1)}>
         <Icon name="minus" size={17} />
       </button>
-      <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+      <button type="button" aria-label={t("common.increase", { label })} disabled={value >= max} onClick={() => onChange(value + 1)}>
         <Icon name="plus" size={17} />
       </button>
     </span>

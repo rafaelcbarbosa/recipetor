@@ -1,7 +1,8 @@
 import { EmptyState, PushedNavBar, RecipeRow, Section } from "../ui";
 import { recipeSubtitle, type HistoryEntry, type Recipe } from "../lib/recipe";
 import { groupByDay } from "../lib/time";
-import { localizeRecipe, useReaderLanguage } from "../lib/language";
+import { localizeRecipe } from "../lib/language";
+import { useT } from "../lib/i18n";
 
 /** History (DESIGN.md 4.8): pushed from Account; recipes you added or edited, one section per day. */
 export function HistoryScreen({
@@ -20,13 +21,14 @@ export function HistoryScreen({
   onOpen: (recipe: Recipe) => void;
   onToggleFavorite: (recipe: Recipe) => void;
 }) {
-  const reader = useReaderLanguage();
+  const t = useT();
+  const reader = t.language;
   const groups = groupByDay(entries, (entry) => entry.createdAt);
   return (
     <div className="history-screen ui-root">
-      <PushedNavBar title="History" onBack={onBack} />
+      <PushedNavBar title={t("screen.history")} onBack={onBack} />
       {entries.length === 0 ? (
-        <EmptyState icon="clock" title="Nothing here yet" message="Recipes you add or edit appear here." />
+        <EmptyState icon="clock" title={t("history.empty.title")} message={t("history.empty.message")} />
       ) : (
         groups.map((group) => (
           <Section key={group.label} header={group.label}>
@@ -37,7 +39,7 @@ export function HistoryScreen({
                   key={`${entry.id}-${entry.createdAt}`}
                   title={localizeRecipe(recipe, reader).recipe.title}
                   imageUrl={recipe.imageUrl}
-                  meta={`${entry.action === "updated" ? "Edited" : "Added"} · ${recipeSubtitle(recipe)}`}
+                  meta={`${entry.action === "updated" ? t("history.edited") : t("history.added")} · ${recipeSubtitle(recipe)}`}
                   rating={recipe.ratingAvg ?? null}
                   ratingCount={recipe.ratingCount ?? 0}
                   favorite={isFavorite(recipe)}

@@ -17,12 +17,15 @@ import {
   type MenuItem,
 } from "../ui";
 import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
-import { formatKcal, formatQuantity, pluralize, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
-import { localizeRecipe, translationNote, useReaderLanguage } from "../lib/language";
+import { addedByName, formatKcal, formatQuantity, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
+import { localizeRecipe, translationNote } from "../lib/language";
+import { formatNumber, useT } from "../lib/i18n";
+import { allergenLabel, cuisineLabel, dietLabel, mealLabel, unitLabel } from "../lib/tags";
 
 type IngredientSheet = { index: number; mode: "unit" | "quantity" };
 
-const NO_UNIT = "No unit";
+/** The "no unit" choice in the unit picker; never saved. */
+const NO_UNIT = "";
 const UNIT_OPTIONS = [NO_UNIT, ...UNIT_GROUPS.flatMap((group) => group.units)];
 
 /**
@@ -78,9 +81,10 @@ export function RecipeDetail({
   /** Extra content at the end of the screen (the public page's banner). */
   footer?: ReactNode;
 }) {
+  const t = useT();
   const moreRef = useRef<HTMLSpanElement>(null);
   // Shown in the reader's language when a translation exists; "Show original" switches back (DESIGN.md 2.9).
-  const reader = useReaderLanguage();
+  const reader = t.language;
   const [showOriginal, setShowOriginal] = useState(false);
   const localized = localizeRecipe(storedRecipe, reader);
   const recipe = showOriginal ? storedRecipe : localized.recipe;
@@ -115,9 +119,9 @@ export function RecipeDetail({
   const totals = recipe.nutritionPerPortion ?? recipe.totals ?? null;
   const macros = totals
     ? [
-        { label: "Protein", grams: totals.protein, kcalPerGram: 4, tone: "protein" },
-        { label: "Carbs", grams: totals.carbs, kcalPerGram: 4, tone: "carbs" },
-        { label: "Fat", grams: totals.fat, kcalPerGram: 9, tone: "fat" },
+        { label: t("nutrition.protein"), grams: totals.protein, kcalPerGram: 4, tone: "protein" },
+        { label: t("nutrition.carbs"), grams: totals.carbs, kcalPerGram: 4, tone: "carbs" },
+        { label: t("nutrition.fat"), grams: totals.fat, kcalPerGram: 9, tone: "fat" },
       ]
     : [];
   const macroKcal = macros.reduce((sum, macro) => sum + (macro.grams != null ? macro.grams * macro.kcalPerGram : 0), 0);
@@ -125,14 +129,16 @@ export function RecipeDetail({
   const hasNutrition = Boolean(totals) && ((totals?.calories ?? 0) > 0 || macros.some((macro) => (macro.grams ?? 0) > 0));
 
   const menuItems: MenuItem[] = [
-    ...(recipe.canEdit ? [{ value: "edit", label: "Edit" }, { value: "visibility", label: "Visibility…" }] : []),
-    ...(recipe.canDelete ? [{ value: "delete", label: "Delete", destructive: true, groupStart: true }] : []),
+    ...(recipe.canEdit ? [{ value: "edit", label: t("recipe.menu.edit") }, { value: "visibility", label: t("recipe.menu.visibility") }] : []),
+    ...(recipe.canDelete ? [{ value: "delete", label: t("common.delete"), destructive: true, groupStart: true }] : []),
   ];
 
   const meta = [
-    recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : null,
-    `${base} ${pluralize(base, "serving")}`,
-    recipe.ratingCount ? `★ ${Number(recipe.ratingAvg ?? 0).toFixed(1)} (${recipe.ratingCount})` : null,
+    recipe.prepTimeMinutes ? t("recipe.minutes", { minutes: recipe.prepTimeMinutes }) : null,
+    t("recipe.servings", { count: base }),
+    recipe.ratingCount
+      ? `★ ${formatNumber(Number(recipe.ratingAvg ?? 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${formatNumber(recipe.ratingCount)})`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -170,11 +176,11 @@ export function RecipeDetail({
     const raw = amountDraft.trim().replace(",", ".");
     const amount = raw === "" ? null : Number(raw);
     if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
-      setSheetError("Enter an amount like 200 or 0.5.");
+      setSheetError(t("ingredient.error.amount"));
       return;
     }
     if (amount == null && !unitDraft) {
-      setSheetError("Add an amount or a unit.");
+      setSheetError(t("ingredient.error.empty"));
       return;
     }
     void saveIngredient({ amount, unit: unitDraft });
@@ -183,11 +189,11 @@ export function RecipeDetail({
   async function addTag() {
     const clean = tagDraft.trim().replace(/\s+/g, " ").slice(0, 40);
     if (!clean) {
-      setTagError("Type a tag first.");
+      setTagError(t("tags.error.empty"));
       return;
     }
     if (tags.some((tag) => tag.toLowerCase() === clean.toLowerCase())) {
-      setTagError("This recipe already has that tag.");
+      setTagError(t("tags.error.duplicate"));
       return;
     }
     setBusy(true);
@@ -209,19 +215,19 @@ export function RecipeDetail({
       <ActionBar onBack={onBack}>
         <ActionButton
           icon="heart"
-          label={favorite ? "Remove from favorites" : "Add to favorites"}
+          label={favorite ? t("recipe.favorite.remove") : t("recipe.favorite.add")}
           selected={favorite}
           onClick={onToggleFavorite}
         />
-        <ActionButton icon="share" label="Share" onClick={onShare} />
+        <ActionButton icon="share" label={t("screen.share")} onClick={onShare} />
         {menuItems.length > 0 && (
           <span ref={moreRef} className="ui-menu-anchor">
-            <ActionButton icon="ellipsis" label="More" onClick={() => setMoreOpen((open) => !open)} />
+            <ActionButton icon="ellipsis" label={t("common.more")} onClick={() => setMoreOpen((open) => !open)} />
           </span>
         )}
       </ActionBar>
       {moreOpen && moreRef.current && (
-        <Menu anchor={moreRef.current} label="More" items={menuItems} onSelect={onMenu} onClose={() => setMoreOpen(false)} />
+        <Menu anchor={moreRef.current} label={t("common.more")} items={menuItems} onSelect={onMenu} onClose={() => setMoreOpen(false)} />
       )}
 
       <div className="recipe-hero-wrap">
@@ -254,11 +260,11 @@ export function RecipeDetail({
             <Row
             icon="play"
             headline
-            title="Watch the original videos"
+            title={t("recipe.watch")}
             subtitle={
               recipe.addedBy
-                ? `Added by ${recipe.addedBy}`
-                : `Found in ${sources.length} ${pluralize(sources.length, "video")}`
+                ? t("recipe.addedBy", { name: addedByName(recipe.addedBy) })
+                : t("recipe.foundIn", { count: sources.length })
             }
             chevron
             onClick={onOpenPosts}
@@ -268,10 +274,11 @@ export function RecipeDetail({
       )}
 
       <div className="ui-tags recipe-tags">
-        {meal && <TagChip meal>{meal}</TagChip>}
-        {recipe.cuisine && <TagChip>{recipe.cuisine}</TagChip>}
+        {meal && <TagChip meal>{mealLabel(meal, reader)}</TagChip>}
+        {recipe.cuisine && <TagChip>{cuisineLabel(recipe.cuisine, reader)}</TagChip>}
         {tags.map((tag) => (
-          <TagChip key={tag}>{tag}</TagChip>
+          // Diet tags are the app's own words; custom tags are people's content and stay as written.
+          <TagChip key={tag}>{dietLabel(tag, reader)}</TagChip>
         ))}
         {!readOnly && (
           <AddTagChip
@@ -288,14 +295,14 @@ export function RecipeDetail({
       <Section>
         <li className="ui-row-item">
           <div className="ui-row recipe-rating">
-            <span className="ui-row-text">Your rating</span>
-            <span className="recipe-stars" role="group" aria-label="Your rating">
+            <span className="ui-row-text">{t("recipe.yourRating")}</span>
+            <span className="recipe-stars" role="group" aria-label={t("recipe.yourRating")}>
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
                   key={value}
                   type="button"
                   className="recipe-star ui-press"
-                  aria-label={`${value} ${pluralize(value, "star")}`}
+                  aria-label={t("recipe.stars", { count: value })}
                   aria-pressed={rating === value}
                   onClick={() => onRate(value)}
                 >
@@ -314,24 +321,24 @@ export function RecipeDetail({
       <div className="recipe-columns">
       <div className="recipe-column">
       <div className="recipe-heading">
-        <h2>Ingredients</h2>
+        <h2>{t("recipe.ingredients")}</h2>
         <span className="recipe-servings">
-          <span>
-            {servings} {pluralize(servings, "serving")}
-          </span>
-          <Stepper label="servings" value={servings} min={1} max={1000} onChange={onServingsChange} />
+          <span>{t("recipe.servings", { count: servings })}</span>
+          <Stepper label={t("recipe.servingsLabel")} value={servings} min={1} max={1000} onChange={onServingsChange} />
         </span>
       </div>
-      <Section footer="Amounts update with the number of servings.">
+      <Section footer={t("recipe.ingredients.footer")}>
         {(recipe.ingredients ?? []).map((ingredient, index) => {
           const amount = ingredient.amount != null ? ingredient.amount * scale : null;
           const kcal = ingredient.nutrition?.calories != null ? ingredient.nutrition.calories * scale : null;
-          const amountText = [amount != null ? formatQuantity(amount) : null, ingredient.unit || null].filter(Boolean).join(" ");
+          const amountText = [amount != null ? formatQuantity(amount) : null, ingredient.unit ? unitLabel(ingredient.unit, amount, reader) : null]
+            .filter(Boolean)
+            .join(" ");
           const needsQuantity = ingredient.amount == null || !ingredient.unit;
           const canChangeUnit = ingredient.amount != null && isConvertibleUnit(ingredient.unit);
           const label = needsQuantity
-            ? `Add amount or unit for ${ingredient.name}`
-            : `Change unit for ${ingredient.name}, now ${amountText}`;
+            ? t("ingredient.addAmountFor", { name: ingredient.name })
+            : t("ingredient.changeUnitFor", { name: ingredient.name, amount: amountText });
           return (
             <li className="ui-row-item" key={`${ingredient.name}-${index}`}>
               <div className="ui-row recipe-ingredient">
@@ -342,7 +349,7 @@ export function RecipeDetail({
                     aria-label={label}
                     onClick={() => openIngredient(index, needsQuantity ? "quantity" : "unit")}
                   >
-                    {amountText || "Add"}
+                    {amountText || t("ingredient.add")}
                   </button>
                 ) : (
                   <span className="recipe-amount">{amountText || "—"}</span>
@@ -358,7 +365,7 @@ export function RecipeDetail({
       {hasNutrition && totals && (
         <>
           <div className="recipe-heading">
-            <h2>Per portion</h2>
+            <h2>{t("nutrition.perPortion")}</h2>
             <span className="recipe-kcal">{totals.calories != null ? `${formatKcal(totals.calories)} kcal` : "—"}</span>
           </div>
           <Section>
@@ -374,15 +381,15 @@ export function RecipeDetail({
                         <span className={`is-${macro.tone}`} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
                       </span>
                       <span className="recipe-macro-value">
-                        {macro.grams != null ? `${formatQuantity(macro.grams)} g · ${percent}%` : "—"}
+                        {macro.grams != null ? `${formatQuantity(macro.grams)} g · ${formatNumber(percent / 100, { style: "percent" })}` : "—"}
                       </span>
                     </div>
                   );
                 })}
                 {(recipe.allergenTags?.length ?? 0) > 0 && (
-                  <div className="ui-tags recipe-allergens" aria-label="Contains">
+                  <div className="ui-tags recipe-allergens" aria-label={t("nutrition.contains")}>
                     {recipe.allergenTags?.map((tag) => (
-                      <TagChip key={tag}>{tag}</TagChip>
+                      <TagChip key={tag}>{allergenLabel(tag, reader)}</TagChip>
                     ))}
                   </div>
                 )}
@@ -392,11 +399,11 @@ export function RecipeDetail({
         </>
       )}
       {!hasNutrition && (recipe.allergenTags?.length ?? 0) > 0 && (
-        <Section header="Contains">
+        <Section header={t("nutrition.contains")}>
           <li className="ui-row-item">
             <div className="ui-row ui-tags">
               {recipe.allergenTags?.map((tag) => (
-                <TagChip key={tag}>{tag}</TagChip>
+                <TagChip key={tag}>{allergenLabel(tag, reader)}</TagChip>
               ))}
             </div>
           </li>
@@ -406,7 +413,7 @@ export function RecipeDetail({
       </div>
       <div className="recipe-column">
       <div className="recipe-heading">
-        <h2>Steps</h2>
+        <h2>{t("recipe.steps")}</h2>
       </div>
       <ol className="recipe-steps">
         {(recipe.steps ?? []).map((step, index) => (
@@ -416,7 +423,7 @@ export function RecipeDetail({
             </span>
             <span>
               {step}
-              {recipe.stepJobs?.[index] && <span className="recipe-step-job">Kid job: {recipe.stepJobs[index]}</span>}
+              {recipe.stepJobs?.[index] && <span className="recipe-step-job">{t("recipe.kidJob", { job: recipe.stepJobs[index] })}</span>}
             </span>
           </li>
         ))}
@@ -426,26 +433,26 @@ export function RecipeDetail({
 
       {recipe.canDelete && !readOnly && (
         <Section>
-          <Row title="Delete recipe" destructive centered onClick={() => setConfirmDelete(true)} />
+          <Row title={t("recipe.delete")} destructive centered onClick={() => setConfirmDelete(true)} />
         </Section>
       )}
 
       {footer}
 
       {tagSheet && (
-        <Sheet title="Add Tag" detent="medium" grouped onClose={() => setTagSheet(false)} onConfirm={() => void addTag()} confirmLabel="Add tag" busy={busy}>
+        <Sheet title={t("tags.sheet.title")} detent="medium" grouped onClose={() => setTagSheet(false)} onConfirm={() => void addTag()} confirmLabel={t("tags.sheet.confirm")} busy={busy}>
           <Section
-            footer={tagError || (recipe.canEdit ? "Everyone who can see this recipe sees its tags." : "Saved on this device only.")}
+            footer={tagError || (recipe.canEdit ? t("tags.sheet.shared") : t("tags.sheet.device"))}
             error={Boolean(tagError)}
           >
             <TextRow
-              label="Tag"
+              label={t("tags.sheet.label")}
               value={tagDraft}
               onChange={(value) => {
                 setTagDraft(value);
                 setTagError("");
               }}
-              placeholder="e.g. Weeknight"
+              placeholder={t("tags.sheet.placeholder")}
               maxLength={40}
               enterKeyHint="done"
               error={Boolean(tagError)}
@@ -456,48 +463,49 @@ export function RecipeDetail({
 
       {ingredientSheet && sheetIngredient && (
         <Sheet
-          title={ingredientSheet.mode === "unit" ? "Change Unit" : "Amount & Unit"}
+          title={ingredientSheet.mode === "unit" ? t("ingredient.sheet.unit") : t("ingredient.sheet.quantity")}
           detent="medium"
           grouped
           onClose={() => setIngredientSheet(null)}
           onConfirm={ingredientSheet.mode === "quantity" ? saveQuantity : undefined}
-          confirmLabel="Save"
+          confirmLabel={t("common.save")}
           busy={busy}
         >
           {ingredientSheet.mode === "unit" ? (
             <Section
               header={sheetIngredient.name}
-              footer={sheetError || "Converting keeps the same quantity and calories."}
+              footer={sheetError || t("ingredient.sheet.unitFooter")}
               error={Boolean(sheetError)}
             >
               {compatibleUnits(sheetIngredient.unit).map((unit) => (
                 <Row
                   key={unit}
-                  title={unit}
+                  title={unitLabel(unit, null, reader)}
                   onClick={() => void saveIngredient({ unit })}
                   trailing={normalizeUnit(sheetIngredient.unit) === unit ? <Icon name="check" size={20} /> : undefined}
                 />
               ))}
             </Section>
           ) : (
-            <Section header={sheetIngredient.name} footer={sheetError || "Saved to the recipe for everyone."} error={Boolean(sheetError)}>
+            <Section header={sheetIngredient.name} footer={sheetError || t("ingredient.sheet.quantityFooter")} error={Boolean(sheetError)}>
               <TextRow
-                label="Amount"
+                label={t("ingredient.amount")}
                 value={amountDraft}
                 onChange={(value) => {
                   setAmountDraft(value);
                   setSheetError("");
                 }}
-                placeholder="e.g. 200"
+                placeholder={t("ingredient.amountPlaceholder")}
                 inputMode="decimal"
                 enterKeyHint="done"
                 error={Boolean(sheetError)}
               />
               <PickerRow
-                label="Unit"
-                value={unitDraft || NO_UNIT}
+                label={t("ingredient.unit")}
+                value={unitDraft}
                 options={unitDraft && !isKnownUnit(unitDraft) ? [...UNIT_OPTIONS, unitDraft] : UNIT_OPTIONS}
-                onChange={(value) => setUnitDraft(value === NO_UNIT ? "" : value)}
+                format={(unit) => (unit === NO_UNIT ? t("ingredient.noUnit") : unitLabel(unit, null, reader))}
+                onChange={setUnitDraft}
               />
             </Section>
           )}
@@ -507,13 +515,13 @@ export function RecipeDetail({
 
       {confirmDelete && (
         <Alert
-          title="Delete recipe?"
-          message="This removes it for everyone. You can't undo this."
+          title={t("recipe.delete.title")}
+          message={t("recipe.delete.message")}
           onDismiss={() => setConfirmDelete(false)}
           actions={[
-            { label: "Cancel", kind: "gray", onClick: () => setConfirmDelete(false) },
+            { label: t("common.cancel"), kind: "gray", onClick: () => setConfirmDelete(false) },
             {
-              label: "Delete",
+              label: t("common.delete"),
               kind: "danger",
               onClick: () => {
                 setConfirmDelete(false);

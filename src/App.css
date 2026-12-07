@@ -3333,7 +3333,7 @@ button.queue-row {
 
 .recipe-macro {
   display: grid;
-  grid-template-columns: 72px 1fr auto;
+  grid-template-columns: 96px 1fr auto; /* room for "Carboidratos" (DESIGN.md 2.9) */
   align-items: center;
   gap: 12px;
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);

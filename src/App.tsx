@@ -58,8 +58,9 @@ import { PrivacyScreen } from "./features/PrivacyScreen";
 import { ShareSetupScreen } from "./features/ShareSetupScreen";
 import { VisibilitySheet } from "./features/RecipeTools";
 import { OriginalVideosScreen } from "./features/OriginalVideosScreen";
+import { serverText, useT } from "./lib/i18n";
+import { allergenFreeLabel, cuisineLabel, dietLabel, mealLabel } from "./lib/tags";
 import {
-  pluralize,
   recipeBaseServings,
   recipeSubtitle,
   shortenUrl,
@@ -131,18 +132,19 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
 }
 
 /** Tab bar (DESIGN.md 3.1): Add sits in the center, drawn as an orange capsule, and is a normal tab. */
-const TAB_ITEMS: Array<{ id: TabId; label: string; icon: "book-open" | "compass" | "plus" | "users" | "circle-user" }> = [
-  { id: "library", label: "Library", icon: "book-open" },
-  { id: "discover", label: "Discover", icon: "compass" },
-  { id: "add", label: "Add", icon: "plus" },
-  { id: "classes", label: "Classes", icon: "users" },
-  { id: "you", label: "You", icon: "circle-user" },
+const TAB_ITEMS: Array<{ id: TabId; icon: "book-open" | "compass" | "plus" | "users" | "circle-user" }> = [
+  { id: "library", icon: "book-open" },
+  { id: "discover", icon: "compass" },
+  { id: "add", icon: "plus" },
+  { id: "classes", icon: "users" },
+  { id: "you", icon: "circle-user" },
 ];
 
 /** The recipe hero is 300 px under the status bar (DESIGN.md 3.13); the fade waits until it scrolls past. */
 const HERO_SCROLL = 300;
 
 function App() {
+  const t = useT();
   const nav = useNavigation({
     libraryBack: () => {
       if (detail && showPosts) closePosts();
@@ -172,7 +174,15 @@ function App() {
   const [addAfterSignIn, setAddAfterSignIn] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [resetEmail, setResetEmail] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeText] = useState("");
+  /** The toast shows an alert icon for failures and a check otherwise. */
+  const [noticeError, setNoticeError] = useState(false);
+  const setNotice = useCallback((text: string, error = false) => {
+    setNoticeError(error);
+    setNoticeText(text);
+    setNoticeRecipe(null);
+  }, []);
+  const failNotice = useCallback((text: string) => setNotice(text, true), [setNotice]);
   /** A recipe the current toast opens when tapped ("Recipe ready: …"). */
   const [noticeRecipe, setNoticeRecipe] = useState<Recipe | null>(null);
   const [serverState, setServerState] = useState<ServerState>("checking");
@@ -355,7 +365,7 @@ function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 4200);
+    const timer = window.setTimeout(() => setNoticeText(""), 4200);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -411,7 +421,7 @@ function App() {
         const response = await apiFetch("/api/recipes");
         if (!response.ok) {
           if (active && response.status < 500) {
-            setNotice("Saved recipes couldn't be loaded. Refresh to try again.");
+            failNotice(t("library.loadFailed"));
             setRecipesLoaded(true);
           }
           return;
@@ -530,7 +540,7 @@ function App() {
           );
         }
         if (isNewCompletion && job.isMine) {
-          setNotice(`Recipe ready: ${known.title}`);
+          setNotice(t("queue.recipeReady", { title: localizeRecipe(known, readerLanguage()).recipe.title }));
           setNoticeRecipe(known);
         }
         continue;
@@ -560,7 +570,7 @@ function App() {
             );
           }
           if (isNewCompletion && job.isMine) {
-            setNotice(`Recipe ready: ${localizeRecipe(recipe, readerLanguage()).recipe.title}`);
+            setNotice(t("queue.recipeReady", { title: localizeRecipe(recipe, readerLanguage()).recipe.title }));
             setNoticeRecipe(recipe);
           }
         } catch {
@@ -650,14 +660,14 @@ function App() {
   function sendToYouToAdd() {
     setAddAfterSignIn(false);
     navigate(TAB_ROOTS.you);
-    setNotice("Sign in to add a recipe.");
+    failNotice(t("add.signInNeeded"));
   }
 
   /** The sign-in buttons on the Add gate (a shared link): Sign In, then back to Add with the link. */
   function askToSignInForAdd(view: AccountView = "login") {
     setAddAfterSignIn(true);
     setAuthMode(view);
-    setNotice("Sign in to add a recipe.");
+    failNotice(t("add.signInNeeded"));
   }
 
   /**
@@ -673,7 +683,7 @@ function App() {
       setVerifyEmail(data.email ?? user?.email ?? "");
       setAddAfterSignIn(true);
       setAuthMode("verify");
-      setNotice("Verify your email to add a recipe.");
+      failNotice(t("add.verifyNeeded"));
       return true;
     }
     return false;
@@ -714,7 +724,7 @@ function App() {
   async function toggleFavorite(recipe: Recipe) {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to save favorites.");
+      failNotice(t("favorites.signIn"));
       return;
     }
     const wasFavorite = recipeIsFavorite(recipe);
@@ -727,7 +737,7 @@ function App() {
       const response = next
         ? await apiFetch("/api/favorites", { method: "POST", body: JSON.stringify({ recipeId: recipe.id }) })
         : await apiFetch(`/api/favorites/${recipe.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Couldn't update favorite.");
+      if (!response.ok) throw new Error(t("favorites.failed"));
     } catch (error) {
       patchRecipe(recipe.id, { isFavorite: wasFavorite });
       setFavorites((current) =>
@@ -737,14 +747,14 @@ function App() {
             : [...current, recipe.id]
           : current.filter((id) => id !== recipe.id),
       );
-      setNotice(error instanceof Error ? error.message : "Couldn't update favorite.");
+      failNotice(error instanceof Error ? error.message : t("favorites.failed"));
     }
   }
 
   async function rateRecipe(recipe: Recipe, rating: number) {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to rate recipes.");
+      failNotice(t("rating.signIn"));
       return;
     }
     try {
@@ -752,11 +762,11 @@ function App() {
         method: "PUT",
         body: JSON.stringify({ rating }),
       });
-      if (!response.ok) throw new Error("Couldn't save your rating.");
+      if (!response.ok) throw new Error(t("rating.failed"));
       const data = (await response.json()) as { ratingAvg: number; ratingCount: number; myRating: number };
       patchRecipe(recipe.id, { ratingAvg: data.ratingAvg, ratingCount: data.ratingCount, myRating: data.myRating });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't save your rating.");
+      failNotice(error instanceof Error ? error.message : t("rating.failed"));
     }
   }
 
@@ -767,44 +777,44 @@ function App() {
     }).catch(() => {
       // Share telemetry is best effort.
     });
-    const shareData = { title: recipe.title, text: `Try this recipe: ${recipe.title}`, url: window.location.href };
+    const shareData = { title: recipe.title, text: t("share.text", { title: recipe.title }), url: window.location.href };
     if (navigator.share) {
       try {
         await navigator.share(shareData);
-        setNotice("Recipe shared.");
+        setNotice(t("share.done"));
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
-        setNotice("Couldn't share this recipe right now.");
+        failNotice(t("share.failed"));
       }
       return;
     }
     try {
       await navigator.clipboard.writeText(`${shareData.text} — ${shareData.url}`);
-      setNotice("Recipe link copied to clipboard.");
+      setNotice(t("share.copied"));
     } catch {
-      setNotice("Sharing isn't available in this browser.");
+      failNotice(t("share.unavailable"));
     }
   }
 
   async function deleteRecipe(id: string): Promise<string | null> {
     if (!user) {
       setAuthMode("login");
-      return "Sign in to delete recipes.";
+      return t("recipe.delete.signIn");
     }
     try {
       const response = await apiFetch(`/api/recipes/${id}`, { method: "DELETE" });
       if (!response.ok) {
         const data = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Couldn't delete the recipe. Try again.");
+        throw new Error(serverText(data.error) ?? t("recipe.delete.failedRetry"));
       }
       setRecipes((current) => current.filter((recipe) => recipe.id !== id));
       setFavorites((current) => current.filter((favoriteId) => favoriteId !== id));
       setHistory((current) => current.filter((entry) => entry.id !== id));
       if (detail?.id === id) nav.back();
-      setNotice("Recipe deleted.");
+      setNotice(t("recipe.delete.done"));
       return null;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Couldn't delete the recipe.";
+      const message = error instanceof Error ? error.message : t("recipe.delete.failed");
       setNotice(message);
       return message;
     }
@@ -822,11 +832,11 @@ function App() {
         body: JSON.stringify({ customTags: [...(recipe.customTags ?? []), tag] }),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) return data.error ?? "Couldn't save the tag.";
+      if (!response.ok || !data.recipe) return serverText(data.error) ?? t("tags.failed");
       replaceRecipe(data.recipe);
       return null;
     } catch {
-      return "Couldn't save the tag. Check your connection.";
+      return t("tags.failedConnection");
     }
   }
 
@@ -839,7 +849,7 @@ function App() {
     if (!detail) return null;
     if (!user) {
       setAuthMode("login");
-      return "Sign in to edit ingredients.";
+      return t("ingredient.signIn");
     }
     try {
       const response = await apiFetch(`/api/recipes/${detail.id}/ingredients/${index}`, {
@@ -847,19 +857,19 @@ function App() {
         body: JSON.stringify(changes),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) return data.error ?? "Couldn't update the ingredient.";
+      if (!response.ok || !data.recipe) return serverText(data.error) ?? t("ingredient.failed");
       replaceRecipe(data.recipe);
-      setNotice("Ingredient updated.");
+      setNotice(t("ingredient.updated"));
       return null;
     } catch {
-      return "Couldn't update the ingredient. Check your connection.";
+      return t("ingredient.failedConnection");
     }
   }
 
   async function retryFailedJob(jobId: string, url?: string) {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to try again.");
+      failNotice(t("queue.signInToRetry"));
       return;
     }
     try {
@@ -872,7 +882,7 @@ function App() {
         const checkData = (await check.json().catch(() => ({}))) as { recipe?: Recipe };
         if (check.ok && checkData.recipe) {
           setFailureDialog(null);
-          registerImportedRecipe(checkData.recipe, "This link was already saved. Opened it and added it to your favorites.", {
+          registerImportedRecipe(checkData.recipe, t("add.linkAlreadySavedFavorite"), {
             openDetail: true,
             switchTab: true,
           });
@@ -890,22 +900,22 @@ function App() {
         setFailureDialog(null);
         return;
       }
-      if (!response.ok || !data.job) throw new Error(data.error ?? "Couldn't retry this import.");
+      if (!response.ok || !data.job) throw new Error(serverText(data.error) ?? t("queue.retryFailed"));
       setFailureDialog(null);
       setInstagramLink("");
       setRecipeText("");
-      setNotice("Retry queued.");
+      setNotice(t("queue.retryQueued"));
       openAddTab();
       void pollJobStatus(data.job.id);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Couldn't retry this import.");
+      failNotice(error instanceof Error ? error.message : t("queue.retryFailed"));
     }
   }
 
   function openManualSheet(job: QueueJob) {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to add a recipe manually.");
+      failNotice(t("add.manual.signIn"));
       return;
     }
     setNotice("");
@@ -920,7 +930,7 @@ function App() {
     if (!manualSheet) return null;
     if (!user) {
       setAuthMode("login");
-      return "Sign in to save this recipe.";
+      return t("recipe.save.signIn");
     }
     try {
       const response = await apiFetch("/api/recipes/manual", {
@@ -949,8 +959,8 @@ function App() {
         requiresVerification?: boolean;
         email?: string;
       };
-      if (accountNeededToAdd(response, data)) return data.error ?? "Sign in to save this recipe.";
-      if (!response.ok || !data.recipe) return data.error ?? "Couldn't save the recipe.";
+      if (accountNeededToAdd(response, data)) return serverText(data.error) ?? t("recipe.save.signIn");
+      if (!response.ok || !data.recipe) return serverText(data.error) ?? t("recipe.save.failed");
       const recipe = data.recipe;
       setManualSheet(null);
       knownRecipes.current.set(recipe.id, recipe);
@@ -962,11 +972,11 @@ function App() {
           : [{ ...recipe, action: "added", createdAt: new Date().toISOString() }, ...current],
       );
       openRecipe(recipe);
-      setNotice("Recipe added.");
+      setNotice(t("recipe.save.added"));
       void refreshQueue();
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : "Couldn't save the recipe.";
+      return error instanceof Error ? error.message : t("recipe.save.failed");
     }
   }
 
@@ -993,7 +1003,7 @@ function App() {
   function openEditSheet(recipe: Recipe) {
     if (!user) {
       setAuthMode("login");
-      setNotice("Sign in to edit a recipe.");
+      failNotice(t("recipe.edit.signIn"));
       return;
     }
     setNotice("");
@@ -1034,7 +1044,7 @@ function App() {
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-      if (!response.ok || !data.recipe) return data.error ?? "Couldn't update the recipe.";
+      if (!response.ok || !data.recipe) return serverText(data.error) ?? t("recipe.edit.failed");
       let recipe = data.recipe;
 
       if (image.file) {
@@ -1045,7 +1055,7 @@ function App() {
           body: blob,
         });
         const imageData = (await imageResponse.json().catch(() => ({}))) as { recipe?: Recipe; error?: string };
-        if (!imageResponse.ok || !imageData.recipe) return imageData.error ?? "Saved, but the photo couldn't be uploaded.";
+        if (!imageResponse.ok || !imageData.recipe) return serverText(imageData.error) ?? t("recipe.edit.photoFailed");
         recipe = imageData.recipe;
       }
 
@@ -1056,10 +1066,10 @@ function App() {
       );
       setDetail(recipe);
       setEditSheet(null);
-      setNotice("Recipe updated.");
+      setNotice(t("recipe.edit.updated"));
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : "Couldn't update the recipe.";
+      return error instanceof Error ? error.message : t("recipe.edit.failed");
     }
   }
 
@@ -1073,7 +1083,7 @@ function App() {
     setFailureDialog(null);
     setInstagramLink("");
     setRecipeText("");
-    setNotice("Request cancelled.");
+    setNotice(t("add.cancelled"));
   }
 
   async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
@@ -1084,7 +1094,7 @@ function App() {
     }
     const text = recipeText.trim();
     if (!text) {
-      setAddError("Paste a recipe first.");
+      setAddError(t("add.text.empty"));
       return;
     }
     setAddError("");
@@ -1110,10 +1120,10 @@ function App() {
         setFailureDialog({
           jobId: result.job.id,
           url: undefined,
-          title: "Text already tried",
+          title: t("queue.textTried.title"),
           message:
-            result.message ??
-            "This text was tried before but the AI could not turn it into a recipe.",
+            serverText(result.message) ??
+            t("queue.textTried.before"),
         });
         return;
       }
@@ -1121,8 +1131,8 @@ function App() {
         registerImportedRecipe(
           result.recipe,
           result.duplicate
-            ? "This text was already saved. Opened it and added it to your favorites."
-            : "Recipe normalized and saved to your recipe box.",
+            ? t("add.textAlreadySaved")
+            : t("add.textSaved"),
           { openDetail: true, switchTab: true },
         );
         return;
@@ -1131,18 +1141,18 @@ function App() {
         // New job (202): clear the field and keep the sheet open; it shows under YOUR RECIPE.
         // Already queued (200): you became a watcher; scroll to that job (DESIGN.md 4.5).
         setRecipeText("");
-        if (response.status === 202) setNotice("Added to the queue.");
+        if (response.status === 202) setNotice(t("add.queued"));
         else {
-          setNotice("Already in the queue. You’ll get it when it’s ready.");
+          setNotice(t("add.alreadyQueued"));
           setScrollToJob(result.job.id);
         }
         void refreshQueue();
         void pollJobStatus(result.job.id);
         return;
       }
-      throw new Error(result.error ?? "Unexpected server response.");
+      throw new Error(serverText(result.error) ?? t("common.unexpectedResponse"));
     } catch (error) {
-      setAddError(error instanceof Error ? error.message : "Couldn't queue that recipe. Try again.");
+      setAddError(error instanceof Error ? error.message : t("add.queueFailed"));
     } finally {
       setIsSubmittingText(false);
     }
@@ -1207,7 +1217,7 @@ function App() {
           email?: string;
         };
         if (accountNeededToAdd(response, data)) return;
-        throw new Error(data.error ?? "Recipe import failed. Try again.");
+        throw new Error(serverText(data.error) ?? t("add.importFailed"));
       }
       const result = (await response.json()) as {
         alreadyFailed?: boolean;
@@ -1223,8 +1233,8 @@ function App() {
           jobId: result.job.id,
           url: url.href,
           message:
-            result.message ??
-            "This link was tried before but it was not possible to extract the recipe.",
+            serverText(result.message) ??
+            t("queue.linkTried.before"),
         });
         return;
       }
@@ -1233,11 +1243,11 @@ function App() {
           result.recipe,
           result.reason === "source"
             ? user
-              ? "This link was already saved. Opened it and added it to your favorites."
-              : "This link was already saved. Here's the recipe."
+              ? t("add.linkAlreadySavedFavorite")
+              : t("add.linkAlreadySaved")
             : result.duplicate
-              ? "Same recipe found. The new link was added to it."
-              : "Recipe extracted and saved to your recipe box.",
+              ? t("add.sameRecipe")
+              : t("add.linkSaved"),
           { openDetail: true, switchTab: true },
         );
         return;
@@ -1246,16 +1256,16 @@ function App() {
         // New job (202): clear the field and keep the sheet open; it shows under YOUR RECIPE.
         // Already queued (200): you became a watcher; scroll to that job (DESIGN.md 4.5).
         setInstagramLink("");
-        if (response.status === 202) setNotice("Added to the queue.");
+        if (response.status === 202) setNotice(t("add.queued"));
         else {
-          setNotice("Already in the queue. You’ll get it when it’s ready.");
+          setNotice(t("add.alreadyQueued"));
           setScrollToJob(result.job.id);
         }
         void refreshQueue();
         void pollJobStatus(result.job.id);
         return;
       }
-      throw new Error("Unexpected server response.");
+      throw new Error(t("common.unexpectedResponse"));
     } catch (error) {
       setAddError(error instanceof Error ? error.message : "Recipe import failed. Try again.");
     } finally {
@@ -1266,22 +1276,22 @@ function App() {
   async function pollJobStatus(jobId: string) {
     try {
       const response = await apiFetch(`/api/recipes/import/status/${jobId}`);
-      if (!response.ok) throw new Error("Failed to check job status.");
+      if (!response.ok) throw new Error(t("queue.statusFailed"));
       const result = (await response.json()) as { job: ImportJob };
       const job = result.job;
       if (job.status === "completed") {
-        if (!job.recipeId) setNotice("The recipe finished, but it couldn't be loaded.");
+        if (!job.recipeId) failNotice(t("queue.finishedNotLoaded"));
         void refreshQueue();
         return;
       }
       if (job.status === "failed") {
-        setNotice(`Failed to extract recipe: ${job.errorMessage ?? job.error ?? "Unknown error during extraction."}`);
+        failNotice(t("queue.extractFailed", { reason: serverText(job.errorMessage ?? job.error) ?? t("queue.unknownError") }));
         void refreshQueue();
         return;
       }
       window.setTimeout(() => void pollJobStatus(jobId), 2000);
     } catch {
-      setNotice("Lost connection to the import job. Please try again.");
+      failNotice(t("queue.lostConnection"));
     }
   }
 
@@ -1298,7 +1308,7 @@ function App() {
     return { response, data };
   }
 
-  async function signIn(email: string, password: string, welcome = "Welcome back!"): Promise<string | null> {
+  async function signIn(email: string, password: string, welcome = t("account.welcomeBack")): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/login", { email, password });
       if (!response.ok) {
@@ -1307,9 +1317,9 @@ function App() {
           setAuthMode("verify");
           return null;
         }
-        return data.error ?? "That email and password don’t match.";
+        return serverText(data.error) ?? t("account.wrongPassword");
       }
-      if (!data.token || !data.user) return "Sign in failed. Try again.";
+      if (!data.token || !data.user) return t("account.signInFailed");
       setToken(data.token);
       setUser(data.user);
       setAuthMode(null);
@@ -1320,7 +1330,7 @@ function App() {
       }
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
@@ -1331,7 +1341,7 @@ function App() {
         setToken(data.token);
         setUser(data.user);
         setAuthMode(null);
-        setNotice("Account created. Welcome to Recipetor!");
+        setNotice(t("account.created"));
         if (addAfterSignIn) {
           setAddAfterSignIn(false);
           navigate(TAB_ROOTS.add);
@@ -1343,63 +1353,63 @@ function App() {
         setAuthMode("verify");
         return null;
       }
-      return data.error ?? "Couldn’t create the account.";
+      return serverText(data.error) ?? t("account.createFailed");
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
   async function verifyCode(code: string): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/verify-email", { email: verifyEmail, code });
-      if (!response.ok) return data.error ?? "That code didn’t work.";
+      if (!response.ok) return serverText(data.error) ?? t("account.badCode");
       setAuthMode("login");
-      setNotice("Email verified. You can sign in now.");
+      setNotice(t("account.verified"));
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
   async function resendVerification(): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/resend-verification", { email: verifyEmail });
-      return response.ok ? null : (data.error ?? "Couldn’t send a new code.");
+      return response.ok ? null : (serverText(data.error) ?? t("account.resendFailed"));
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
   async function sendResetCode(email: string): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/forgot-password", { email });
-      if (!response.ok) return data.error ?? "Couldn’t send the code.";
+      if (!response.ok) return serverText(data.error) ?? t("account.sendFailed");
       setResetEmail(email);
       setAuthMode("reset-password");
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
   async function resetPassword(code: string, newPassword: string): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/reset-password", { email: resetEmail, code, newPassword });
-      if (!response.ok) return data.error ?? "That code didn’t work.";
+      if (!response.ok) return serverText(data.error) ?? t("account.badCode");
       setAuthMode("login");
-      setNotice("Password changed. Sign in with the new one.");
+      setNotice(t("account.passwordChanged"));
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
   async function resendResetCode(): Promise<string | null> {
     try {
       const { response, data } = await postAuth("/api/auth/resend-password-reset", { email: resetEmail });
-      return response.ok ? null : (data.error ?? "Couldn’t send a new code.");
+      return response.ok ? null : (serverText(data.error) ?? t("account.resendFailed"));
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
@@ -1408,13 +1418,13 @@ function App() {
     try {
       const response = await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ displayName }) });
       const data = (await response.json().catch(() => ({}))) as { user?: User; error?: string };
-      if (!response.ok || !data.user) return data.error ?? "Couldn’t save your name.";
+      if (!response.ok || !data.user) return serverText(data.error) ?? t("account.nameFailed");
       const updated = data.user;
       setUser((current) => (current ? { ...current, ...updated } : updated));
-      setNotice("Profile updated.");
+      setNotice(t("account.profileUpdated"));
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
@@ -1431,11 +1441,11 @@ function App() {
     setRecipes((current) => current.map((recipe) => ({ ...recipe, isFavorite: false, myRating: null, canDelete: false })));
     setFavorites([]);
     setHistory([]);
-    setNotice("Signed out.");
+    setNotice(t("account.signedOut"));
   }
 
   async function deleteAccount(password: string): Promise<string | null> {
-    if (!token) return "Sign in first.";
+    if (!token) return t("account.signInFirst");
     try {
       const response = await apiFetch("/api/auth/delete-account", {
         method: "DELETE",
@@ -1443,7 +1453,7 @@ function App() {
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => ({}))) as { error?: string };
-        return data.error ?? "Couldn’t delete the account.";
+        return serverText(data.error) ?? t("account.deleteFailed");
       }
       setToken(null);
       setUser(null);
@@ -1453,10 +1463,10 @@ function App() {
       setAuthMode(null);
       clearOfflineRecipes();
       void turnOffPush(null);
-      setNotice("Your account was deleted.");
+      setNotice(t("account.deleted"));
       return null;
     } catch {
-      return "Couldn’t reach the server. Check your connection.";
+      return t("common.offline");
     }
   }
 
@@ -1564,22 +1574,18 @@ function App() {
       !user ? (
         // Signed out (a shared link or /add opened directly): adding needs a verified account.
         <div className="add-screen ui-root">
-          <LargeTitleHeader title="Add" />
+          <LargeTitleHeader title={t("tab.add")} />
           <EmptyStateV2
             icon="lock"
-            title="Sign in to add recipes"
-            message={
-              instagramLink
-                ? "Your link is kept here. Sign in or create an account, verify your email, and add it."
-                : "Adding a recipe needs an account with a verified email."
-            }
+            title={t("add.gate.title")}
+            message={instagramLink ? t("add.gate.linkKept") : t("add.gate.message")}
             actions={
               <>
                 <Button block onClick={() => askToSignInForAdd("login")}>
-                  Sign in
+                  {t("account.signIn")}
                 </Button>
                 <Button kind="tinted" block onClick={() => askToSignInForAdd("register")}>
-                  Create account
+                  {t("account.createAccount")}
                 </Button>
               </>
             }
@@ -1587,16 +1593,16 @@ function App() {
         </div>
       ) : (
       <div className="add-screen ui-root">
-        <LargeTitleHeader title="Add" />
+        <LargeTitleHeader title={t("tab.add")} />
         <PullToRefresh onRefresh={refreshQueue} />
         <div className="add-sheet-mode">
           <Segmented
-            label="How to add a recipe"
+            label={t("add.mode.label")}
             value={addMode}
             onChange={switchAddMode}
             options={[
-              { value: "link", label: "From link" },
-              { value: "text", label: "Type freely" },
+              { value: "link", label: t("add.mode.link") },
+              { value: "text", label: t("add.mode.text") },
             ]}
           />
         </div>
@@ -1614,9 +1620,9 @@ function App() {
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="go"
-                  label="Link to a post or video"
+                  label={t("add.link.label")}
                   error={Boolean(addError)}
-                  placeholder="Paste a link"
+                  placeholder={t("add.link.placeholder")}
                   value={instagramLink}
                   onChange={(value) => {
                     setInstagramLink(value);
@@ -1624,17 +1630,17 @@ function App() {
                   }}
                 />
               <p className={`ui-section-footer${addError ? " is-error" : ""}`}>
-                {addError || "Public Instagram, Facebook and TikTok posts and videos. We’ll turn it into a recipe you can cook."}
+                {addError || t("add.link.footer")}
               </p>
             </div>
             <div className="add-sheet-action">
               <Button type="submit" block busy={isSubmitting} disabled={isOffline}>
-                Add to queue
+                {t("add.link.submit")}
               </Button>
             </div>
             <div className="add-share-tip">
               <Section>
-                <Row icon="share" title="Share to Recipetor" chevron onClick={() => navigate("/share-setup")} />
+                <Row icon="share" title={t("share.setup.title")} chevron onClick={() => navigate("/share-setup")} />
               </Section>
             </div>
           </form>
@@ -1644,26 +1650,26 @@ function App() {
               footer={
                 addError ||
                 (recipeText.length > RECIPE_TEXT_MAX_CHARS * 0.8
-                  ? `No need to format it. We’ll sort it into ingredients and steps. ${recipeText.length.toLocaleString()} / ${RECIPE_TEXT_MAX_CHARS.toLocaleString()}`
-                  : "No need to format it. We’ll sort it into ingredients and steps.")
+                  ? t("add.text.footerCount", { count: recipeText.length, max: RECIPE_TEXT_MAX_CHARS })
+                  : t("add.text.footer"))
               }
               error={Boolean(addError)}
             >
               <MultilineRow
-                label="Recipe text"
+                label={t("add.text.label")}
                 value={recipeText}
                 onChange={(value) => {
                   setRecipeText(value);
                   setAddError("");
                 }}
-                placeholder="Type the recipe any way you like: name, ingredients, steps…"
+                placeholder={t("add.text.placeholder")}
                 minHeight={200}
                 maxLength={RECIPE_TEXT_MAX_CHARS}
               />
             </Section>
             <div className="add-sheet-action">
               <Button type="submit" block busy={isSubmittingText} disabled={isOffline || recipeText.trim().length === 0}>
-                Create recipe
+                {t("add.text.submit")}
               </Button>
             </div>
           </form>
@@ -1672,14 +1678,14 @@ function App() {
         <p className="add-sheet-status" role="status">
           <span className={`add-sheet-dot is-${serverState}`} aria-hidden="true" />
           {isOffline
-            ? "You’re offline. Adding a recipe needs a connection."
+            ? t("add.status.offline")
             : serverState === "checking"
-            ? "Checking the recipe extractor…"
+            ? t("add.status.checking")
             : serverState === "ready"
-              ? "Recipe extractor connected"
+              ? t("add.status.ready")
               : serverState === "extractor-missing"
-                ? "Extractor offline. Links wait in the queue until it’s back."
-                : "Recipe server unavailable. Try again in a moment."}
+                ? t("add.status.extractorOffline")
+                : t("add.status.serverDown")}
         </p>
 
         <QueueSections
@@ -1690,8 +1696,8 @@ function App() {
           onRetryText={(job) =>
             setFailureDialog({
               jobId: job.id,
-              title: "Text already tried",
-              message: job.errorMessage ?? "The AI could not turn this text into a recipe.",
+              title: t("queue.textTried.title"),
+              message: serverText(job.errorMessage) ?? t("queue.textTried.message"),
             })
           }
         />
@@ -1740,9 +1746,9 @@ function App() {
       <div className="not-found ui-root">
         <EmptyStateV2
           icon="compass"
-          title="Page not found"
-          message="This link doesn't go anywhere."
-          actions={<Button onClick={() => navigate("/")}>Go to Library</Button>}
+          title={t("notFound.title")}
+          message={t("notFound.message")}
+          actions={<Button onClick={() => navigate("/")}>{t("notFound.action")}</Button>}
         />
       </div>
     ) : null;
@@ -1774,26 +1780,26 @@ function App() {
 
   const libraryRoot = (
     <div className="screen library-root ui-root">
-      <LargeTitleHeader title="Library" />
+      <LargeTitleHeader title={t("tab.library")} />
 
       <PullToRefresh onRefresh={refreshLibrary} />
-      <SearchField value={query} onChange={setQuery} placeholder="Search recipes or ingredients" label="Search recipes or ingredients" />
+      <SearchField value={query} onChange={setQuery} placeholder={t("library.search")} label={t("library.search")} />
 
       <ChipRow>
-        <ToggleChip label="Favorites" icon="heart" on={favoritesOnly} onChange={setFavoritesOnly} />
-        <FilterChip label="Meal" options={MEAL_OPTIONS} selected={mealFilters} onChange={setMealFilters} />
-        <FilterChip label="Cuisine" options={cuisineOptions} selected={cuisineFilters} onChange={setCuisineFilters} />
-        <FilterChip label="Diet" options={DIET_OPTIONS} selected={dietFilters} onChange={setDietFilters} />
+        <ToggleChip label={t("library.favorites")} icon="heart" on={favoritesOnly} onChange={setFavoritesOnly} />
+        <FilterChip label={t("library.filter.meal")} options={MEAL_OPTIONS} selected={mealFilters} onChange={setMealFilters} format={(meal) => mealLabel(meal, t.language)} />
+        <FilterChip label={t("library.filter.cuisine")} options={cuisineOptions} selected={cuisineFilters} onChange={setCuisineFilters} format={(cuisine) => cuisineLabel(cuisine, t.language)} />
+        <FilterChip label={t("library.filter.diet")} options={DIET_OPTIONS} selected={dietFilters} onChange={setDietFilters} format={(diet) => dietLabel(diet, t.language)} />
         <FilterChip
-          label="Allergens"
+          label={t("library.filter.allergens")}
           options={ALLERGENS}
           selected={allergenFilters}
           onChange={setAllergenFilters}
-          format={(allergen) => `No ${allergen.toLowerCase()}`}
+          format={(allergen) => allergenFreeLabel(allergen, t.language)}
         />
         {chipFiltersSet && (
           <Button kind="text" onClick={clearLibraryFilters}>
-            Clear
+            {t("library.clear")}
           </Button>
         )}
       </ChipRow>
@@ -1808,12 +1814,12 @@ function App() {
         <div className="library-gate">
           <EmptyStateV2
             icon="heart"
-            title="Sign in to see your favorites"
-            message="Your favorites and history sync across devices."
+            title={t("library.favoritesGate.title")}
+            message={t("library.favoritesGate.message")}
             actions={
               <>
-                <Button block onClick={() => setAuthMode("login")}>Sign in</Button>
-                <Button kind="tinted" block onClick={() => setAuthMode("register")}>Create account</Button>
+                <Button block onClick={() => setAuthMode("login")}>{t("account.signIn")}</Button>
+                <Button kind="tinted" block onClick={() => setAuthMode("register")}>{t("account.createAccount")}</Button>
               </>
             }
           />
@@ -1827,7 +1833,7 @@ function App() {
               </div>
             ) : visibleRecipes.length > 0 ? (
               <Section
-                header={`${visibleRecipes.length} ${favoritesOnly ? pluralize(visibleRecipes.length, "favorite") : pluralize(visibleRecipes.length, "recipe")}`}
+                header={t(favoritesOnly ? "library.countFavorites" : "library.countRecipes", { count: visibleRecipes.length })}
               >
                 {visibleRecipes.map((recipe) => (
                   <RecipeRowV2
@@ -1849,17 +1855,17 @@ function App() {
             ) : filterActive ? (
               <EmptyStateV2
                 icon="search"
-                title={query.trim() ? `No results for “${query.trim()}”` : "No results"}
-                message="Try another word or clear the filters."
+                title={query.trim() ? t("library.noResultsFor", { query: query.trim() }) : t("library.noResults")}
+                message={t("library.noResults.message")}
               />
             ) : favoritesOnly ? (
-              <EmptyStateV2 icon="heart" title="No favorites yet" message="Tap the heart on a recipe to keep it here." />
+              <EmptyStateV2 icon="heart" title={t("library.noFavorites.title")} message={t("library.noFavorites.message")} />
             ) : (
               <EmptyStateV2
                 icon="soup"
-                title="No recipes yet"
-                message="Tap + to add one from a link."
-                actions={<Button onClick={openAddTab}>Add recipe</Button>}
+                title={t("library.empty.title")}
+                message={t("library.empty.message")}
+                actions={<Button onClick={openAddTab}>{t("library.empty.action")}</Button>}
               />
             )}
           </div>
@@ -1887,9 +1893,10 @@ function App() {
   );
   const tabItems = TAB_ITEMS.map((item) => ({
     ...item,
+    label: t(`tab.${item.id}`),
     href: TAB_ROOTS[item.id],
     badge: item.id === "classes" ? classBadge : item.id === "you" ? youBadge : 0,
-    ...(item.id === "add" ? { ariaLabel: "Add recipe", capsule: true } : {}),
+    ...(item.id === "add" ? { ariaLabel: t("tab.addAria"), capsule: true } : {}),
   }));
   function selectTab(id: string, event: { preventDefault: () => void }) {
     event.preventDefault();
@@ -1980,15 +1987,15 @@ function App() {
 
       {failureDialog && (
         <Alert
-          title={failureDialog.title ?? "Link already tried"}
+          title={failureDialog.title ?? t("queue.linkTried.title")}
           message={failureDialog.message}
           onDismiss={cancelFailedRetry}
           actions={[
-            { label: "Cancel", kind: "gray", onClick: cancelFailedRetry },
+            { label: t("common.cancel"), kind: "gray", onClick: cancelFailedRetry },
             user
-              ? { label: "Try again", kind: "filled", onClick: () => void retryFailedJob(failureDialog.jobId, failureDialog.url) }
+              ? { label: t("common.tryAgain"), kind: "filled", onClick: () => void retryFailedJob(failureDialog.jobId, failureDialog.url) }
               : {
-                  label: "Sign in to try again",
+                  label: t("queue.signInToRetry.action"),
                   kind: "filled",
                   onClick: () => {
                     setFailureDialog(null);
@@ -2028,17 +2035,13 @@ function App() {
       {notice && (
         <div className="ui-root">
           <Toast
-            icon={/^(couldn|failed|lost|sign in|enter|that|the recipe finished)/i.test(notice) ? "alert-circle" : "check-circle"}
-            onClose={() => {
-              setNotice("");
-              setNoticeRecipe(null);
-            }}
+            icon={noticeError ? "alert-circle" : "check-circle"}
+            onClose={() => setNotice("")}
             onClick={
-              noticeRecipe && notice.startsWith("Recipe ready")
+              noticeRecipe
                 ? () => {
                     const recipe = noticeRecipe;
                     setNotice("");
-                    setNoticeRecipe(null);
                     if (route.name !== "library") navigate(TAB_ROOTS.library);
                     nav.transition("push", () => openRecipe(recipe));
                   }
@@ -2054,19 +2057,19 @@ function App() {
 }
 
 /** The detail pane before anything is picked in the list column (DESIGN.md 4.20). */
-const PANE_PLACEHOLDERS: Record<TabId, { icon: "soup" | "compass" | "plus" | "users" | "circle-user"; title: string; message: string }> = {
-  library: { icon: "soup", title: "Choose a recipe", message: "Its ingredients and steps show here." },
-  discover: { icon: "compass", title: "Choose a recipe", message: "Recipes shared by other families open here." },
-  add: { icon: "plus", title: "Add a recipe", message: "New recipes appear in your Library when they're ready." },
-  classes: { icon: "users", title: "Choose a class", message: "Its cook-alongs, gallery and families show here." },
-  you: { icon: "circle-user", title: "Your account", message: "Notifications, history and privacy open here." },
+const PANE_ICONS: Record<TabId, "soup" | "compass" | "plus" | "users" | "circle-user"> = {
+  library: "soup",
+  discover: "compass",
+  add: "plus",
+  classes: "users",
+  you: "circle-user",
 };
 
 function WidePanePlaceholder({ tab }: { tab: TabId }) {
-  const copy = PANE_PLACEHOLDERS[tab];
+  const t = useT();
   return (
     <div className="wide-pane-empty ui-root">
-      <EmptyStateV2 icon={copy.icon} title={copy.title} message={copy.message} />
+      <EmptyStateV2 icon={PANE_ICONS[tab]} title={t(`pane.${tab}.title`)} message={t(`pane.${tab}.message`)} />
     </div>
   );
 }

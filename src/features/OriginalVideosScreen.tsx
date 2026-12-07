@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { Icon, PushedNavBar, Section } from "../ui";
-import { pluralize, recipeSources, shortDate, shortenUrl, videoSourceLabel, type Recipe } from "../lib/recipe";
+import { addedByName, recipeSources, shortDate, shortenUrl, videoSourceLabel, type Recipe } from "../lib/recipe";
+import { localizeRecipe } from "../lib/language";
+import { useT } from "../lib/i18n";
 
 /**
  * Original videos (DESIGN.md 4.2.1): the posts and videos a recipe was found in, pushed from Recipe
@@ -8,16 +10,16 @@ import { pluralize, recipeSources, shortDate, shortenUrl, videoSourceLabel, type
  * app when it is installed. Only the first one has a picture: the recipe's photo comes from it.
  */
 export function OriginalVideosScreen({ recipe, onBack }: { recipe: Recipe; onBack: () => void }) {
+  const t = useT();
   const sources = recipeSources(recipe);
-  const addedBy = recipe.addedBy ? ` and added by ${recipe.addedBy}` : "";
+  const title = localizeRecipe(recipe, t.language).recipe.title;
   return (
     <div className="original-videos ui-root">
-      <PushedNavBar title="Original videos" onBack={onBack} backLabel="Recipe" />
+      <PushedNavBar title={t("videos.title")} onBack={onBack} backLabel={t("screen.recipe")} />
       <p className="original-videos-intro">
-        {recipe.title} was found in {sources.length} {pluralize(sources.length, "video")}
-        {addedBy}. Tap {sources.length === 1 ? "it" : "one"} to watch it in the app it came from.
+        {t("videos.intro", { title, count: sources.length, addedBy: recipe.addedBy ? addedByName(recipe.addedBy) : "none" })}
       </p>
-      <Section footer="Opens in Instagram, Facebook or whichever app the video came from. Recipetor keeps only the link and the recipe it found.">
+      <Section footer={t("videos.footer")}>
         {sources.map((url, index) => {
           const image = index === 0 ? recipe.imageUrl : null;
           const added = shortDate(recipe.sourceAddedAt?.[index]);
@@ -32,8 +34,8 @@ export function OriginalVideosScreen({ recipe, onBack }: { recipe: Recipe; onBac
                 </span>
                 <span className="ui-row-text">
                   <span className="ui-row-title is-headline original-video-url">{shortenUrl(url)}</span>
-                  <span className="ui-row-subtitle">{[videoSourceLabel(url), added && `added ${added}`].filter(Boolean).join(" · ")}</span>
-                  {index === 0 && sources.length > 1 && <span className="original-video-first">First found</span>}
+                  <span className="ui-row-subtitle">{[videoSourceLabel(url), added && t("videos.addedOn", { date: added })].filter(Boolean).join(" · ")}</span>
+                  {index === 0 && sources.length > 1 && <span className="original-video-first">{t("videos.firstFound")}</span>}
                 </span>
                 <span className="ui-row-trailing">
                   <Icon name="external-link" size={20} className="original-video-out" />

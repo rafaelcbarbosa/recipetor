@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Alert } from "./Overlay";
+import { t } from "../lib/i18n";
 
 type ConfirmOptions = {
   title: string;
@@ -20,7 +21,7 @@ function ConfirmDialog({ options, done }: { options: ConfirmOptions; done: (ok: 
       message={options.message}
       onDismiss={() => done(false, "")}
       actions={[
-        { label: options.cancelLabel ?? "Cancel", kind: "gray", onClick: () => done(false, "") },
+        { label: options.cancelLabel ?? t("common.cancel"), kind: "gray", onClick: () => done(false, "") },
         { label: options.confirmLabel, kind: options.destructive ? "danger" : "filled", onClick: () => done(true, value.trim()) },
       ]}
     >
