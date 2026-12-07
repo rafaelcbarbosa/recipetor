@@ -1,25 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import en from "../src/i18n/en.json" with { type: "json" };
-import ptBR from "../src/i18n/pt-BR.json" with { type: "json" };
+import { requestLanguage, text } from "./messages.js";
 
-/**
- * The page's language (DESIGN.md 2.9): the first of English or Portuguese in the browser's
- * Accept-Language, as the app picks it from navigator.languages. Text comes from the app's catalogs.
- */
-export function pageLanguage(request) {
-  const header = String(request.headers?.["accept-language"] ?? "");
-  for (const part of header.split(",")) {
-    const code = part.split(";")[0].trim();
-    if (/^pt(-|_|$)/i.test(code)) return "pt-BR";
-    if (/^en(-|_|$)/i.test(code)) return "en";
-  }
-  return "en";
-}
-
-function text(language, key) {
-  return (language === "pt-BR" ? ptBR : en)[key] ?? en[key];
-}
+/** The page's language (DESIGN.md 2.9): the browser's Accept-Language, as the app picks it. */
+export const pageLanguage = requestLanguage;
 
 function escapeHtml(value) {
   return String(value ?? "")

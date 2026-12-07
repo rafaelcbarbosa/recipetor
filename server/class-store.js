@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { html, text, userLanguage } from "./messages.js";
 
 const JOIN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const JOIN_CODE_LENGTH = 8;
@@ -54,9 +55,9 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function emailShell(title, body) {
+function emailShell(title, body, language = "en") {
   return `
-    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div lang="${language}" style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <h2 style="color: #29251f;">${escapeHtml(title)}</h2>
       ${body}
       <hr style="border: none; border-top: 1px solid #ece7df; margin: 20px 0;">
@@ -389,10 +390,14 @@ export function createClassStore(
       .catch(() => 0);
   }
 
-  function notifyClassAdmins(classId, type, payload, subject, body) {
+  /**
+   * `compose(language)` writes the subject and HTML body in one language, so each person gets the
+   * email and push in theirs: You › Language, or else the language their app last showed (DESIGN.md 2.9).
+   */
+  function notifyClassAdmins(classId, type, payload, compose) {
     const admins = db
       .prepare(
-        `SELECT u.id, u.email FROM class_members m JOIN users u ON u.id = m.user_id
+        `SELECT u.id, u.email, u.language, u.app_language FROM class_members m JOIN users u ON u.id = m.user_id
          WHERE m.class_id = ? AND m.role = 'admin' AND m.status = 'approved'`,
       )
       .all(classId);
@@ -402,20 +407,24 @@ export function createClassStore(
     );
     for (const admin of admins) {
       insert.run(randomUUID(), admin.id, type, classId, JSON.stringify(payload), timestamp);
+      const language = userLanguage(admin);
+      const { subject, body } = compose(language);
       pushNotification(admin.id, type, classId, subject, body);
-      void sendEmail(admin.email, subject, emailShell(subject, body)).catch(() => false);
+      void sendEmail(admin.email, subject, emailShell(subject, body, language)).catch(() => false);
     }
     return admins;
   }
 
-  function notifyUser(userId, type, classId, payload, subject, body) {
-    const user = db.prepare("SELECT email FROM users WHERE id = ?").get(userId);
+  function notifyUser(userId, type, classId, payload, compose) {
+    const user = db.prepare("SELECT email, language, app_language FROM users WHERE id = ?").get(userId);
     db.prepare(
       "INSERT INTO notifications (id, user_id, type, class_id, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     ).run(randomUUID(), userId, type, classId, JSON.stringify(payload), now());
+    const language = userLanguage(user);
+    const { subject, body } = compose(language);
     pushNotification(userId, type, classId, subject, body);
     if (user?.email) {
-      void sendEmail(user.email, subject, emailShell(subject, body)).catch(() => false);
+      void sendEmail(user.email, subject, emailShell(subject, body, language)).catch(() => false);
     }
   }
 
@@ -489,23 +498,17 @@ export function createClassStore(
       const parent = db.prepare("SELECT display_name, email FROM users WHERE id = ?").get(userId);
       const parentName = parent?.display_name || parent?.email || "A parent";
       const childList = names.map((name) => `<li>${escapeHtml(name)}</li>`).join("");
-      notifyClassAdmins(
-        row.id,
-        "join_request",
-        { memberId: member.id, parentName, childNames: names },
-        `New request to join ${className}`,
-        `<p><strong>${escapeHtml(parentName)}</strong> asked to join <strong>${escapeHtml(className)}</strong>.</p>
-         <p>Children:</p><ul>${childList}</ul>
-         <p><a href="${origin.replace(/\/$/, "")}/classes/${row.id}/approvals">Review the request</a></p>`,
-      );
+      notifyClassAdmins(row.id, "join_request", { memberId: member.id, parentName, childNames: names }, (language) => ({
+        subject: text(language, "email.joinRequest.subject", { className }),
+        body: `<p>${html(language, "email.joinRequest.body", { parent: parentName, className })}</p>
+         <p>${html(language, "email.joinRequest.children")}</p><ul>${childList}</ul>
+         <p><a href="${origin.replace(/\/$/, "")}/classes/${row.id}/approvals">${html(language, "email.joinRequest.review")}</a></p>`,
+      }));
     } else {
-      notifyClassAdmins(
-        row.id,
-        "member_joined",
-        { memberId: member.id },
-        `A family joined ${className}`,
-        `<p>A family joined <strong>${escapeHtml(className)}</strong>.</p>`,
-      );
+      notifyClassAdmins(row.id, "member_joined", { memberId: member.id }, (language) => ({
+        subject: text(language, "email.memberJoined.subject", { className }),
+        body: `<p>${html(language, "email.memberJoined.body", { className })}</p>`,
+      }));
     }
 
     return { member: memberFromRow(member), class: getClassForUser(row.id, userId), pending: status === "pending" };
@@ -541,27 +544,21 @@ export function createClassStore(
       `UPDATE class_members SET status = ?, decline_message = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
     ).run(status, status === "declined" ? cleanText(message, 300) || null : null, actorId, timestamp, timestamp, memberId);
     db.prepare("UPDATE classes SET updated_at = ? WHERE id = ?").run(timestamp, classId);
-    const className = classById(classId)?.name ?? "your class";
+    const storedName = classById(classId)?.name ?? null;
+    const classNameIn = (language) => storedName ?? text(language, "email.yourClass");
     if (status === "approved") {
-      notifyUser(
-        member.user_id,
-        "join_approved",
-        classId,
-        { memberId },
-        `You are approved to join ${className}`,
-        `<p>Your request to join <strong>${escapeHtml(className)}</strong> was approved.</p>
-         <p><a href="${origin.replace(/\/$/, "")}/classes/${classId}">Go to the class</a></p>`,
-      );
+      notifyUser(member.user_id, "join_approved", classId, { memberId }, (language) => ({
+        subject: text(language, "email.joinApproved.subject", { className: classNameIn(language) }),
+        body: `<p>${html(language, "email.joinApproved.body", { className: classNameIn(language) })}</p>
+         <p><a href="${origin.replace(/\/$/, "")}/classes/${classId}">${html(language, "email.joinApproved.link")}</a></p>`,
+      }));
     } else {
-      notifyUser(
-        member.user_id,
-        "join_declined",
-        classId,
-        { memberId, message: cleanText(message, 300) },
-        `Your request to join ${className}`,
-        `<p>Your request to join <strong>${escapeHtml(className)}</strong> was declined.</p>
-         ${message ? `<p>Message: ${escapeHtml(message)}</p>` : ""}`,
-      );
+      const note = cleanText(message, 300);
+      notifyUser(member.user_id, "join_declined", classId, { memberId, message: note }, (language) => ({
+        subject: text(language, "email.joinDeclined.subject", { className: classNameIn(language) }),
+        body: `<p>${html(language, "email.joinDeclined.body", { className: classNameIn(language) })}</p>
+         ${note ? `<p>${html(language, "email.joinDeclined.message", { message: note })}</p>` : ""}`,
+      }));
     }
     return { member: memberFromRow(db.prepare("SELECT * FROM class_members WHERE id = ?").get(memberId)) };
   }
@@ -590,14 +587,11 @@ export function createClassStore(
     const timestamp = now();
     db.prepare("UPDATE class_members SET status = 'removed', updated_at = ? WHERE id = ?").run(timestamp, memberId);
     db.prepare("UPDATE classes SET updated_at = ? WHERE id = ?").run(timestamp, classId);
-    notifyUser(
-      member.user_id,
-      "member_removed",
-      classId,
-      { memberId },
-      "You were removed from a class",
-      `<p>You were removed from <strong>${escapeHtml(classById(classId)?.name ?? "a class")}</strong>.</p>`,
-    );
+    const removedFrom = classById(classId)?.name ?? null;
+    notifyUser(member.user_id, "member_removed", classId, { memberId }, (language) => ({
+      subject: text(language, "email.removed.subject"),
+      body: `<p>${html(language, "email.removed.body", { className: removedFrom ?? text(language, "email.aClass") })}</p>`,
+    }));
     return { removed: true };
   }
 
@@ -628,14 +622,11 @@ export function createClassStore(
     if (!member) return { error: "NOT_FOUND" };
     if (member.status !== "approved") return { error: "NOT_APPROVED" };
     db.prepare("UPDATE class_members SET role = 'admin', updated_at = ? WHERE id = ?").run(now(), memberId);
-    notifyUser(
-      member.user_id,
-      "admin_added",
-      classId,
-      { memberId },
-      "You are now a class admin",
-      `<p>You are now an admin of <strong>${escapeHtml(classById(classId)?.name ?? "a class")}</strong>.</p>`,
-    );
+    const adminOf = classById(classId)?.name ?? null;
+    notifyUser(member.user_id, "admin_added", classId, { memberId }, (language) => ({
+      subject: text(language, "email.adminAdded.subject"),
+      body: `<p>${html(language, "email.adminAdded.body", { className: adminOf ?? text(language, "email.aClass") })}</p>`,
+    }));
     return { member: memberFromRow(db.prepare("SELECT * FROM class_members WHERE id = ?").get(memberId)) };
   }
 

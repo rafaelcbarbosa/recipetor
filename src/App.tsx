@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { languageSetting, localizeRecipe, readerLanguage, setLanguageSetting, useReaderLanguage, type LanguageSetting } from "./lib/language";
+import { currentLanguage, languageSetting, localizeRecipe, readerLanguage, setLanguageSetting, useReaderLanguage, type LanguageSetting } from "./lib/language";
 import "./App.css";
 import { isFlatPage, parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
@@ -236,6 +236,8 @@ function App() {
     async (path: string, options: RequestInit = {}) => {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
+        // The language the app shows, for server text and emails (DESIGN.md 2.9).
+        "X-Recipetor-Language": currentLanguage(),
         ...((options.headers as Record<string, string> | undefined) ?? {}),
       };
       if (token) headers.Authorization = `Bearer ${token}`;

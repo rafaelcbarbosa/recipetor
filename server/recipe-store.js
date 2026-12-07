@@ -9,6 +9,7 @@ import { createClassStore, initClassSchema } from "./class-store.js";
 import { createPublicStore, UNNAMED_ADDER } from "./public-store.js";
 import { createPushStore, createWebPushSender, initPushSchema, loadVapidKeys } from "./push.js";
 import { detectAllergens, resolveAllergens } from "./allergens.js";
+import { html, supportedLanguage, text, userLanguage } from "./messages.js";
 
 const FINISHED_JOB_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const COMPLETED_JOB_LIMIT = 10;
@@ -109,20 +110,26 @@ function sendCodeEmail(emailSender, to, subject, html, code, label) {
     });
 }
 
-function codeEmailHtml(title, intro, code) {
-  return `
-    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h2 style="color: #333;">${title}</h2>
-      <p>${intro}</p>
+/** A code email in the person's language (DESIGN.md 2.9): "verify" or "reset", first send or resend. */
+function codeEmail(language, kind, code, resend = false) {
+  const subjectKey = kind === "verify" ? (resend ? "email.verify.resendSubject" : "email.verify.subject") : resend ? "email.reset.resendSubject" : "email.reset.subject";
+  const introKey = kind === "verify" ? "email.verify.intro" : resend ? "email.reset.resendIntro" : "email.reset.intro";
+  return {
+    subject: text(language, subjectKey),
+    html: `
+    <div lang="${language}" style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <h2 style="color: #333;">${html(language, kind === "verify" ? "email.verify.title" : "email.reset.title")}</h2>
+      <p>${html(language, introKey)}</p>
       <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
         <span style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #333;">${code}</span>
       </div>
-      <p>This code expires in 15 minutes.</p>
-      <p>If you didn't request this, please ignore this email.</p>
+      <p>${html(language, "email.code.expires")}</p>
+      <p>${html(language, "email.code.ignore")}</p>
       <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-      <p style="color: #666; font-size: 12px;">recipetor</p>
+      <p style="color: #666; font-size: 12px;">Recipetor</p>
     </div>
-  `;
+  `,
+  };
 }
 
 const PREPARATION_WORDS = new Set([
@@ -382,6 +389,10 @@ export function createRecipeStore(
   // You › Language (DESIGN.md 2.9, 8): null follows the phone, otherwise "en" or "pt-BR".
   if (!userColumns.some((col) => col.name === "language")) {
     db.exec("ALTER TABLE users ADD COLUMN language TEXT");
+  }
+  // The language the person's app last showed, so "Same as phone" emails and pushes match it.
+  if (!userColumns.some((col) => col.name === "app_language")) {
+    db.exec("ALTER TABLE users ADD COLUMN app_language TEXT");
   }
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -755,15 +766,16 @@ export function createRecipeStore(
   });
   const publicStore = createPublicStore(db);
 
-  function createUser(email, password, displayName = null) {
+  function createUser(email, password, displayName = null, language = "en") {
     const existing = userByEmail.get(email);
     if (existing) throw new Error("Email already registered");
     const id = randomUUID();
     const salt = generateSalt();
     const passwordHash = hashPassword(password, salt);
     const now = new Date().toISOString();
-    db.prepare("INSERT INTO users (id, email, password_hash, salt, email_verified, display_name, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)")
-      .run(id, email, passwordHash, salt, displayName ? String(displayName).trim().slice(0, 80) || null : null, now);
+    const appLanguage = supportedLanguage(language) ?? "en";
+    db.prepare("INSERT INTO users (id, email, password_hash, salt, email_verified, display_name, created_at, app_language) VALUES (?, ?, ?, ?, 0, ?, ?, ?)")
+      .run(id, email, passwordHash, salt, displayName ? String(displayName).trim().slice(0, 80) || null : null, now, appLanguage);
     
     // Generate verification code
     const code = generateCode(); // 6-digit code
@@ -772,14 +784,8 @@ export function createRecipeStore(
     createVerificationCodeStmt.run(codeId, email, code, expiresAt, now);
 
     // Send the code by email. Registration still succeeds if delivery fails.
-    sendCodeEmail(
-      emailSender,
-      email,
-      "Verify your recipetor email",
-      codeEmailHtml("Verify your email", "Use this code to finish creating your recipetor account.", code),
-      code,
-      "Verification code",
-    );
+    const message = codeEmail(appLanguage, "verify", code);
+    sendCodeEmail(emailSender, email, message.subject, message.html, code, "Verification code");
 
     return { id, email, displayName: displayName ? String(displayName).trim().slice(0, 80) || null : null, createdAt: now };
   }
@@ -804,6 +810,13 @@ export function createRecipeStore(
   }
 
   /** You › Language: "en", "pt-BR", or null to follow the phone. Anything else is ignored. */
+  /** Remembers the language the person's app shows (sent with each request), when it changed. */
+  function noteAppLanguage(id, language) {
+    const value = supportedLanguage(language);
+    if (!id || !value) return;
+    db.prepare("UPDATE users SET app_language = ? WHERE id = ? AND app_language IS NOT ?").run(value, id, value);
+  }
+
   function updateUserLanguage(id, language) {
     if (language !== null && !SUPPORTED_LANGS.includes(language)) return getUserById(id);
     db.prepare("UPDATE users SET language = ? WHERE id = ?").run(language, id);
@@ -858,7 +871,7 @@ export function createRecipeStore(
     return { success: true, message: "Email verified successfully" };
   }
 
-  function resendVerificationCode(email) {
+  function resendVerificationCode(email, language = null) {
     const user = userByEmail.get(email);
     if (!user) return { success: false, message: "User not found" };
     if (user.email_verified) return { success: false, message: "Email already verified" };
@@ -873,19 +886,13 @@ export function createRecipeStore(
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
     createVerificationCodeStmt.run(codeId, email, code, expiresAt, now);
 
-    sendCodeEmail(
-      emailSender,
-      email,
-      "Your new recipetor verification code",
-      codeEmailHtml("Verify your email", "Use this code to finish creating your recipetor account.", code),
-      code,
-      "Verification code",
-    );
+    const message = codeEmail(userLanguage({ language: user.language, app_language: language ?? user.app_language }), "verify", code, true);
+    sendCodeEmail(emailSender, email, message.subject, message.html, code, "Verification code");
 
     return { success: true, message: "Verification code sent" };
     }
 
-    function createPasswordResetCode(email) {
+    function createPasswordResetCode(email, language = null) {
       const user = userByEmail.get(email);
       if (!user) return { success: false, message: "User not found" };
 
@@ -899,14 +906,8 @@ export function createRecipeStore(
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 minutes
       createPasswordResetCodeStmt.run(codeId, email, code, expiresAt, now);
 
-      sendCodeEmail(
-        emailSender,
-        email,
-        "Reset your recipetor password",
-        codeEmailHtml("Reset your password", "You requested a password reset for your recipetor account.", code),
-        code,
-        "Password reset code",
-      );
+      const message = codeEmail(userLanguage({ language: user.language, app_language: language ?? user.app_language }), "reset", code);
+      sendCodeEmail(emailSender, email, message.subject, message.html, code, "Password reset code");
 
       return { success: true, message: "Password reset code sent" };
     }
@@ -936,7 +937,7 @@ export function createRecipeStore(
       return { success: true, message: "Password reset successfully" };
     }
 
-    function resendPasswordResetCode(email) {
+    function resendPasswordResetCode(email, language = null) {
       const user = userByEmail.get(email);
       if (!user) return { success: false, message: "User not found" };
 
@@ -950,14 +951,8 @@ export function createRecipeStore(
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
       createPasswordResetCodeStmt.run(codeId, email, code, expiresAt, now);
 
-      sendCodeEmail(
-        emailSender,
-        email,
-        "Your new recipetor password reset code",
-        codeEmailHtml("Reset your password", "You requested a new password reset code for your recipetor account.", code),
-        code,
-        "Password reset code",
-      );
+      const message = codeEmail(userLanguage({ language: user.language, app_language: language ?? user.app_language }), "reset", code, true);
+      sendCodeEmail(emailSender, email, message.subject, message.html, code, "Password reset code");
 
       return { success: true, message: "Password reset code sent" };
     }
@@ -2395,6 +2390,7 @@ export function createRecipeStore(
     getUserById,
     updateUserDisplayName,
     updateUserLanguage,
+    noteAppLanguage,
     verifyUser,
     deleteUser,
     checkUserPassword,

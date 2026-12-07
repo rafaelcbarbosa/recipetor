@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRecipeStore } from "./recipe-store.js";
 import { createClassRouter } from "./class-routes.js";
 import { createPublicPageHandler } from "./public-page.js";
+import { requestLanguage } from "./messages.js";
 import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, translateRecipeText, useHttpExtractor } from "./http-extractor.js";
 import { validateRecipeResult } from "./recipe-schema.js";
 import { filtersFromParams, matchesRecipe } from "../shared/recipe-filter.js";
@@ -616,6 +617,14 @@ export function createServer({
     const pathname = new URL(request.url, "http://localhost").pathname;
     const url = new URL(request.url, "http://localhost");
     request.userId = extractUserId(request);
+    // The app says which language it shows; emails and pushes for "Same as phone" follow it (DESIGN.md 2.9).
+    if (request.userId && request.headers["x-recipetor-language"]) {
+      try {
+        store.noteAppLanguage?.(request.userId, request.headers["x-recipetor-language"]);
+      } catch {
+        // Best effort; never fails a request.
+      }
+    }
 
     if (pathname === "/api/health" && request.method === "GET") {
       let available = false;
@@ -640,7 +649,7 @@ export function createServer({
       if (!email || !email.includes("@")) return jsonResponse(response, 400, { error: "Valid email required." });
       if (!password || password.length < 6) return jsonResponse(response, 400, { error: "Password must be at least 6 characters." });
       try {
-        const user = store.createUser(email, password, body?.displayName ?? null);
+        const user = store.createUser(email, password, body?.displayName ?? null, requestLanguage(request));
         // User created but email not verified - return info about verification
         return jsonResponse(response, 200, { 
           user: { id: user.id, email: user.email, displayName: user.displayName ?? null }, 
@@ -667,7 +676,7 @@ export function createServer({
       const body = await readJson(request);
       const email = body?.email?.toString().trim().toLowerCase();
       if (!email) return jsonResponse(response, 400, { error: "Email required." });
-      const result = store.resendVerificationCode(email);
+      const result = store.resendVerificationCode(email, requestLanguage(request));
       if (!result.success) return jsonResponse(response, 400, { error: result.message });
       return jsonResponse(response, 200, { message: result.message });
     }
@@ -676,7 +685,7 @@ export function createServer({
       const body = await readJson(request);
       const email = body?.email?.toString().trim().toLowerCase();
       if (!email || !email.includes("@")) return jsonResponse(response, 400, { error: "Valid email required." });
-      const result = store.createPasswordResetCode(email);
+      const result = store.createPasswordResetCode(email, requestLanguage(request));
       if (!result.success) return jsonResponse(response, 400, { error: result.message });
       return jsonResponse(response, 200, { message: result.message });
     }
@@ -697,7 +706,7 @@ export function createServer({
       const body = await readJson(request);
       const email = body?.email?.toString().trim().toLowerCase();
       if (!email) return jsonResponse(response, 400, { error: "Email required." });
-      const result = store.resendPasswordResetCode(email);
+      const result = store.resendPasswordResetCode(email, requestLanguage(request));
       if (!result.success) return jsonResponse(response, 400, { error: result.message });
       return jsonResponse(response, 200, { message: result.message });
     }

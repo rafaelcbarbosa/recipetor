@@ -1,5 +1,6 @@
 import type { RecipeTranslation } from "./recipe";
 import { serverText, t } from "./i18n";
+import { currentLanguage } from "./language";
 
 /** An error from the API: the message in the reader's language, and the server's own text. */
 export class ApiError extends Error {
@@ -19,6 +20,8 @@ export async function apiFetch<T = unknown>(
     ...rest,
     headers: {
       "Content-Type": "application/json",
+      // The language the app shows, for server text and emails (DESIGN.md 2.9).
+      "X-Recipetor-Language": currentLanguage(),
       ...(headers as Record<string, string> | undefined),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
@@ -49,6 +52,7 @@ export async function uploadImage(
     method: "POST",
     headers: {
       "Content-Type": contentType,
+      "X-Recipetor-Language": currentLanguage(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: file,
