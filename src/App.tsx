@@ -1890,6 +1890,12 @@ function App() {
         selectedId={wide && nav.route.name === "public" ? nav.route.id : undefined}
         onOpenRecipe={(id) => openFromList(`/r/${id}`)}
         onNeedAuth={() => setAuthMode("login")}
+        onFavoriteChange={(id, favorite) => {
+          patchRecipe(id, { isFavorite: favorite });
+          setFavorites((current) =>
+            favorite ? (current.includes(id) ? current : [...current, id]) : current.filter((favoriteId) => favoriteId !== id),
+          );
+        }}
       />
     </div>
   );

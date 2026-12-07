@@ -20,7 +20,7 @@ export {
   ToolbarGroup,
   type TabItem,
 } from "./Nav";
-export { Rating, RecipeRow, Row, Section } from "./List";
+export { FavoriteButton, Rating, RecipeRow, Row, Section } from "./List";
 export {
   Button,
   ButtonStack,

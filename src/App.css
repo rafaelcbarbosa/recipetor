@@ -3797,20 +3797,35 @@ a.ui-row.recipe-source {
 }
 
 .discover-card {
+  position: relative;
   flex: none;
+  width: 260px;
+  overflow: hidden;
+  border-radius: var(--r-group);
+  background: var(--surface);
+  scroll-snap-align: start;
+}
+
+.discover-card-open {
   display: grid;
   align-content: start;
   gap: 4px;
-  width: 260px;
+  width: 100%;
+  height: 100%;
   padding: 0 0 16px;
-  overflow: hidden;
   border: 0;
-  border-radius: var(--r-group);
-  background: var(--surface);
+  background: none;
   color: var(--label);
+  font: inherit;
   text-align: left;
-  scroll-snap-align: start;
   cursor: pointer;
+}
+
+/* The Favorite heart next to the title, under the image (DESIGN.md 4.9). */
+.discover-card .discover-card-heart {
+  position: absolute;
+  top: 164px;
+  right: 6px;
 }
 
 .discover-card-image {
@@ -3832,7 +3847,7 @@ a.ui-row.recipe-source {
 
 .discover-card-title {
   display: -webkit-box;
-  margin: 12px 16px 0;
+  margin: 12px 52px 0 16px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -3841,7 +3856,7 @@ a.ui-row.recipe-source {
 }
 
 .discover-card-credit {
-  margin: 0 16px;
+  margin: 0 52px 0 16px;
   color: var(--label-2);
   font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
 }

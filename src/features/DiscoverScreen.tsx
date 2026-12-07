@@ -3,7 +3,7 @@ import { apiFetch, type PublicRecipe } from "../lib/api";
 import { localizeRecipe } from "../lib/language";
 import { useT } from "../lib/i18n";
 import { addedByName, recipeSubtitle } from "../lib/recipe";
-import { Button, EmptyState, Icon, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows } from "../ui";
+import { Button, EmptyState, FavoriteButton, Icon, LargeTitleHeader, PullToRefresh, RecipeRow, SearchField, Section, SkeletonRows } from "../ui";
 
 type PublicSummary = Pick<
   PublicRecipe,
@@ -38,6 +38,7 @@ export function DiscoverScreen({
   token,
   onOpenRecipe,
   onNeedAuth,
+  onFavoriteChange,
   selectedId,
 }: {
   token: string | null;
@@ -46,6 +47,8 @@ export function DiscoverScreen({
   onOpenRecipe: (id: string) => void;
   onBack?: () => void;
   onNeedAuth: () => void;
+  /** Tells the Library, where a favorited recipe shows under Favorites (DESIGN.md 4.9). */
+  onFavoriteChange?: (id: string, favorite: boolean) => void;
 }) {
   const t = useT();
   const reader = t.language;
@@ -55,7 +58,6 @@ export function DiscoverScreen({
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState<string | null>(null);
 
   async function load(nextPage: number, append: boolean) {
     if (append) setLoadingMore(true);
@@ -82,21 +84,20 @@ export function DiscoverScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, token]);
 
-  async function toggleSave(recipe: PublicSummary) {
+  /** The Favorite heart (DESIGN.md 4.9): favoriting someone else's recipe is how you keep it. */
+  async function toggleFavorite(recipe: PublicSummary) {
     if (!token) {
       onNeedAuth();
       return;
     }
     const next = !recipe.isFavorite;
-    setSaving(recipe.id);
     setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: next } : item)) ?? null);
     try {
       await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
+      onFavoriteChange?.(recipe.id, next);
     } catch (err) {
       setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: !next } : item)) ?? null);
-      setError(err instanceof Error ? err.message : t("discover.saveFailed"));
-    } finally {
-      setSaving(null);
+      setError(err instanceof Error ? err.message : t("favorites.failed"));
     }
   }
 
@@ -141,13 +142,21 @@ export function DiscoverScreen({
               </h2>
               <div className="discover-carousel">
                 {featured.map((recipe) => (
-                  <button key={recipe.id} type="button" className="discover-card ui-press" onClick={() => onOpenRecipe(recipe.id)}>
-                    <span className="discover-card-image">
-                      {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
-                    </span>
-                    <span className="discover-card-title">{localizeRecipe(recipe, reader).recipe.title}</span>
-                    <span className="discover-card-credit">{sharedByText(recipe.sharedBy, t)}</span>
-                  </button>
+                  <div key={recipe.id} className="discover-card">
+                    <button type="button" className="discover-card-open ui-press" onClick={() => onOpenRecipe(recipe.id)}>
+                      <span className="discover-card-image">
+                        {recipe.imageUrl ? <img src={recipe.imageUrl} alt="" loading="lazy" /> : <Icon name="soup" size={40} />}
+                      </span>
+                      <span className="discover-card-title">{localizeRecipe(recipe, reader).recipe.title}</span>
+                      <span className="discover-card-credit">{sharedByText(recipe.sharedBy, t)}</span>
+                    </button>
+                    <FavoriteButton
+                      className="discover-card-heart"
+                      title={localizeRecipe(recipe, reader).recipe.title}
+                      favorite={Boolean(recipe.isFavorite)}
+                      onToggle={() => void toggleFavorite(recipe)}
+                    />
+                  </div>
                 ))}
               </div>
             </section>
@@ -163,12 +172,9 @@ export function DiscoverScreen({
                 meta={meta(recipe) || sharedByText(recipe.sharedBy, t)}
                 rating={recipe.ratingAvg}
                 ratingCount={recipe.ratingCount}
+                favorite={Boolean(recipe.isFavorite)}
                 onOpen={() => onOpenRecipe(recipe.id)}
-                trailing={
-                  <Button kind={recipe.isFavorite ? "gray" : "tinted"} small busy={saving === recipe.id} onClick={() => void toggleSave(recipe)}>
-                    {recipe.isFavorite ? t("discover.saved") : t("discover.save")}
-                  </Button>
-                }
+                onToggleFavorite={() => void toggleFavorite(recipe)}
               />
             ))}
           </Section>

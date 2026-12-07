@@ -133,6 +133,32 @@ export function Rating({ value, count }: { value: number; count: number }) {
   );
 }
 
+/** The Favorite heart: 44 × 44 target, 22 icon, outline --label-3, filled --tint (DESIGN.md 3.3, 4.9). */
+export function FavoriteButton({
+  title,
+  favorite,
+  onToggle,
+  className = "",
+}: {
+  title: string;
+  favorite: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className={`ui-toolbar-btn ui-press ui-heart${favorite ? " is-on" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={favorite ? t("favorites.remove", { title }) : t("favorites.add", { title })}
+      aria-pressed={favorite}
+      onClick={onToggle}
+    >
+      <Icon name="heart" size={22} filled={favorite} />
+    </button>
+  );
+}
+
 /** Recipe row: 60 thumbnail, title, meta, rating, heart (DESIGN.md 3.3). */
 export function RecipeRow({
   title,
@@ -156,10 +182,9 @@ export function RecipeRow({
   favorite?: boolean;
   onOpen: () => void;
   onToggleFavorite?: () => void;
-  /** Replaces the heart (e.g. a Save button in Discover). */
+  /** Replaces the heart. */
   trailing?: ReactNode;
 }) {
-  const t = useT();
   return (
     <li className="ui-row-item">
       <div className={`ui-row ui-recipe-row${selected ? " is-selected" : ""}`} aria-current={selected || undefined}>
@@ -171,18 +196,7 @@ export function RecipeRow({
             {rating != null && ratingCount > 0 && <Rating value={rating} count={ratingCount} />}
           </span>
         </button>
-        {trailing ??
-          (onToggleFavorite && (
-            <button
-              type="button"
-              className={`ui-toolbar-btn ui-press ui-heart${favorite ? " is-on" : ""}`}
-              aria-label={favorite ? t("favorites.remove", { title }) : t("favorites.add", { title })}
-              aria-pressed={favorite}
-              onClick={onToggleFavorite}
-            >
-              <Icon name="heart" size={22} filled={favorite} />
-            </button>
-          ))}
+        {trailing ?? (onToggleFavorite && <FavoriteButton title={title} favorite={Boolean(favorite)} onToggle={onToggleFavorite} />)}
       </div>
     </li>
   );
