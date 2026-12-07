@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
-import type { Nutrition, Recipe } from "../lib/recipe";
+import { recipeBaseServings, type Nutrition, type Recipe } from "../lib/recipe";
 import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
-import { RecipeDetail } from "./RecipeDetail";
 import { OriginalVideosScreen } from "./OriginalVideosScreen";
-import { sharedByText } from "./DiscoverScreen";
 import { useT } from "../lib/i18n";
 
-/** The public recipe in the shape the shared recipe screen uses; never editable here. */
+/** A public recipe fetched on its own (a shared link opened before the Library has loaded). */
 function asRecipe(recipe: PublicRecipe): Recipe {
   return {
     id: recipe.id,
@@ -40,149 +38,109 @@ function asRecipe(recipe: PublicRecipe): Recipe {
   };
 }
 
-/** Public recipe (DESIGN.md 4.13): `/r/:id`, the recipe detail layout without owner actions, plus a save banner. */
+/** What the recipe screen needs from this route; App renders the one Recipe detail (DESIGN.md 4.2). */
+export type RecipeView = {
+  servings: number;
+  onServingsChange: (servings: number) => void;
+  onBack?: () => void;
+  onOpenPosts: () => void;
+  footer?: ReactNode;
+};
+
+/**
+ * `/r/:id` (DESIGN.md 4.9, 4.13): a recipe opened from Discover or from a shared link. It is the same
+ * Recipe detail as in Library, rendered by App with the same actions, so the two never drift apart.
+ * Opened from a link (no back button), it adds the privacy link and the Recipetor banner.
+ */
 export function PublicRecipeScreen({
   recipeId,
   token,
+  known,
+  favorite,
+  renderRecipe,
+  onToggleFavorite,
   onBack,
-  onNeedAuth,
   onOpenPrivacy,
-  onNotice,
 }: {
   recipeId: string;
   token: string | null;
+  /** The recipe as the Library has it, with the reader's rating and permissions. */
+  known?: Recipe;
+  favorite: (recipe: Recipe) => boolean;
+  renderRecipe: (recipe: Recipe, view: RecipeView) => ReactNode;
+  onToggleFavorite: (recipe: Recipe) => void;
   /** Absent when the page was opened from a link: an entry page has no back button (DESIGN.md 4.13). */
   onBack?: () => void;
-  onNeedAuth: () => void;
   onOpenPrivacy: () => void;
-  onNotice?: (message: string, error?: boolean) => void;
 }) {
   const t = useT();
-  const [recipe, setRecipe] = useState<PublicRecipe | null>(null);
+  const [fetched, setFetched] = useState<Recipe | null>(null);
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [servings, setServings] = useState<number | null>(null);
   const [showPosts, setShowPosts] = useState(false);
+  const hasKnown = Boolean(known);
 
   useEffect(() => {
-    setLoading(true);
+    setServings(null);
+    setShowPosts(false);
+  }, [recipeId]);
+
+  useEffect(() => {
+    if (hasKnown) return;
+    let active = true;
+    setFailed(false);
     apiFetch<{ recipe: PublicRecipe }>(`/api/public/recipes/${recipeId}`, { token })
-      .then((data) => {
-        setRecipe(data.recipe);
-        setServings(data.recipe.baseServings ?? null);
-        setFailed(false);
-      })
-      .catch(() => setFailed(true))
-      .finally(() => setLoading(false));
-  }, [recipeId, token]);
+      .then((data) => active && setFetched(asRecipe(data.recipe)))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [recipeId, token, hasKnown]);
 
-  async function toggleFavorite() {
-    if (!token) {
-      onNeedAuth();
-      return;
-    }
-    if (!recipe) return;
-    const next = !recipe.isFavorite;
-    setRecipe({ ...recipe, isFavorite: next });
-    try {
-      await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
-      onNotice?.(next ? t("public.saved") : t("public.removed"));
-    } catch (err) {
-      setRecipe({ ...recipe, isFavorite: !next });
-      onNotice?.(err instanceof Error ? err.message : t("public.saveFailed"), true);
-    }
-  }
-
-  async function share() {
-    if (!recipe) return;
-    const url = `${window.location.origin}/r/${recipe.id}`;
-    try {
-      if (navigator.share) await navigator.share({ title: recipe.title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        onNotice?.(t("public.linkCopied"));
-      }
-    } catch {
-      // The share sheet was dismissed.
-    }
-  }
-
-  if (loading || failed || !recipe) {
+  const recipe = known ?? (fetched?.id === recipeId ? fetched : null);
+  if (!recipe) {
     return (
       <div className="public-recipe ui-root">
         <PushedNavBar title={t("screen.recipe")} onBack={onBack} />
-        {loading ? (
+        {failed ? (
+          <EmptyState icon="lock" title={t("public.unavailable.title")} message={t("public.unavailable.message")} />
+        ) : (
           <div className="public-recipe-loading">
             <SkeletonRows count={4} />
           </div>
-        ) : (
-          <EmptyState icon="lock" title={t("public.unavailable.title")} message={t("public.unavailable.message")} />
         )}
       </div>
     );
   }
 
-  const base = recipe.baseServings ?? 1;
-  const current = servings ?? base;
-  if (showPosts) return <OriginalVideosScreen recipe={asRecipe(recipe)} onBack={() => setShowPosts(false)} />;
-  const credit = (
-    <>
-      {sharedByText(recipe.sharedBy, t)}
-      {recipe.sourceUrl && (
-        <>
-          {" · "}
-          <a href={recipe.sourceUrl} target="_blank" rel="noreferrer noopener">
-            {recipe.sourceCredit ? t("public.source", { credit: recipe.sourceCredit }) : t("public.originalPost")}
-          </a>
-        </>
-      )}
-    </>
-  );
+  if (showPosts) return <OriginalVideosScreen recipe={recipe} onBack={() => setShowPosts(false)} />;
 
-  return (
-    <>
-      <RecipeDetail
-        recipe={asRecipe(recipe)}
-        favorite={Boolean(recipe.isFavorite)}
-        servings={current}
-        extraTags={[]}
-        signedIn={Boolean(token)}
-        readOnly
-        credit={credit}
-        onServingsChange={(value) => setServings(Math.max(1, value))}
-        onBack={onBack}
-        onToggleFavorite={() => void toggleFavorite()}
-        onShare={() => void share()}
-        onEdit={() => undefined}
-        onVisibility={() => undefined}
-        onOpenPosts={() => setShowPosts(true)}
-        onRate={() => undefined}
-        onAddTag={async () => null}
-        onSaveIngredient={async () => null}
-        onDelete={async () => null}
-        onNeedAuth={onNeedAuth}
-        footer={
-          <>
-            <p className="public-privacy">
-              <button type="button" className="ui-btn text ui-press" onClick={onOpenPrivacy}>
-                <span>{t("public.privacyLink")}</span>
-              </button>
-            </p>
-            {!recipe.isFavorite && (
-              <div className="public-banner ui-glass" role="complementary" aria-label={t("public.banner.label")}>
-                <img src="/favicon.svg" alt="" width={36} height={36} />
-                <span className="public-banner-text">
-                  <span className="public-banner-title">Recipetor</span>
-                  <span className="public-banner-sub">{t("public.banner.sub")}</span>
-                </span>
-                <Button small onClick={() => void toggleFavorite()}>
-                  {t("discover.save")}
-                </Button>
-              </div>
-            )}
-          </>
-        }
-      />
-    </>
-  );
+  const entry = !onBack;
+  return renderRecipe(recipe, {
+    servings: servings ?? recipeBaseServings(recipe),
+    onServingsChange: (value) => setServings(Math.max(1, value)),
+    onBack,
+    onOpenPosts: () => setShowPosts(true),
+    footer: entry ? (
+      <>
+        <p className="public-privacy">
+          <button type="button" className="ui-btn text ui-press" onClick={onOpenPrivacy}>
+            <span>{t("public.privacyLink")}</span>
+          </button>
+        </p>
+        {!favorite(recipe) && (
+          <div className="public-banner ui-glass" role="complementary" aria-label={t("public.banner.label")}>
+            <img src="/favicon.svg" alt="" width={36} height={36} />
+            <span className="public-banner-text">
+              <span className="public-banner-title">Recipetor</span>
+              <span className="public-banner-sub">{t("public.banner.sub")}</span>
+            </span>
+            <Button small onClick={() => onToggleFavorite(recipe)}>
+              {t("discover.save")}
+            </Button>
+          </div>
+        )}
+      </>
+    ) : undefined,
+  });
 }

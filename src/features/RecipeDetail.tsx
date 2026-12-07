@@ -50,8 +50,6 @@ export function RecipeDetail({
   onSaveIngredient,
   onDelete,
   onNeedAuth,
-  readOnly = false,
-  credit,
   footer,
 }: {
   recipe: Recipe;
@@ -74,11 +72,7 @@ export function RecipeDetail({
   onSaveIngredient: (index: number, changes: { amount?: number | null; unit?: string }) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
   onNeedAuth: () => void;
-  /** Someone else's public recipe (DESIGN.md 4.13): no rating, tags, ingredient edits or delete. */
-  readOnly?: boolean;
-  /** Line under the meta, e.g. "Shared by a family · Source". */
-  credit?: ReactNode;
-  /** Extra content at the end of the screen (the public page's banner). */
+  /** Extra content at the end of the screen (the shared link's banner, DESIGN.md 4.13). */
   footer?: ReactNode;
 }) {
   const t = useT();
@@ -135,7 +129,7 @@ export function RecipeDetail({
 
   const meta = [
     recipe.prepTimeMinutes ? t("recipe.minutes", { minutes: recipe.prepTimeMinutes }) : null,
-    t("recipe.servings", { count: base }),
+    // No servings here: the Ingredients stepper shows them (DESIGN.md 4.2, changed 2026-12-07).
     recipe.ratingCount
       ? `★ ${formatNumber(Number(recipe.ratingAvg ?? 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${formatNumber(recipe.ratingCount)})`
       : null,
@@ -236,7 +230,7 @@ export function RecipeDetail({
 
       <header className="recipe-title-block">
         <h1>{recipe.title}</h1>
-        <p>{meta}</p>
+        {meta && <p>{meta}</p>}
         {note && (
           <p className="recipe-translated">
             <Icon name="globe" size={15} />
@@ -248,8 +242,6 @@ export function RecipeDetail({
             </span>
           </p>
         )}
-        {credit && <p className="recipe-credit">{credit}</p>}
-        {recipe.description && readOnly && <p className="recipe-description">{recipe.description}</p>}
       </header>
 
       {/* Watch the original videos, tags and rating; side by side on wide screens (DESIGN.md 4.20). */}
@@ -278,18 +270,15 @@ export function RecipeDetail({
           // Diet tags are the app's own words; custom tags are people's content and stay as written.
           <TagChip key={tag}>{dietLabel(tag, reader)}</TagChip>
         ))}
-        {!readOnly && (
-          <AddTagChip
-            onClick={() => {
-              setTagDraft("");
-              setTagError("");
-              setTagSheet(true);
-            }}
-          />
-        )}
+        <AddTagChip
+          onClick={() => {
+            setTagDraft("");
+            setTagError("");
+            setTagSheet(true);
+          }}
+        />
       </div>
 
-      {!readOnly && (
       <Section>
         <li className="ui-row-item">
           <div className="ui-row recipe-rating">
@@ -311,7 +300,6 @@ export function RecipeDetail({
           </div>
         </li>
       </Section>
-      )}
 
       </div>
 
@@ -340,7 +328,7 @@ export function RecipeDetail({
           return (
             <li className="ui-row-item" key={`${ingredient.name}-${index}`}>
               <div className="ui-row recipe-ingredient">
-                {!readOnly && (needsQuantity || canChangeUnit) ? (
+                {needsQuantity || canChangeUnit ? (
                   <button
                     type="button"
                     className={`recipe-amount is-button ui-press${amountText ? "" : " is-missing"}`}
@@ -429,7 +417,7 @@ export function RecipeDetail({
       </div>
       </div>
 
-      {recipe.canDelete && !readOnly && (
+      {recipe.canDelete && (
         <Section>
           <Row title={t("recipe.delete")} destructive centered onClick={() => setConfirmDelete(true)} />
         </Section>

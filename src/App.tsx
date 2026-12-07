@@ -50,7 +50,7 @@ import {
 import { ClassesScreen } from "./features/ClassesScreen";
 import { ClassDetailScreen } from "./features/ClassDetail";
 import { DiscoverScreen } from "./features/DiscoverScreen";
-import { PublicRecipeScreen } from "./features/PublicRecipeScreen";
+import { PublicRecipeScreen, type RecipeView } from "./features/PublicRecipeScreen";
 import { JoinScreen } from "./features/JoinScreen";
 import { CreateClassScreen, JoinClassScreen } from "./features/ClassFormScreens";
 import { NotificationsScreen } from "./features/NotificationsScreen";
@@ -163,7 +163,8 @@ function App() {
   /** Tab badges (DESIGN.md 3.1): join requests in classes you admin, and unread notifications. */
   const [classBadge, setClassBadge] = useState(0);
   const [youBadge, setYouBadge] = useState(0);
-  const [showVisibility, setShowVisibility] = useState(false);
+  /** The recipe whose "Who can see it" sheet is open (from Library or a shared recipe). */
+  const [visibilityRecipe, setVisibilityRecipe] = useState<Recipe | null>(null);
   /** Original videos (DESIGN.md 4.2.1), pushed over Recipe detail in Library. */
   const [showPosts, setShowPosts] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
@@ -692,7 +693,7 @@ function App() {
   }
 
   function closeDetailSheets() {
-    setShowVisibility(false);
+    setVisibilityRecipe(null);
   }
 
   function openRecipe(recipe: Recipe) {
@@ -779,7 +780,12 @@ function App() {
     }).catch(() => {
       // Share telemetry is best effort.
     });
-    const shareData = { title: recipe.title, text: t("share.text", { title: recipe.title }), url: window.location.href };
+    // The recipe's own link, wherever it was opened from (DESIGN.md 4.13).
+    const shareData = {
+      title: recipe.title,
+      text: t("share.text", { title: recipe.title }),
+      url: `${window.location.origin}/r/${recipe.id}`,
+    };
     if (navigator.share) {
       try {
         await navigator.share(shareData);
@@ -812,7 +818,7 @@ function App() {
       setRecipes((current) => current.filter((recipe) => recipe.id !== id));
       setFavorites((current) => current.filter((favoriteId) => favoriteId !== id));
       setHistory((current) => current.filter((entry) => entry.id !== id));
-      if (detail?.id === id) nav.back();
+      if (detail?.id === id || (route.name === "public" && route.id === id)) nav.back();
       setNotice(t("recipe.delete.done"));
       return null;
     } catch (error) {
@@ -847,14 +853,17 @@ function App() {
     setDetail((current) => (current && current.id === updated.id ? updated : current));
   }
 
-  async function saveIngredient(index: number, changes: { amount?: number | null; unit?: string }): Promise<string | null> {
-    if (!detail) return null;
+  async function saveIngredient(
+    recipe: Recipe,
+    index: number,
+    changes: { amount?: number | null; unit?: string },
+  ): Promise<string | null> {
     if (!user) {
       setAuthMode("login");
       return t("ingredient.signIn");
     }
     try {
-      const response = await apiFetch(`/api/recipes/${detail.id}/ingredients/${index}`, {
+      const response = await apiFetch(`/api/recipes/${recipe.id}/ingredients/${index}`, {
         method: "PATCH",
         body: JSON.stringify(changes),
       });
@@ -1474,7 +1483,6 @@ function App() {
 
   const detailBase = detail ? recipeBaseServings(detail) : 1;
   const detailServings = servings ?? detailBase;
-  const detailFavorite = detail ? recipeIsFavorite(detail) : false;
   const chipFiltersSet =
     favoritesOnly || mealFilters.length + cuisineFilters.length + dietFilters.length + allergenFilters.length > 0;
   const filterActive = Boolean(query.trim()) || chipFiltersSet;
@@ -1506,7 +1514,7 @@ function App() {
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    !wide && pushed && !authMode && !showVisibility,
+    !wide && pushed && !authMode && !visibilityRecipe,
     () => nav.back({ animate: false }),
     screenRef,
   );
@@ -1565,11 +1573,13 @@ function App() {
       <PublicRecipeScreen
         recipeId={route.id}
         token={token}
+        known={recipes.find((recipe) => recipe.id === route.id)}
+        favorite={recipeIsFavorite}
+        renderRecipe={recipeDetailFor}
+        onToggleFavorite={(recipe) => void toggleFavorite(recipe)}
         // Opened from a link, it is an entry page with no back button (DESIGN.md 4.13).
         onBack={nav.outside ? undefined : () => nav.back()}
-        onNeedAuth={() => setAuthMode("login")}
         onOpenPrivacy={() => navigate("/privacy")}
-        onNotice={setNotice}
       />
     ) : route.name === "add" ? (
       // Add (DESIGN.md 4.5): a root screen like the other tabs, with the queue below (4.4).
@@ -1755,29 +1765,46 @@ function App() {
       </div>
     ) : null;
 
+  /**
+   * The one Recipe detail (DESIGN.md 4.2), with the same actions wherever the recipe was opened:
+   * Library, History, a class, Discover or a shared link (4.9, 4.13). What shows depends only on the
+   * recipe's permissions, never on the route.
+   */
+  function recipeDetailFor(recipe: Recipe, view: RecipeView) {
+    return (
+      <RecipeDetail
+        key={recipe.id}
+        recipe={recipe}
+        favorite={recipeIsFavorite(recipe)}
+        servings={view.servings}
+        extraTags={localTags[recipe.id] ?? []}
+        signedIn={Boolean(user)}
+        onServingsChange={view.onServingsChange}
+        onBack={view.onBack}
+        onToggleFavorite={() => void toggleFavorite(recipe)}
+        onShare={() => void shareRecipe(recipe)}
+        onEdit={() => openEditSheet(recipe)}
+        onVisibility={() => setVisibilityRecipe(recipe)}
+        onOpenPosts={view.onOpenPosts}
+        onRate={(rating) => void rateRecipe(recipe, rating)}
+        onAddTag={(tag) => addRecipeTag(recipe, tag)}
+        onSaveIngredient={(index, changes) => saveIngredient(recipe, index, changes)}
+        onDelete={() => deleteRecipe(recipe.id)}
+        onNeedAuth={() => setAuthMode("login")}
+        footer={view.footer}
+      />
+    );
+  }
+
   const detailView = detail && showPosts ? (
     <OriginalVideosScreen recipe={detail} onBack={() => nav.back()} />
   ) : detail ? (
-    <RecipeDetail
-      key={detail.id}
-      recipe={detail}
-      favorite={detailFavorite}
-      servings={detailServings}
-      extraTags={localTags[detail.id] ?? []}
-      signedIn={Boolean(user)}
-      onServingsChange={(value) => setServings(Math.max(1, value))}
-      onBack={() => nav.back()}
-      onToggleFavorite={() => void toggleFavorite(detail)}
-      onShare={() => void shareRecipe(detail)}
-      onEdit={() => openEditSheet(detail)}
-      onVisibility={() => setShowVisibility(true)}
-      onOpenPosts={() => nav.transition("push", () => setShowPosts(true))}
-      onRate={(rating) => void rateRecipe(detail, rating)}
-      onAddTag={(tag) => addRecipeTag(detail, tag)}
-      onSaveIngredient={saveIngredient}
-      onDelete={() => deleteRecipe(detail.id)}
-      onNeedAuth={() => setAuthMode("login")}
-    />
+    recipeDetailFor(detail, {
+      servings: detailServings,
+      onServingsChange: (value) => setServings(Math.max(1, value)),
+      onBack: () => nav.back(),
+      onOpenPosts: () => nav.transition("push", () => setShowPosts(true)),
+    })
   ) : null;
 
   const libraryRoot = (
@@ -1954,16 +1981,14 @@ function App() {
         </div>
       )}
       </BackLabelContext.Provider>
-      {showVisibility && detail && (
+      {visibilityRecipe && (
         <VisibilitySheet
-          recipeId={detail.id}
-          visibility={detail.visibility ?? "private"}
-          classIds={detail.classIds ?? []}
+          recipeId={visibilityRecipe.id}
+          visibility={visibilityRecipe.visibility ?? "private"}
+          classIds={visibilityRecipe.classIds ?? []}
           token={token}
-          onClose={() => setShowVisibility(false)}
-          onSaved={(visibility, classIds) =>
-            setDetail((current) => (current ? { ...current, visibility, classIds } : current))
-          }
+          onClose={() => setVisibilityRecipe(null)}
+          onSaved={(visibility, classIds) => patchRecipe(visibilityRecipe.id, { visibility, classIds })}
         />
       )}
       {showTabBar && (
