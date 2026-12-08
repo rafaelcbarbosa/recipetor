@@ -1600,8 +1600,8 @@ function App() {
         token={token}
         known={recipes.find((recipe) => recipe.id === route.id)}
         renderRecipe={recipeDetailFor}
-        // Opened from a link, it is an entry page with no back button (DESIGN.md 4.13).
-        onBack={nav.outside ? undefined : () => nav.back()}
+        // Like any recipe: from Discover back goes to Discover; opened from a link, "‹ Library".
+        onBack={() => nav.back()}
       />
     ) : route.name === "add" ? (
       // Add (DESIGN.md 4.5): a root screen like the other tabs, with the queue below (4.4).

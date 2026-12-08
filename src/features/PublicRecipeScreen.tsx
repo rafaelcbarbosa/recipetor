@@ -42,14 +42,14 @@ function asRecipe(recipe: PublicRecipe): Recipe {
 export type RecipeView = {
   servings: number;
   onServingsChange: (servings: number) => void;
-  onBack?: () => void;
+  onBack: () => void;
   onOpenPosts: () => void;
 };
 
 /**
  * `/r/:id` (DESIGN.md 4.9, 4.13): a recipe opened from Discover or from a shared link. It is the same
  * Recipe detail as in Library, rendered by App with the same actions, so the two never drift apart.
- * Opened from a link it only lacks the back button; the heart is how a visitor keeps it.
+ * Opened from a link, back goes to the Library; the heart is how a visitor keeps it.
  */
 export function PublicRecipeScreen({
   recipeId,
@@ -63,8 +63,7 @@ export function PublicRecipeScreen({
   /** The recipe as the Library has it, with the reader's rating and permissions. */
   known?: Recipe;
   renderRecipe: (recipe: Recipe, view: RecipeView) => ReactNode;
-  /** Absent when the page was opened from a link: an entry page has no back button (DESIGN.md 4.13). */
-  onBack?: () => void;
+  onBack: () => void;
 }) {
   const t = useT();
   const [fetched, setFetched] = useState<Recipe | null>(null);

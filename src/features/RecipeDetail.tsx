@@ -58,8 +58,7 @@ export function RecipeDetail({
   extraTags: string[];
   signedIn: boolean;
   onServingsChange: (servings: number) => void;
-  /** Absent on an entry page (a shared recipe opened from a link, DESIGN.md 4.13). */
-  onBack?: () => void;
+  onBack: () => void;
   onToggleFavorite: () => void;
   onShare: () => void;
   onEdit: () => void;
