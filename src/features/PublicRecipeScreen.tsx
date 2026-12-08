@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch, type PublicRecipe } from "../lib/api";
 import { recipeBaseServings, type Nutrition, type Recipe } from "../lib/recipe";
-import { Button, EmptyState, PushedNavBar, SkeletonRows } from "../ui";
+import { EmptyState, PushedNavBar, SkeletonRows } from "../ui";
 import { OriginalVideosScreen } from "./OriginalVideosScreen";
 import { useT } from "../lib/i18n";
 
@@ -44,34 +44,27 @@ export type RecipeView = {
   onServingsChange: (servings: number) => void;
   onBack?: () => void;
   onOpenPosts: () => void;
-  footer?: ReactNode;
 };
 
 /**
  * `/r/:id` (DESIGN.md 4.9, 4.13): a recipe opened from Discover or from a shared link. It is the same
  * Recipe detail as in Library, rendered by App with the same actions, so the two never drift apart.
- * Opened from a link (no back button), it adds the privacy link and the Recipetor banner.
+ * Opened from a link it only lacks the back button; the heart is how a visitor keeps it.
  */
 export function PublicRecipeScreen({
   recipeId,
   token,
   known,
-  favorite,
   renderRecipe,
-  onToggleFavorite,
   onBack,
-  onOpenPrivacy,
 }: {
   recipeId: string;
   token: string | null;
   /** The recipe as the Library has it, with the reader's rating and permissions. */
   known?: Recipe;
-  favorite: (recipe: Recipe) => boolean;
   renderRecipe: (recipe: Recipe, view: RecipeView) => ReactNode;
-  onToggleFavorite: (recipe: Recipe) => void;
   /** Absent when the page was opened from a link: an entry page has no back button (DESIGN.md 4.13). */
   onBack?: () => void;
-  onOpenPrivacy: () => void;
 }) {
   const t = useT();
   const [fetched, setFetched] = useState<Recipe | null>(null);
@@ -115,32 +108,10 @@ export function PublicRecipeScreen({
 
   if (showPosts) return <OriginalVideosScreen recipe={recipe} onBack={() => setShowPosts(false)} />;
 
-  const entry = !onBack;
   return renderRecipe(recipe, {
     servings: servings ?? recipeBaseServings(recipe),
     onServingsChange: (value) => setServings(Math.max(1, value)),
     onBack,
     onOpenPosts: () => setShowPosts(true),
-    footer: entry ? (
-      <>
-        <p className="public-privacy">
-          <button type="button" className="ui-btn text ui-press" onClick={onOpenPrivacy}>
-            <span>{t("public.privacyLink")}</span>
-          </button>
-        </p>
-        {!favorite(recipe) && (
-          <div className="public-banner ui-glass" role="complementary" aria-label={t("public.banner.label")}>
-            <img src="/favicon.svg" alt="" width={36} height={36} />
-            <span className="public-banner-text">
-              <span className="public-banner-title">Recipetor</span>
-              <span className="public-banner-sub">{t("public.banner.sub")}</span>
-            </span>
-            <Button small onClick={() => onToggleFavorite(recipe)}>
-              {t("discover.save")}
-            </Button>
-          </div>
-        )}
-      </>
-    ) : undefined,
   });
 }

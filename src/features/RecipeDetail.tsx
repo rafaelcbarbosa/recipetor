@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ActionBar,
   ActionButton,
@@ -50,7 +50,6 @@ export function RecipeDetail({
   onSaveIngredient,
   onDelete,
   onNeedAuth,
-  footer,
 }: {
   recipe: Recipe;
   favorite: boolean;
@@ -72,8 +71,6 @@ export function RecipeDetail({
   onSaveIngredient: (index: number, changes: { amount?: number | null; unit?: string }) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
   onNeedAuth: () => void;
-  /** Extra content at the end of the screen (the shared link's banner, DESIGN.md 4.13). */
-  footer?: ReactNode;
 }) {
   const t = useT();
   const moreRef = useRef<HTMLSpanElement>(null);
@@ -423,7 +420,6 @@ export function RecipeDetail({
         </Section>
       )}
 
-      {footer}
 
       {tagSheet && (
         <Sheet title={t("tags.sheet.title")} detent="medium" grouped onClose={() => setTagSheet(false)} onConfirm={() => void addTag()} confirmLabel={t("tags.sheet.confirm")} busy={busy}>

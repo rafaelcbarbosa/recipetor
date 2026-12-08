@@ -173,6 +173,8 @@ function App() {
   const [authMode, setAuthMode] = useState<AccountView | null>(null);
   /** Set when + was tapped signed out: open Add once the person has signed in (DESIGN.md 4.5). */
   const [addAfterSignIn, setAddAfterSignIn] = useState(false);
+  /** A recipe whose heart was tapped while signed out: favorited once they are signed in (DESIGN.md 4.13). */
+  const [favoriteAfterSignIn, setFavoriteAfterSignIn] = useState<Recipe | null>(null);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [notice, setNoticeText] = useState("");
@@ -724,8 +726,31 @@ function App() {
     setShowPosts(false);
   }
 
+  // Signed in after tapping a heart while signed out: favorite that recipe (DESIGN.md 4.13).
+  // Closing the sign-in sheet without signing in forgets it.
+  useEffect(() => {
+    if (!favoriteAfterSignIn) return;
+    if (!user) {
+      if (!authMode) setFavoriteAfterSignIn(null);
+      return;
+    }
+    const recipe = favoriteAfterSignIn;
+    setFavoriteAfterSignIn(null);
+    patchRecipe(recipe.id, { isFavorite: true });
+    setFavorites((current) => (current.includes(recipe.id) ? current : [...current, recipe.id]));
+    void apiFetch("/api/favorites", { method: "POST", body: JSON.stringify({ recipeId: recipe.id }) })
+      .then((response) => {
+        if (!response.ok) throw new Error(t("favorites.failed"));
+        // The Library reloads on sign-in; reload once more so it includes this favorite.
+        return refreshLibrary();
+      })
+      .catch((error) => failNotice(error instanceof Error ? error.message : t("favorites.failed")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authMode, favoriteAfterSignIn]);
+
   async function toggleFavorite(recipe: Recipe) {
     if (!user) {
+      setFavoriteAfterSignIn(recipe);
       setAuthMode("login");
       failNotice(t("favorites.signIn"));
       return;
@@ -1574,12 +1599,9 @@ function App() {
         recipeId={route.id}
         token={token}
         known={recipes.find((recipe) => recipe.id === route.id)}
-        favorite={recipeIsFavorite}
         renderRecipe={recipeDetailFor}
-        onToggleFavorite={(recipe) => void toggleFavorite(recipe)}
         // Opened from a link, it is an entry page with no back button (DESIGN.md 4.13).
         onBack={nav.outside ? undefined : () => nav.back()}
-        onOpenPrivacy={() => navigate("/privacy")}
       />
     ) : route.name === "add" ? (
       // Add (DESIGN.md 4.5): a root screen like the other tabs, with the queue below (4.4).
@@ -1791,7 +1813,6 @@ function App() {
         onSaveIngredient={(index, changes) => saveIngredient(recipe, index, changes)}
         onDelete={() => deleteRecipe(recipe.id)}
         onNeedAuth={() => setAuthMode("login")}
-        footer={view.footer}
       />
     );
   }

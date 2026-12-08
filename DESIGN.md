@@ -510,7 +510,7 @@ Above the list, a one-row group: **Notifications on this device** with a switch 
 
 ### 4.13 Public recipe (`/r/:id`, opened from a shared link)
 
-Same layout as Recipe detail (4.2), with no tab bar and no owner actions. A glass banner at the bottom (like a Smart App Banner): app icon 36 + "Recipetor" (Headline) / "Save it to your library" (Footnote) + Small Filled **Open**. Action bar (3.16) without a back button (it is an entry page): trailing Share; More → Report recipe (sheet: reason picker + note + Filled **Send report**). The Open banner sits above it.
+Same layout as Recipe detail (4.2), with no tab bar and no owner actions. Action bar (3.16) without a back button (it is an entry page): trailing **Favorite** (heart) and **Share**, as on Recipe detail. Favoriting is how a visitor keeps the recipe: it then shows in Library under Favorites. Signed out, tapping the heart opens Sign in and favorites the recipe once they are back. No "Save it to your library" banner (removed 2026-12-07: the heart does that job) and no Report action (4.16 was dropped).
 
 ### 4.14 Join (`/join/:code`)
 
@@ -682,6 +682,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
 - Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
 - Resolved 2026-12-06 (2.9): **Cook-Along** is **Cozinhando Junto** in Portuguese (masculine: "Novo Cozinhando Junto", "Abertos", "Encerrado em …"; the count stays invariable: "3 Cozinhando Junto"). In Class detail the three Portuguese segments size to their text instead of equal thirds, so "Cozinhando Junto" stays on one line.
+- Resolved 2026-12-07: the public recipe page (4.13) has no "Save it to your library" banner; its action bar has the Favorite heart and Share. Its Report action is gone too, since Admin reports was dropped.
 - Resolved 2026-12-07: the recipe meta line drops the servings count, which the Ingredients stepper already shows (4.2).
 - Resolved 2026-12-07: Discover has no Save button; cards and rows use the Favorite heart, on cards next to the title under the image (4.9).
 - Resolved 2026-12-06: "Added by" names everyone who added a video, in order (Recipe tile), and each video on Original videos shows who added it (4.2, 4.2.1, 7).
