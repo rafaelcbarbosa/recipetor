@@ -604,6 +604,13 @@ Recipetor stays a web app. These rules close the gap with native apps.
 
 The service worker caches the shell and recently opened recipes. When offline, show the connection banner (3.11), keep content on screen, and disable actions that need the server (40% opacity, with a footnote "Available when you're back online").
 
+Kept on the device (decided 2026-12-09), so the app works with no connection or a slow one:
+
+- **What is kept:** the signed-in account, the Library list (every recipe the person can open, with ingredients and steps, favorites included), favorites and history: always, network-first, so the app opens signed in with its Library even when started offline. Single recipes opened from a shared link or Discover: the last 50. Recipe photos: the last 300 shown, and the photos of every favorite are fetched ahead so they are there offline. Discover's list and search need a connection.
+- **Slow connection:** if the server hasn't answered in 4 s, the saved copy shows while the answer still arrives and updates it for next time. No banner for a slow answer, only for no answer.
+- **Favorites offline:** the heart works without a connection, everywhere it appears (Library, Recipe detail, Discover). The change shows at once and is kept on the device, with the toast "Saved on this device. It syncs when you're back online."; once the app reaches the server again, the queued changes are sent in order, only the last choice per recipe. A change the server refuses for good (the recipe is gone) is dropped and the heart goes back. Ratings, adding recipes and other actions still need a connection.
+- **Signing out** (or deleting the account) removes the account's saved recipes, photos and queued favorites from the device.
+
 ### 5.5 App updates
 
 A new build installs in the background and **waits**. The app shows **New version ready** (3.11); tapping it switches to the new version and reloads once, so nothing changes under someone's finger mid-task. A page that loads while a new build is waiting is already the new version (pages load network-first), so the new build takes over quietly, without the banner. An app left open checks for a new build when it comes back to the front, at most every 10 minutes.

@@ -1240,7 +1240,10 @@ export function createServer({
       const body = await readJson(request);
       const recipeId = body?.recipeId?.toString();
       if (!recipeId) return jsonResponse(response, 400, { error: "recipeId is required." });
-      if (!store.getRecipe(recipeId)) return jsonResponse(response, 404, { error: "Recipe not found." });
+      // Checked as this person: their own private recipes and their class recipes can be favorited too.
+      if (!store.getRecipe(recipeId, userId, isAdminRequest(request))) {
+        return jsonResponse(response, 404, { error: "Recipe not found." });
+      }
       const added = store.addFavorite(userId, recipeId);
       if (added) store.recordEvent(userId, "favorite", recipeId);
       return jsonResponse(response, 200, { added, recipeId });

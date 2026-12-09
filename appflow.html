@@ -28,7 +28,7 @@
       <div class="head">
         <div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-07">2026-12-07</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-09">2026-12-09</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -83,6 +83,7 @@
             <li>An imported, joined, manual or already-saved recipe is favorited automatically for the person who added it.</li>
             <li>The admin is the account set in <code>RECIPETOR_ADMIN_EMAIL</code>.</li>
             <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
+            <li>Offline or on a slow connection, the installed app still opens signed in with the Library, every recipe in it, favorites and their photos (kept on the device; recipes from shared links and Discover: the last 50 opened). The Favorite heart works offline: the change shows at once, is kept on the device and is sent when the server is reachable again. Signing out removes these copies. Code: <code>public/sw.template.js</code>, <code>src/lib/offlineFavorites.ts</code>.</li>
           </ul>
         </section>
       </div>

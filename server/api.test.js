@@ -161,6 +161,35 @@ test("registers, requires email verification, then logs in", async () => {
   }
 });
 
+test("a person can favorite their own private recipe again after unfavoriting it", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+
+  try {
+    const { token, user } = await createVerifiedUser(baseUrl, "private-favorite@example.com");
+    const saved = store.saveImported("https://www.instagram.com/p/PRIVATEFAV/", recipe, user.id);
+    // Private to its owner: not visible to anyone else.
+    assert.equal(store.getRecipe(saved.recipe.id), null);
+
+    const remove = await request(baseUrl, `/api/favorites/${saved.recipe.id}`, { method: "DELETE", token });
+    assert.equal(remove.status, 200);
+    const add = await request(baseUrl, "/api/favorites", { method: "POST", token, body: { recipeId: saved.recipe.id } });
+    assert.equal(add.status, 200);
+    assert.deepEqual((await (await request(baseUrl, "/api/favorites", { token })).json()).favorites, [saved.recipe.id]);
+
+    const other = await createVerifiedUser(baseUrl, "someone-else@example.com");
+    const stranger = await request(baseUrl, "/api/favorites", {
+      method: "POST",
+      token: other.token,
+      body: { recipeId: saved.recipe.id },
+    });
+    assert.equal(stranger.status, 404);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("favorites and history require auth and work for a signed-in user", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);

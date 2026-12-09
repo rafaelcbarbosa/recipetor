@@ -224,6 +224,7 @@
   "add.status.serverDown": "Servidor de receitas indisponível. Tente de novo daqui a pouco.",
   "favorites.signIn": "Entre para salvar favoritos.",
   "favorites.failed": "Não foi possível atualizar o favorito.",
+  "favorites.queued": "Salvo neste aparelho. Sincroniza quando você voltar a ficar online.",
   "rating.signIn": "Entre para avaliar receitas.",
   "rating.failed": "Não foi possível salvar sua avaliação.",
   "share.text": "Experimente esta receita: {title}",

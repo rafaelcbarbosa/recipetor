@@ -68,6 +68,15 @@ import {
   type Recipe,
 } from "./lib/recipe";
 import { type QueueJob } from "./lib/queue";
+import {
+  pendingFor,
+  readPending,
+  shouldQueue,
+  withChange,
+  withoutChange,
+  writePending,
+  type PendingState,
+} from "./lib/offlineFavorites";
 
 type ImportJob = {
   id: string;
@@ -193,6 +202,8 @@ function App() {
 
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  /** Favorites changed while offline, waiting to be sent (DESIGN.md 5.4). Kept on the device. */
+  const [pendingState, setPendingState] = useState<PendingState>(readPending);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [queueJobs, setQueueJobs] = useState<QueueJob[]>([]);
 
@@ -516,6 +527,38 @@ function App() {
     knownRecipes.current = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   }, [recipes]);
 
+  // Favorites changed offline (DESIGN.md 5.4): kept on the device, and sent in order once the app is
+  // back online. A change the server refuses for good (the recipe is gone) is dropped.
+  useEffect(() => writePending(pendingState), [pendingState]);
+  const flushingFavorites = useRef(false);
+  const [flushRetry, setFlushRetry] = useState(0);
+  useEffect(() => {
+    if (!user || isOffline || flushingFavorites.current) return;
+    const entries = Object.entries(pendingFor(pendingState, user.id));
+    if (entries.length === 0) return;
+    flushingFavorites.current = true;
+    let stopped = false;
+    void (async () => {
+      try {
+        for (const [recipeId, favorite] of entries) {
+          const result = await sendFavorite(recipeId, favorite);
+          if (result === "queue") {
+            stopped = true;
+            return;
+          }
+          // The app's copy follows what the server now has, so nothing flips back once the queue empties.
+          showFavorite(recipeId, result === "sent" ? favorite : !favorite);
+          setPendingState((current) => withoutChange(current, recipeId, favorite));
+        }
+      } finally {
+        flushingFavorites.current = false;
+        // Changes made while these were being sent go out next.
+        if (!stopped) setFlushRetry((count) => count + 1);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, isOffline, pendingState, flushRetry]);
+
   // Add recipes that finish in the background, even when the user is on
   // another screen. This keeps the list and favorites current without a reload.
   useEffect(() => {
@@ -595,6 +638,22 @@ function App() {
   });
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+  const pendingFavorites = useMemo(() => pendingFor(pendingState, user?.id), [pendingState, user?.id]);
+  /** Favorited as the person sees it: a change queued offline wins over the server's last answer. */
+  const favoriteNow = useCallback(
+    (id: string, serverFlag?: boolean) => pendingFavorites[id] ?? (favoriteSet.has(id) || Boolean(serverFlag)),
+    [pendingFavorites, favoriteSet],
+  );
+  // Keep the photos of favorite recipes on the device, so they show offline too (DESIGN.md 5.4).
+  useEffect(() => {
+    if (isOffline || !user || !("serviceWorker" in navigator)) return;
+    const urls = recipes
+      .filter((recipe) => recipe.imageUrl?.startsWith("/media/") && favoriteNow(recipe.id, recipe.isFavorite))
+      .map((recipe) => recipe.imageUrl as string);
+    if (urls.length === 0) return;
+    const timer = window.setTimeout(() => navigator.serviceWorker.controller?.postMessage({ type: "KEEP_MEDIA", urls }), 3000);
+    return () => window.clearTimeout(timer);
+  }, [recipes, favoriteNow, isOffline, user]);
   const activeJobs = useMemo(
     () => queueJobs.filter((job) => job.status === "pending" || job.status === "processing"),
     [queueJobs],
@@ -613,10 +672,10 @@ function App() {
     const filters = { q: query, meals: mealFilters, cuisines: cuisineFilters, diets: dietFilters, allergens: allergenFilters };
     return recipes.filter(
       (recipe) =>
-        (!favoritesOnly || favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite)) &&
+        (!favoritesOnly || favoriteNow(recipe.id, recipe.isFavorite)) &&
         matchesRecipe(recipe, filters),
     );
-  }, [recipes, query, mealFilters, cuisineFilters, dietFilters, allergenFilters, favoritesOnly, favoriteSet]);
+  }, [recipes, query, mealFilters, cuisineFilters, dietFilters, allergenFilters, favoritesOnly, favoriteNow]);
 
   // "Already queued" (DESIGN.md 4.5): once the job is listed in the Add sheet, scroll to it.
   useEffect(() => {
@@ -628,7 +687,7 @@ function App() {
   }, [scrollToJob, route.name, queueJobs]);
 
   function recipeIsFavorite(recipe: Recipe) {
-    return favoriteSet.has(recipe.id) || Boolean(recipe.isFavorite);
+    return favoriteNow(recipe.id, recipe.isFavorite);
   }
 
   function patchRecipe(id: string, patch: Partial<Recipe>) {
@@ -755,28 +814,54 @@ function App() {
       failNotice(t("favorites.signIn"));
       return;
     }
-    const wasFavorite = recipeIsFavorite(recipe);
-    const next = !wasFavorite;
-    patchRecipe(recipe.id, { isFavorite: next });
+    await setFavorite(recipe.id, !recipeIsFavorite(recipe));
+  }
+
+  function showFavorite(recipeId: string, favorite: boolean) {
+    patchRecipe(recipeId, { isFavorite: favorite });
     setFavorites((current) =>
-      next ? (current.includes(recipe.id) ? current : [...current, recipe.id]) : current.filter((id) => id !== recipe.id),
+      favorite ? (current.includes(recipeId) ? current : [...current, recipeId]) : current.filter((id) => id !== recipeId),
     );
+  }
+
+  /** Sends one favorite change: "sent", "queue" (no connection or the server is down) or an error message. */
+  async function sendFavorite(recipeId: string, favorite: boolean): Promise<"sent" | "queue" | string> {
+    if (!navigator.onLine) return "queue";
     try {
-      const response = next
-        ? await apiFetch("/api/favorites", { method: "POST", body: JSON.stringify({ recipeId: recipe.id }) })
-        : await apiFetch(`/api/favorites/${recipe.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(t("favorites.failed"));
-    } catch (error) {
-      patchRecipe(recipe.id, { isFavorite: wasFavorite });
-      setFavorites((current) =>
-        wasFavorite
-          ? current.includes(recipe.id)
-            ? current
-            : [...current, recipe.id]
-          : current.filter((id) => id !== recipe.id),
-      );
-      failNotice(error instanceof Error ? error.message : t("favorites.failed"));
+      const response = favorite
+        ? await apiFetch("/api/favorites", { method: "POST", body: JSON.stringify({ recipeId }) })
+        : await apiFetch(`/api/favorites/${recipeId}`, { method: "DELETE" });
+      if (response.ok) return "sent";
+      if (shouldQueue({ status: response.status })) return "queue";
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      return serverText(data.error) ?? t("favorites.failed");
+    } catch {
+      return "queue";
     }
+  }
+
+  /**
+   * Favorite or unfavorite a recipe (Library, Recipe detail, Discover). Shown at once; without a
+   * connection the change is kept on this device and sent once the app is back online (DESIGN.md 5.4).
+   * Returns false only when the server refused it.
+   */
+  async function setFavorite(recipeId: string, favorite: boolean): Promise<boolean> {
+    if (!user) return false;
+    const userId = user.id;
+    showFavorite(recipeId, favorite);
+    const result = await sendFavorite(recipeId, favorite);
+    if (result === "sent") {
+      setPendingState((current) => withoutChange(current, recipeId));
+      return true;
+    }
+    if (result === "queue") {
+      setPendingState((current) => withChange(current, userId, recipeId, favorite));
+      setNotice(t("favorites.queued"));
+      return true;
+    }
+    showFavorite(recipeId, !favorite);
+    failNotice(result);
+    return false;
   }
 
   async function rateRecipe(recipe: Recipe, rating: number) {
@@ -1464,8 +1549,12 @@ function App() {
     }
   }
 
+  /** Signing out or deleting the account removes this account's offline copies from the device (DESIGN.md 5.4). */
   function clearOfflineRecipes() {
-    if (typeof window !== "undefined" && "caches" in window) void caches.delete("recipetor-recipes").catch(() => undefined);
+    setPendingState({ userId: null, items: {} });
+    if (typeof window !== "undefined" && "caches" in window) {
+      for (const name of ["recipetor-recipes", "recipetor-media"]) void caches.delete(name).catch(() => undefined);
+    }
   }
 
   function handleLogout() {
@@ -1939,12 +2028,7 @@ function App() {
         selectedId={wide && nav.route.name === "public" ? nav.route.id : undefined}
         onOpenRecipe={(id) => openFromList(`/r/${id}`)}
         onNeedAuth={() => setAuthMode("login")}
-        onFavoriteChange={(id, favorite) => {
-          patchRecipe(id, { isFavorite: favorite });
-          setFavorites((current) =>
-            favorite ? (current.includes(id) ? current : [...current, id]) : current.filter((favoriteId) => favoriteId !== id),
-          );
-        }}
+        onSetFavorite={setFavorite}
       />
     </div>
   );

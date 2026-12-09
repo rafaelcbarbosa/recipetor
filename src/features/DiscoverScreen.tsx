@@ -38,7 +38,7 @@ export function DiscoverScreen({
   token,
   onOpenRecipe,
   onNeedAuth,
-  onFavoriteChange,
+  onSetFavorite,
   selectedId,
 }: {
   token: string | null;
@@ -47,8 +47,11 @@ export function DiscoverScreen({
   onOpenRecipe: (id: string) => void;
   onBack?: () => void;
   onNeedAuth: () => void;
-  /** Tells the Library, where a favorited recipe shows under Favorites (DESIGN.md 4.9). */
-  onFavoriteChange?: (id: string, favorite: boolean) => void;
+  /**
+   * The app's favorite action, shared with Library (DESIGN.md 4.9): it updates Favorites there and
+   * keeps the change on the device when offline (5.4). Resolves false when the server refused it.
+   */
+  onSetFavorite: (id: string, favorite: boolean) => Promise<boolean>;
 }) {
   const t = useT();
   const reader = t.language;
@@ -92,12 +95,9 @@ export function DiscoverScreen({
     }
     const next = !recipe.isFavorite;
     setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: next } : item)) ?? null);
-    try {
-      await apiFetch(`/api/public/recipes/${recipe.id}/favorite`, { method: next ? "POST" : "DELETE", token });
-      onFavoriteChange?.(recipe.id, next);
-    } catch (err) {
+    // The app shows its own toast when the change is refused or kept for later.
+    if (!(await onSetFavorite(recipe.id, next))) {
       setRecipes((current) => current?.map((item) => (item.id === recipe.id ? { ...item, isFavorite: !next } : item)) ?? null);
-      setError(err instanceof Error ? err.message : t("favorites.failed"));
     }
   }
 

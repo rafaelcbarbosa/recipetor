@@ -224,6 +224,7 @@
   "add.status.serverDown": "Recipe server unavailable. Try again in a moment.",
   "favorites.signIn": "Sign in to save favorites.",
   "favorites.failed": "Couldn't update favorite.",
+  "favorites.queued": "Saved on this device. It syncs when you’re back online.",
   "rating.signIn": "Sign in to rate recipes.",
   "rating.failed": "Couldn't save your rating.",
   "share.text": "Try this recipe: {title}",
