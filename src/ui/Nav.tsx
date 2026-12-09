@@ -269,8 +269,8 @@ export function Sidebar({
   return (
     <nav className="ui-sidebar" aria-label="Recipetor">
       <div className="ui-sidebar-brand">
-        <img className="ui-sidebar-mark" src="/recipetor.svg" alt="" width={36} height={36} />
-        Recipetor
+        <img className="ui-sidebar-mark" src="/recipetor.svg" alt="" width={60} height={60} />
+        <span className="ui-sidebar-name">Recipetor</span>
       </div>
       {tabs.map((tab) => {
         const on = tab.id === current;

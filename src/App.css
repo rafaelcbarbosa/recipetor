@@ -4459,10 +4459,19 @@ html[data-nav="pop"]::view-transition-new(wide-pane) { animation-name: ui-nav-po
     width: 38px;
   }
 
+  /* Only the icon shows, centered over the tab icons; the title is hidden like the tab labels. */
   .wide-sidebar .ui-sidebar-brand {
     justify-content: center;
+    gap: 0;
     padding: 0;
-    font-size: 0;
+  }
+
+  .wide-sidebar .ui-sidebar-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
   }
 
   .wide-sidebar .ui-sidebar-item {

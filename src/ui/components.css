@@ -592,8 +592,11 @@ html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in;
   display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 0 8px;
   font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600;
 }
-/* The app icon itself (/recipetor.svg), no tile behind it (DESIGN.md 2.7). */
-.ui-sidebar-mark { display: block; flex: none; width: 36px; height: 36px; }
+/*
+ * The app icon itself (/recipetor.svg), no tile behind it (DESIGN.md 2.7, 4.20). The artwork fills
+ * only the middle half of the SVG, so it is drawn at 60 and its empty margins hang outside a 36 slot.
+ */
+.ui-sidebar-mark { display: block; flex: none; width: 60px; height: 60px; margin: -12px; }
 .ui-sidebar-item {
   position: relative; display: flex; align-items: center; gap: 12px;
   height: 44px; padding: 0 12px; border-radius: var(--r-capsule);
