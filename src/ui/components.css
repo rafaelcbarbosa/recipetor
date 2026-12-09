@@ -592,10 +592,8 @@ html[data-nav="pop"]::view-transition-new(root) { animation-name: ui-nav-pop-in;
   display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 0 8px;
   font-size: var(--fs-title3); line-height: var(--lh-title3); letter-spacing: var(--ls-title3); font-weight: 600;
 }
-.ui-sidebar-mark {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 32px; height: 32px; border-radius: 8px; background: #FF9500; color: #fff;
-}
+/* The app icon itself (/recipetor.svg), no tile behind it (DESIGN.md 2.7). */
+.ui-sidebar-mark { display: block; flex: none; width: 36px; height: 36px; }
 .ui-sidebar-item {
   position: relative; display: flex; align-items: center; gap: 12px;
   height: 44px; padding: 0 12px; border-radius: var(--r-capsule);

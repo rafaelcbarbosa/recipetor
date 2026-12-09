@@ -124,9 +124,7 @@ export function YouScreen({
       <div className="you ui-root">
         <LargeTitleHeader title={t("tab.you")} />
         <div className="account-gate">
-          <span className="account-gate-icon" aria-hidden="true">
-            <Icon name="user" size={28} />
-          </span>
+          <img className="account-gate-icon" src="/recipetor.svg" alt="" width={72} height={72} />
           <h2>{t("you.gate.title")}</h2>
           <p>{t("you.gate.message")}</p>
           <ButtonStack>

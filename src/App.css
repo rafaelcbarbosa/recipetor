@@ -3588,16 +3588,12 @@ a.ui-row.recipe-source {
   text-align: center;
 }
 
+/* The app icon itself, no tile behind it (DESIGN.md 2.7, 4.7). */
 .account-gate-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
+  display: block;
+  width: 72px;
+  height: 72px;
   margin-bottom: 8px;
-  border-radius: var(--r-capsule);
-  background: var(--tint-soft);
-  color: var(--tint);
 }
 
 .account-gate h2 {

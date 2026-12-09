@@ -163,9 +163,11 @@ Used only for things that float over content: tab bar, toolbar buttons on pushed
 - **No emoji as icons.** Emoji are fine inside user content.
 - Decorative icons get `aria-hidden="true"`; icon-only buttons get `aria-label`.
 
-App icon: the existing `/favicon.svg` is replaced by a new mark (to be designed): an orange (`#FF9500`) rounded square, full-bleed, no transparency, with a simple white glyph. Export 180 px `apple-touch-icon`, 192/512 manifest icons, plus a maskable variant.
+App icon: the **burrito mark** (`/recipetor.svg`, also `/favicon.svg`) stays the app icon (decided 2026-12-09; the earlier plan for a new orange mark is dropped). Exports: 180 px `apple-touch-icon`, 192/512 manifest icons, plus a maskable variant.
 
-**Dark mode app icon** (current burrito mark, until the new mark exists): the full-bleed icons have a dark twin on `#1C1C1E` (dark `--surface`, not pure black, so the tile still reads on a black wallpaper): `apple-touch-icon-dark.png` (180) and `icon-maskable-512-dark.png`, listed in `manifest-dark.webmanifest` (background and theme `#000000`). The transparent 192/512 icons serve both modes. Neither the manifest nor `apple-touch-icon` can switch by color scheme, so the page points both links at the dark versions while the device is in dark mode (`src/lib/pwaIcon.ts`): the icon follows the mode the phone is in when the app is added to the Home Screen or installed. Rendered by `scripts/render-pwa-assets.mjs` (`--icons` renders only the icons).
+**Dark mode app icon:** the full-bleed icons have a dark twin on `#1C1C1E` (dark `--surface`, not pure black, so the tile still reads on a black wallpaper): `apple-touch-icon-dark.png` (180) and `icon-maskable-512-dark.png`, listed in `manifest-dark.webmanifest` (background and theme `#000000`). The transparent 192/512 icons serve both modes. Neither the manifest nor `apple-touch-icon` can switch by color scheme, so the page points both links at the dark versions while the device is in dark mode (`src/lib/pwaIcon.ts`): the icon follows the mode the phone is in when the app is added to the Home Screen or installed. Rendered by `scripts/render-pwa-assets.mjs` (`--icons` renders only the icons).
+
+**The app icon inside the app** (decided 2026-12-09): it is drawn from the same source as the Home Screen icon (`/recipetor.svg`, the burrito mark), so in-app and Home Screen always match, and it appears in only two places: the wide-layout sidebar (4.20), 36 px, and the signed-out **You** gate (4.7), 72 px. It is the artwork itself, with no orange tile or other background behind it. It is **not** put in front of page titles on iPhone: iOS apps show plain Large Titles (Mail, Notes, Photos), the person has just tapped the icon to open the app, the same mark would repeat on all five tabs, and it would push the title off the 16 px edge that the search field and lists share. Launch screens (5.1) already show it on every start.
 
 ### 2.9 Languages
 
@@ -455,7 +457,7 @@ Same form for both. Header: close, "New Recipe" / "Edit Recipe", confirm ✓.
 Replaces the v2.0 Account sheet.
 
 - Large Title "You".
-- **Signed out:** centered gate (64 circle `--tint-soft` with `user` 28 `--tint`, Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
+- **Signed out:** centered gate (the app icon at 72, 2.7; it was a person glyph in an orange circle until 2026-12-09; Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
@@ -547,14 +549,14 @@ Reading screen (as 4.15), heading "Share to Recipetor" and action bar "‹ You" 
 Drawn in the canvas ("iPad & desktop"), matching the 2.2 phone design. Built 2026-12-05.
 
 - **When:** viewport 768 px or wider and at least 500 tall. Below that, the phone layout (a phone turned sideways keeps it, centered at 480 max).
-- **Sidebar** (248 wide, `--bg`, 0.5 px `--separator` right edge, full height): app mark (32 × 32, radius 8, `#FF9500`) + "Recipetor" (Title 3), then the same five destinations as the tab bar (3.1), as 44-tall capsule rows: icon 24 + label (Body 500). Selected: `--fill` capsule, `--tint` filled icon and label. **Add** keeps its orange capsule icon. Classes and You keep their red badges, right-aligned. The sidebar replaces the tab bar; there is no tab bar on wide screens.
+- **Sidebar** (248 wide, `--bg`, 0.5 px `--separator` right edge, full height): the app icon (36 × 36, 2.7: the artwork itself, no orange tile) + "Recipetor" (Title 3), gap 10, then the same five destinations as the tab bar (3.1), as 44-tall capsule rows: icon 24 + label (Body 500). Selected: `--fill` capsule, `--tint` filled icon and label. **Add** keeps its orange capsule icon. Classes and You keep their red badges, right-aligned. The sidebar replaces the tab bar; there is no tab bar on wide screens.
 - **List column** (360–440 wide, 0.5 px `--separator` right edge): the root screen of the selected destination exactly as on the phone (Large Title, 44-tall search, chips wrapping instead of scrolling, queue status card, grouped list), padding 24 16. The selected row is highlighted with `--tint-soft`.
 - **Detail pane** (the rest, content max-width 760, centered, padding 24 32): the pushed screen for the selected row. Recipe detail on wide screens:
   - Hero as a rounded card (`--r-group`, 260 tall), not full-bleed.
   - Title 1, meta line, then **Watch the original videos** and **Your rating** side by side (each a one-row group, wrapping under each other when narrow), then tags.
   - **Ingredients** and **Steps** side by side (wrapping to one column when narrow).
   - **Action bar** (3.16) floats at the bottom right of the pane, without a back button (the list stays visible): Favorite, Share, More.
-- **Narrower windows (768–1179 px, iPad portrait):** the sidebar keeps only the app mark and the icons (76 wide; labels become tooltips, badges sit on the icons) and the list column is 360, so the detail pane stays at least about phone width; there it takes the phone's 16 px gutters.
+- **Narrower windows (768–1179 px, iPad portrait):** the sidebar keeps only the app icon and the destination icons (76 wide; labels become tooltips, badges sit on the icons) and the list column is 360, so the detail pane stays at least about phone width; there it takes the phone's 16 px gutters.
 - **Picking a row** in the list column replaces the pane's page instead of stacking another one; the row stays highlighted. Pages opened from inside the pane (Original videos from a recipe) push as usual and show back. Before anything is picked, the pane shows an empty state for the tab ("Choose a recipe", "Choose a class"…).
 - No top bars anywhere; the build label (3.15) sits at the top right of the window (right 16, top 8).
 - Both themes, like the phone.
@@ -675,13 +677,13 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 ## 9. Open decisions
 
 - **Accent color:** orange (`#FF9500` / `#C93400`) is proposed and is used for the build until decided otherwise. Alternatives: Apple red or green.
-- **App icon:** the new orange mark (2.7) needs to be drawn.
 - **Custom tags:** still session-local; not shared or persisted per user.
 - Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop use the wide layout (4.20).
 - Resolved 2026-12-02 (2.1): the queue lives with Add, with a status card in Library; Favorites is a toggle chip in Library; root screens are titled after their tab (see 3.14, 4.1, 4.4, 4.5).
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
 - Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
 - Resolved 2026-12-06 (2.9): **Cook-Along** is **Cozinhando Junto** in Portuguese (masculine: "Novo Cozinhando Junto", "Abertos", "Encerrado em …"; the count stays invariable: "3 Cozinhando Junto"). In Class detail the three Portuguese segments size to their text instead of equal thirds, so "Cozinhando Junto" stays on one line.
+- Resolved 2026-12-09: the app icon (the burrito mark) replaces the orange placeholder in the wide sidebar and the person glyph on the signed-out You gate; it is not added before page titles on iPhone (2.7). The burrito mark is the app icon for good; the new orange mark planned earlier is dropped.
 - Resolved 2026-12-07: the public recipe page (4.13) has no "Save it to your library" banner; its action bar has the Favorite heart and Share. Its Report action is gone too, since Admin reports was dropped.
 - Resolved 2026-12-07: the recipe meta line drops the servings count, which the Ingredients stepper already shows (4.2).
 - Resolved 2026-12-07: Discover has no Save button; cards and rows use the Favorite heart, on cards next to the title under the image (4.9).
