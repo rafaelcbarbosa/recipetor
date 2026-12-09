@@ -1896,7 +1896,8 @@ function App() {
                     ratingCount={recipe.ratingCount ?? 0}
                     favorite={recipeIsFavorite(recipe)}
                     onOpen={() =>
-                      nav.transition("push", () => openRecipe(recipe))
+                      // Wide: picking a row replaces the pane's page in place (DESIGN.md 4.20).
+                      wide ? openRecipe(recipe) : nav.transition("push", () => openRecipe(recipe))
                     }
                     onToggleFavorite={() => void toggleFavorite(recipe)}
                   />

@@ -4320,6 +4320,41 @@ a.ui-row.recipe-source {
   padding: 16px 16px 0;
 }
 
+/*
+ * Push / pop inside the pane (Original videos, back) slide only the pane: the sidebar and list
+ * column stay still (DESIGN.md 2.8, 4.20). The whole-page slide is for the phone layout.
+ */
+.app.is-wide .wide-pane {
+  view-transition-name: wide-pane;
+}
+
+html:has(.app.is-wide)::view-transition-old(root),
+html:has(.app.is-wide)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(wide-pane) {
+  overflow: clip;
+  animation-duration: 350ms;
+  animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+
+::view-transition-old(wide-pane),
+::view-transition-new(wide-pane) {
+  animation-duration: 350ms;
+  animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+
+html[data-nav="push"]::view-transition-old(wide-pane) { animation-name: ui-nav-push-out; }
+html[data-nav="push"]::view-transition-new(wide-pane) { animation-name: ui-nav-push-in; }
+html[data-nav="pop"]::view-transition-old(wide-pane) { animation-name: ui-nav-pop-out; z-index: 1; }
+html[data-nav="pop"]::view-transition-new(wide-pane) { animation-name: ui-nav-pop-in; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav]::view-transition-old(wide-pane) { animation: ui-fade-out 200ms ease both; }
+  html[data-nav]::view-transition-new(wide-pane) { animation: ui-fade 200ms ease both; }
+}
+
 .wide-pane > * {
   max-width: 760px;
   margin-inline: auto;
