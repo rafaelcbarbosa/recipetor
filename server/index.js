@@ -1265,7 +1265,8 @@ export function createServer({
       const userId = extractUserId(request);
       if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
       const recipeId = ratingMatch[1];
-      if (!store.getRecipe(recipeId)) return jsonResponse(response, 404, { error: "Recipe not found." });
+      // Check with the person, so their own private recipes count (rating one is not "not found").
+      if (!store.getRecipe(recipeId, userId, isAdminRequest(request))) return jsonResponse(response, 404, { error: "Recipe not found." });
 
       if (request.method === "DELETE") {
         return jsonResponse(response, 200, { ok: true, ...store.removeRating(userId, recipeId) });
@@ -1296,7 +1297,7 @@ export function createServer({
       const body = await readJson(request);
       const recipeId = body?.recipeId?.toString();
       if (!recipeId) return jsonResponse(response, 400, { error: "recipeId is required." });
-      if (!store.getRecipe(recipeId)) return jsonResponse(response, 404, { error: "Recipe not found." });
+      if (!store.getRecipe(recipeId, userId, isAdminRequest(request))) return jsonResponse(response, 404, { error: "Recipe not found." });
       const action = body?.action === "updated" ? "updated" : "added";
       store.addToHistory(userId, recipeId, action);
       return jsonResponse(response, 200, { ok: true, recipeId, action });
@@ -1353,8 +1354,9 @@ export function createServer({
       const body = await readJson(request);
       const recipeId = body?.recipeId?.toString();
       if (!recipeId) return jsonResponse(response, 400, { error: "recipeId is required." });
-      if (!store.getRecipe(recipeId)) return jsonResponse(response, 404, { error: "Recipe not found." });
-      store.recordEvent(extractUserId(request), "recipe_view", recipeId, {
+      const viewerId = extractUserId(request);
+      if (!store.getRecipe(recipeId, viewerId, isAdminRequest(request))) return jsonResponse(response, 404, { error: "Recipe not found." });
+      store.recordEvent(viewerId, "recipe_view", recipeId, {
         device: deviceFromUserAgent(request.headers["user-agent"]),
       });
       return jsonResponse(response, 200, { ok: true });
@@ -1371,8 +1373,9 @@ export function createServer({
       checkSameOrigin(request);
       const body = await readJson(request);
       const recipeId = body?.recipeId?.toString();
-      if (recipeId && store.getRecipe(recipeId)) {
-        store.recordEvent(extractUserId(request), "share", recipeId, {
+      const sharerId = extractUserId(request);
+      if (recipeId && store.getRecipe(recipeId, sharerId, isAdminRequest(request))) {
+        store.recordEvent(sharerId, "share", recipeId, {
           device: deviceFromUserAgent(request.headers["user-agent"]),
         });
       }

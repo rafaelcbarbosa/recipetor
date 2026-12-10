@@ -190,6 +190,37 @@ test("a person can favorite their own private recipe again after unfavoriting it
   }
 });
 
+test("a person can rate their own private recipe and add it to history", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+
+  try {
+    const { token, user } = await createVerifiedUser(baseUrl, "private-rating@example.com");
+    const saved = store.saveImported("https://www.instagram.com/p/PRIVATERATE/", recipe, user.id);
+    assert.equal(store.getRecipe(saved.recipe.id), null);
+
+    const rate = await request(baseUrl, `/api/recipes/${saved.recipe.id}/rating`, { method: "PUT", token, body: { rating: 4 } });
+    assert.equal(rate.status, 200);
+    assert.deepEqual(await rate.json(), { ratingAvg: 4, ratingCount: 1, myRating: 4 });
+    const unrate = await request(baseUrl, `/api/recipes/${saved.recipe.id}/rating`, { method: "DELETE", token });
+    assert.equal(unrate.status, 200);
+
+    const history = await request(baseUrl, "/api/history", { method: "POST", token, body: { recipeId: saved.recipe.id } });
+    assert.equal(history.status, 200);
+
+    const other = await createVerifiedUser(baseUrl, "rating-stranger@example.com");
+    const stranger = await request(baseUrl, `/api/recipes/${saved.recipe.id}/rating`, {
+      method: "PUT",
+      token: other.token,
+      body: { rating: 1 },
+    });
+    assert.equal(stranger.status, 404);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("favorites and history require auth and work for a signed-in user", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);
