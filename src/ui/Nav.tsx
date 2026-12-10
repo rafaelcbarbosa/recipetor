@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type MouseEvent
 import { Icon, type IconName } from "./Icon";
 import { bindStatusFade } from "./statusFade";
 import { useT } from "../lib/i18n";
+import { buildLabelText, useBuildStatus } from "../lib/latestCommit";
 
 /** Sets .is-scrolled once the page scrolls past `threshold` px (collapses the large title, DESIGN.md 3.2). */
 function useScrolledPast(threshold: number) {
@@ -324,10 +325,13 @@ export function StatusBarFade({ afterScroll = 0 }: { afterScroll?: number }) {
 export function BuildLabel({ commit, overHero = 0 }: { commit: string; overHero?: number }) {
   const t = useT();
   const past = useScrolledPast(overHero);
+  const status = useBuildStatus(commit);
   if (!commit) return null;
+  const title =
+    status.state === "latest" ? t("nav.buildLatest") : status.state === "behind" ? t("nav.buildBehind") : t("nav.buildCommit");
   return (
-    <span className={`ui-build-label${overHero > 0 && !past ? " is-on-media" : ""}`} title={t("nav.buildCommit")}>
-      {commit}
+    <span className={`ui-build-label${overHero > 0 && !past ? " is-on-media" : ""}`} title={title}>
+      {buildLabelText(status)}
     </span>
   );
 }

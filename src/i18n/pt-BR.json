@@ -23,6 +23,8 @@
   "nav.backTo": "Voltar para {label}",
   "nav.tabs": "Abas",
   "nav.buildCommit": "Commit da versão",
+  "nav.buildLatest": "Último commit no GitHub",
+  "nav.buildBehind": "Commit mais novo no GitHub > esta versão",
   "meal.breakfast": "Café da manhã",
   "meal.lunch": "Almoço",
   "meal.dinner": "Jantar",

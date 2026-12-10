@@ -349,6 +349,11 @@ Replaces the top bar on every pushed screen: back and actions sit at the bottom,
 The short git commit of the running build, so you can tell at a glance which version a device has loaded.
 
 - Text: the 7-character hash (`git rev-parse --short HEAD`), injected at build time (Vite `define: { __COMMIT__: … }`). No "v" or prefix.
+- Up to date? (decided 2026-12-10): the page asks GitHub for the latest commit on `main` (public repo, no token) on every page load, then, while the page stays open, again when it comes back to the front, at most every 5 minutes and compares it with the running build:
+  - the same: a checkmark before the id, `✓ 34022ce`; title "Latest commit on GitHub";
+  - different: the newer id, then the running one, `d1d7855 > 34022ce`; title "Newer commit on GitHub > this build";
+  - no answer (offline, rate-limited, a dev build): the id alone, as before.
+  Shared by the app and the standalone pages (`src/lib/latestCommit.ts`).
 - Style: Caption 2 (11 / 13, weight 500), `ui-monospace, SFMono-Regular, Menlo, monospace`, `--label-2`. Over a hero image: `rgba(255,255,255,.75)`.
 - Position: fixed, right 20, top `max(env(safe-area-inset-top) - 14px, 4px)`, just under the battery icon; above the status-bar fade. On wide screens: right 16, top 8.
 - On every screen, sheets included. Not interactive; `title="Build commit"`. It is the only text allowed outside the type-scale use list in 2.2.
