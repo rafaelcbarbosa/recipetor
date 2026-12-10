@@ -1,7 +1,7 @@
 import { createServer as createHttpServer } from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, extname, resolve, sep } from "node:path";
+import { basename, dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRecipeStore } from "./recipe-store.js";
 import { createClassRouter } from "./class-routes.js";
@@ -283,16 +283,25 @@ function appVersion() {
   }
 }
 
+/**
+ * Files that keep their name from build to build. They must be checked every time, or browsers and
+ * Cloudflare keep an old copy: an old sw.js means installed apps never update.
+ */
+const ALWAYS_CHECK = new Set(["sw.js", "commit-info.json", "manifest.webmanifest", "manifest.json"]);
+
+function cacheControlFor(filePath, name) {
+  if (name.endsWith(".html") || ALWAYS_CHECK.has(name)) return "no-cache";
+  // Other files at the top of dist (icons, recipetor.svg) keep their name too, so a day, not a year.
+  // Vite's assets/ have a content hash in the name, and media files a fresh id: those never change.
+  if (dirname(filePath) === resolve(ROOT, "dist")) return "public, max-age=86400";
+  return "public, max-age=31536000, immutable";
+}
+
 function sendFile(filePath, request, response) {
   const content = readFileSync(filePath);
+  const name = basename(filePath);
   response.writeHead(200, {
-    "Cache-Control":
-      filePath.endsWith(`${sep}index.html`) ||
-      filePath === resolve(ROOT, "dist/index.html") ||
-      filePath.endsWith("telemetry.html") ||
-      filePath.endsWith("appflow.html")
-      ? "no-cache"
-      : "public, max-age=31536000, immutable",
+    "Cache-Control": cacheControlFor(filePath, name),
     "Content-Length": content.length,
     "Content-Type": MIME_TYPES.get(extname(filePath)) || "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
@@ -1303,13 +1312,13 @@ export function createServer({
       return jsonResponse(response, 200, { ok: true, recipeId, action });
     }
 
-    // Telemetry dashboard (admin only, linked from You › Admin for admins, opening in the browser). Built by Vite from telemetry.html.
+    // Telemetry dashboard (admin only, linked from You â€º Admin for admins, opening in the browser). Built by Vite from telemetry.html.
     if (pathname === "/telemetry" && (request.method === "GET" || request.method === "HEAD")) {
       const file = [resolve(ROOT, "dist/telemetry.html")].find(existsSync);
       if (!file) return jsonResponse(response, 404, { error: "Not found." });
       return sendFile(file, request, response);
     }
-    // App flow reference page (public, noindex, linked from You › Admin for admins). Built by Vite from appflow.html.
+    // App flow reference page (public, noindex, linked from You â€º Admin for admins). Built by Vite from appflow.html.
     if (pathname === "/appflow" && (request.method === "GET" || request.method === "HEAD")) {
       const file = [resolve(ROOT, "dist/appflow.html")].find(existsSync);
       if (!file) return jsonResponse(response, 404, { error: "Not found." });

@@ -190,6 +190,24 @@ test("a person can favorite their own private recipe again after unfavoriting it
   }
 });
 
+test("files that keep their name are revalidated, so installed apps see new versions", { skip: !existsSync("dist/sw.js") && "needs a build" }, async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+
+  try {
+    for (const path of ["/sw.js?v=2", "/commit-info.json", "/manifest.webmanifest"]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get("cache-control"), "no-cache", path);
+    }
+    const icon = await fetch(`${baseUrl}/recipetor.svg`);
+    assert.equal(icon.headers.get("cache-control"), "public, max-age=86400");
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("a person can rate their own private recipe and add it to history", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);

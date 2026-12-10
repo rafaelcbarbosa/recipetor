@@ -21,7 +21,9 @@ export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
     void navigator.serviceWorker
-      .register("/sw.js")
+      // "?v=2": Cloudflare held a year-old copy of /sw.js (it was sent as immutable), so installed
+      // apps never saw a new worker. A new URL gets past that copy; the server now sends sw.js as no-cache.
+      .register("/sw.js?v=2")
       .then((registration) => {
         // A worker already waiting when this page loaded: pages load network-first, so this page is
         // already the new version. Let the worker take over quietly, without asking or reloading.
