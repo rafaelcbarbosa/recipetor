@@ -28,7 +28,7 @@
       <div class="head">
         <div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-09">2026-12-09</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-10">2026-12-10</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -269,8 +269,8 @@
         {
           id: "steps", x: 962, y: 496, w: 578, h: 152, style: "list",
           text: [
-            "1  Fetch post details (yt-dlp)",
-            "2  Download video or photos (yt-dlp for videos from Instagram, Facebook, TikTok; gallery-dl with Instagram cookies)",
+            "1  Fetch post details and caption (yt-dlp, asks twice)",
+            "2  Download video or photos (yt-dlp; gallery-dl for photo posts); no caption yet? take it from the download",
             "3  Transcribe speech (faster-whisper)",
             "4  Read on-screen text (tesseract)",
             "5  Make a 480 px thumbnail",
@@ -278,7 +278,7 @@
             "7  Check it (drop a broken translation), then report done or error",
           ].join("\n"),
         },
-        { id: "textModel", x: 962, y: 756, w: 260, h: 56, text: "Text model reads the speech & on-screen text" },
+        { id: "textModel", x: 962, y: 756, w: 260, h: 56, text: "Text model reads the caption, speech & on-screen text" },
         { id: "vision", x: 1280, y: 756, w: 260, h: 56, text: "Vision model reads photos & video frames" },
         { id: "noteStatus", x: 0, y: 212, w: 240, h: 150, kind: "note", text: "The Add screen’s “connected / offline” status is the app server asking the extractor’s /healthz, with a 3-second limit." },
         { id: "noteText", x: 0, y: 496, w: 240, h: 120, kind: "note", text: "Pasted text skips steps 1–5: the app server sends it to /normalize and waits up to 3 minutes." },

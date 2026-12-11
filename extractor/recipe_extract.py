@@ -433,19 +433,24 @@ def _cookies_for(url: str) -> Path | None:
     return _cookie_copy()
 
 
-def fetch_metadata(url: str) -> dict:
-    try:
-        cmd = ["yt-dlp", "-J", "--no-warnings"]
-        cookies = _cookies_for(url)
-        if cookies:
-            cmd += ["--cookies", str(cookies)]
-        cmd.append(url)
-        proc = run(cmd, timeout=180, check=False)
-        if proc.returncode == 0 and proc.stdout.strip():
-            return json.loads(proc.stdout)
-        log(f"[warn] yt-dlp metadata failed: {proc.stderr.strip().splitlines()[-1:] or 'unknown'}")
-    except Exception as exc:  # noqa: BLE001
-        log(f"[warn] yt-dlp metadata error: {exc}")
+def fetch_metadata(url: str, attempts: int = 2) -> dict:
+    """The post's details (caption, author, duration). Instagram sometimes answers with a page
+    yt-dlp cannot parse ("Failed to parse JSON") and then works a moment later, so ask twice."""
+    for attempt in range(1, attempts + 1):
+        try:
+            cmd = ["yt-dlp", "-J", "--no-warnings"]
+            cookies = _cookies_for(url)
+            if cookies:
+                cmd += ["--cookies", str(cookies)]
+            cmd.append(url)
+            proc = run(cmd, timeout=180, check=False)
+            if proc.returncode == 0 and proc.stdout.strip():
+                return json.loads(proc.stdout)
+            log(f"[warn] yt-dlp metadata failed (try {attempt}/{attempts}): {proc.stderr.strip().splitlines()[-1:] or 'unknown'}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"[warn] yt-dlp metadata error (try {attempt}/{attempts}): {exc}")
+        if attempt < attempts:
+            time.sleep(3)
     return {}
 
 
@@ -458,7 +463,9 @@ def _media_files(directory: Path) -> list[Path]:
 
 def _download_with_ytdlp(url: str, work: Path) -> list[Path]:
     template = str(work / "%(autonumber)03d.%(ext)s")
-    cmd = ["yt-dlp", "--no-warnings", "--no-part", "-o", template]
+    # --write-info-json keeps the post's details (caption included) next to the media, so the
+    # caption survives even when the separate metadata request failed (see downloaded_metadata).
+    cmd = ["yt-dlp", "--no-warnings", "--no-part", "--write-info-json", "-o", template]
     cookies = _cookies_for(url)
     if cookies:
         cmd += ["--cookies", str(cookies)]
@@ -550,8 +557,30 @@ def download_media(url: str, work: Path, meta: dict | None = None) -> list[Path]
         return _download_with_ytdlp(url, work)
 
 
-def gallery_metadata(work: Path) -> dict:
-    """Caption/author recovered from gallery-dl's metadata sidecars."""
+def gallery_metadata_only(url: str, work: Path) -> None:
+    """Ask gallery-dl for an Instagram post's details without downloading its media again.
+
+    Last resort for the caption when yt-dlp returned none: the caption often holds the amounts.
+    Writes gallery-dl's metadata sidecars under work/meta for downloaded_metadata to read.
+    """
+    if "instagram.com" not in url or shutil.which("gallery-dl") is None:
+        return
+    target = work / "meta"
+    target.mkdir(parents=True, exist_ok=True)
+    cmd = ["gallery-dl", "--no-download", "--write-metadata", "-D", str(target)]
+    cookies = _cookies_for(url)
+    if cookies:
+        cmd += ["--cookies", str(cookies)]
+    cmd.append(url)
+    try:
+        run(cmd, timeout=120, check=False)
+    except Exception as exc:  # noqa: BLE001
+        log(f"[warn] gallery-dl metadata error: {exc}")
+
+
+def downloaded_metadata(work: Path) -> dict:
+    """Caption/author recovered from the files saved with the media: yt-dlp's .info.json or
+    gallery-dl's metadata sidecars."""
     for path in sorted(work.rglob("*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
@@ -565,7 +594,9 @@ def gallery_metadata(work: Path) -> dict:
         return {
             "description": str(caption),
             "title": str(data.get("title") or ""),
-            "uploader": str(data.get("username") or data.get("fullname") or ""),
+            "uploader": str(
+                data.get("uploader") or data.get("channel") or data.get("username") or data.get("fullname") or ""
+            ),
         }
     return {}
 
@@ -1522,11 +1553,23 @@ def gather_context(
         progress.detail(
             f"media: {media.name} ({media.stat().st_size / 1024 / 1024:.1f} MB)"
         )
-    if not meta:
-        meta = gallery_metadata(work)
-        if meta:
-            progress.detail("metadata: recovered from the downloaded post")
+    # The caption often holds the amounts (recipes written out under the video), so never go on
+    # without it while it can still be found: first in what the download saved, then gallery-dl.
+    has_caption = bool(meta.get("description")) or any(
+        entry.get("description") for entry in meta.get("entries") or [] if isinstance(entry, dict)
+    )
+    if not has_caption:
+        recovered = downloaded_metadata(work)
+        if not recovered:
+            gallery_metadata_only(url, work)
+            recovered = downloaded_metadata(work)
+        if recovered:
+            # Keep what yt-dlp did return (duration, formats); fill only what is missing.
+            meta = {**meta, **{key: value for key, value in recovered.items() if value and not meta.get(key)}}
+            progress.detail("metadata: caption recovered from the downloaded post")
             progress.detail(f"caption: {len(caption_from(meta))} chars")
+        else:
+            progress.warn("no caption found: amounts written only in the caption will be missing")
     progress.done(f"{len(files)} file(s)")
 
     # On-screen text is read in the background while speech is transcribed: tesseract and whisper
