@@ -1871,6 +1871,64 @@ export function createRecipeStore(
     return { recipe: getRecipe(recipeId, userId, isAdmin) };
   }
 
+  /**
+   * The ingredient list from Edit recipe (DESIGN.md 4.6): every row, in order. A row's `from` is its
+   * index in the saved list, so a row that only moved keeps its nutrition, one whose amount changed
+   * scales it, and a new or renamed row gets nutrition from other recipes when it can.
+   */
+  function editedIngredients(recipeId, row, value, basePortions) {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 50) return { error: "INVALID_INGREDIENTS" };
+    let saved = [];
+    try {
+      saved = JSON.parse(row.ingredients_json) ?? [];
+    } catch {
+      saved = [];
+    }
+    let samples = null;
+    const ingredients = [];
+    for (const item of value) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return { error: "INVALID_INGREDIENTS" };
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const unit = typeof item.unit === "string" ? item.unit.trim() : "";
+      const amount = item.amount ?? null;
+      if (!name || name.length > 250 || unit.length > 30) return { error: "INVALID_INGREDIENTS" };
+      if (amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount > 100000)) {
+        return { error: "INVALID_AMOUNT" };
+      }
+      const calories = item.nutrition?.calories ?? null;
+      if (calories !== null && (typeof calories !== "number" || !Number.isFinite(calories) || calories < 0)) {
+        return { error: "INVALID_INGREDIENTS" };
+      }
+
+      const original = Number.isInteger(item.from) && saved[item.from] ? saved[item.from] : null;
+      let nutrition = { calories: null, protein: null, carbs: null, fat: null };
+      if (original && normalizeText(original.name ?? "") === normalizeText(name)) {
+        const sameUnit = normalizeUnit(original.unit) === normalizeUnit(unit);
+        if (sameUnit && (original.amount ?? null) === amount) {
+          nutrition = original.nutrition ?? nutrition;
+        } else if (sameUnit && original.amount > 0 && amount > 0 && original.nutrition) {
+          nutrition = scaleNutrition(original.nutrition, amount / original.amount);
+        } else if (original.amount > 0 && amount > 0 && original.nutrition) {
+          const converted = convertAmount(original.amount, original.unit ?? "", unit);
+          if (converted != null && converted > 0) nutrition = scaleNutrition(original.nutrition, amount / converted);
+        }
+      }
+      // Calories typed in the form win over the ones carried from the saved row.
+      if (calories !== null) nutrition = { ...nutrition, calories };
+      const next = { ...(original ?? {}), amount, unit, name, nutrition };
+      if (Object.values(nutrition).every((field) => field == null)) {
+        samples ??= buildNutritionIndex();
+        const inferred = inferIngredientNutrition(next, samples, recipeId);
+        if (inferred) next.nutrition = inferred;
+      }
+      ingredients.push(next);
+    }
+
+    // Totals follow the ingredients when any of them has nutrition; otherwise the old estimate stays.
+    const computed = computeTotalsFromIngredients(ingredients, basePortions);
+    return { ingredients, totalsJson: computed ? JSON.stringify(computed) : row.totals_json };
+  }
+
   // Editable recipe fields. `changes` keys map to columns; a `title` change
   // also refreshes title_key and the fingerprint used for dedupe. Only the
   // recipe owner (or site admin) may edit.
@@ -1944,6 +2002,13 @@ export function createRecipeStore(
       }
       fields.push("steps_json = ?");
       params.push(JSON.stringify(steps.map((step) => step.trim())));
+    }
+    if (Object.hasOwn(changes, "ingredients")) {
+      const portions = Object.hasOwn(changes, "basePortions") ? changes.basePortions : row.base_portions;
+      const result = editedIngredients(recipeId, row, changes.ingredients, portions);
+      if (result.error) return result;
+      fields.push("ingredients_json = ?", "totals_json = ?", "fingerprint = ?");
+      params.push(JSON.stringify(result.ingredients), result.totalsJson, fingerprint(titleKey, result.ingredients));
     }
     if (Object.hasOwn(changes, "imageUrl")) {
       if (changes.imageUrl !== null && typeof changes.imageUrl !== "string") {

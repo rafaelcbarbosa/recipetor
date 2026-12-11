@@ -1116,6 +1116,8 @@ export function createServer({
             INVALID_PREP: "Prep time must be 1-1440 minutes.",
             INVALID_PORTIONS: "Servings must be between 1 and 1000.",
             INVALID_STEPS: "Add 1-40 steps of up to 1500 characters each.",
+            INVALID_INGREDIENTS: "Add 1-50 ingredients, each with a name of up to 250 characters.",
+            INVALID_AMOUNT: "Amounts must be numbers from 0 to 100000.",
             INVALID_IMAGE: "The image reference is invalid.",
             INVALID_TAGS: "Tags must be a list of words.",
             FORBIDDEN: "Only the recipe's creator can edit it.",

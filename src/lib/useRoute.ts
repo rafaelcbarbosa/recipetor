@@ -23,6 +23,11 @@ export type NavKind = "push" | "pop" | "tab";
 
 /** Screens that live in App state rather than in the URL (Library's recipe detail). */
 export type InTabHandlers = {
+  /**
+   * A screen held in App state above any tab (Recipe › Edit, DESIGN.md 4.6): back closes it first.
+   * True when it took the step (it may still be asking about unsaved changes).
+   */
+  screenBack?: () => boolean;
   /** Close the top Library sub-screen; false when there is none. */
   libraryBack: () => boolean;
   /** Whether a Library sub-screen is open. */
@@ -81,6 +86,11 @@ export function useNavigation(handlers: InTabHandlers) {
   /** One step back. Returns false when there is nothing to go back to. */
   const backNow = useCallback((): boolean => {
     const current = stateRef.current;
+    if (handlersRef.current.screenBack?.()) {
+      kindRef.current = "pop";
+      ensureGuard();
+      return true;
+    }
     if (!current.outside && current.tab === "library" && stackDepth(current) === 1) {
       if (handlersRef.current.libraryBack()) {
         kindRef.current = "pop";

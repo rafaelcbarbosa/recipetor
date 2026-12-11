@@ -1,6 +1,6 @@
 # Recipetor Design Spec
 
-**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-10).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-11).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
 **Changes in 2.2** (everything else is unchanged from 2.0):
 
@@ -21,7 +21,7 @@
 - **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 - **Telemetry** (admin) is redesigned as a desktop-only dashboard: status strip, six key numbers, charts for loads, devices and extraction times, and tables (4.18, 6.3). Added 2026-12-10.
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has four pages: **Home Screen app** (full screen, the target), **Português (Brasil)** (every phone screen in Portuguese, 2.9), **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1) and **Admin · Telemetry (desktop)** (4.18). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Recipe › Edit, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has four pages: **Home Screen app** (full screen, the target), **Português (Brasil)** (every phone screen in Portuguese, 2.9), **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1) and **Admin · Telemetry (desktop)** (4.18). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -297,7 +297,7 @@ iOS Settings style: fields live inside grouped rows, not as separate boxes.
 
 - Centered card: width `min(300px, 100% − 48px)`, glass on the `--scrim`, radius `--r-sheet`, padding 20.
 - Title (Headline, centered), message (Subheadline, centered, `--label`), then buttons: two side by side or up to three stacked, each a capsule of height 44. The default button is Filled, Cancel is Gray, destructive is filled `--red`.
-- Use for: confirming destructive actions, "Link already tried", leaving a sheet with unsaved edits. Nothing else.
+- Use for: confirming destructive actions, "Link already tried", leaving a sheet or an edit screen (4.6) with unsaved edits. Nothing else.
 - Destructive actions that are not one-tap reversible get an alert. Favorites and ratings do not (they undo with another tap).
 
 ### 3.11 Feedback
@@ -433,7 +433,7 @@ The queue has no screen of its own. These sections sit on the Add tab (4.5) unde
 
 A root screen like the other tabs (3.2): no sheet, no close button, tab bar visible with Add selected. Reached from the Add tab or the Library queue status card (3.14).
 
-**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; no sheet opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** opens the Sign In sheet and returns to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
+**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; nothing else opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** opens the Sign In sheet and returns to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
 
 - **Large Title:** "Add".
 - **Segmented** (8 below the title, aligned with the search fields on Library and Discover, 3.5): **From link | Type freely**.
@@ -445,18 +445,27 @@ A root screen like the other tabs (3.2): no sheet, no close button, tab bar visi
 - Under **Add to queue** (From link only), 24 above the status line: a group with one row **Share to Recipetor** (`share` tile, chevron) that pushes the guide (4.19).
 - **Sharing from Instagram, Facebook or TikTok:** the PWA's share target (`share_target` in the manifest, Android) and the iPhone shortcut both open `/share?url=…`, which becomes the Add tab with the link filled in. Signed in, the link is added to the queue at once, with the usual outcomes; signed out, the gate keeps the link and it is added as soon as the person signs in. The service worker doesn't cache `/share` pages.
 
-### 4.6 Manual entry and Edit recipe (sheet, large)
+### 4.6 Edit recipe and New recipe (flat screens, pushed)
 
-Same form for both. Header: close, "New Recipe" / "Edit Recipe", confirm ✓.
+Changed 2026-12-11 from a large sheet to flat pushed screens, like **Classes › Join / Create** (4.10). Canvas: **Recipe › Edit** (also in Portuguese and with Safari controls).
 
-- (Manual only) **Source** group: screenshot 56 + link row (`--tint-text`), footer "The link will be attached, so future submissions open this recipe."
-- **Details** group: Title (required, 150), Category (picker: Breakfast, Lunch, Dinner, Dessert, Snack, Other), Cuisine (50), Servings (stepper 1–1000), Prep time (number with a "min" suffix, 1–1440).
+- **Edit:** opened from Recipe › More › **Edit** (4.2); the title reads **Recipe › Edit** in the Classes › Join style (Large Title size; "Recipe" in `--label-2` is a link back, `›` in `--label-3`). **New recipe** (manual entry, from Add's **Enter manually**, 4.4) is the same screen titled **Add › New recipe**.
+- **No tab bar.** At the bottom, the action bar (3.16): **‹ Recipe** (or **‹ Add**) on the left and a Filled **Save** capsule (54 tall, padding 0 24) on the right (**Create** for a new recipe). Save is disabled until something changed and while Title is empty. Leaving with unsaved changes asks first (alert, 3.10: **Discard changes** / **Keep editing**).
+- Content: gutter 16, groups 32 apart with uppercase section headers (3.4), bottom padding so the last group clears the action bar.
+- (New only) **Source** group: screenshot 56 + link row (`--tint-text`), footer "The link will be attached, so future submissions open this recipe."
+- **Details** group, form rows (3.9) with a 96-wide label column: **Title** (required, 150), **Category** (picker row with `chevrons-up-down` 13: Breakfast, Lunch, Dinner, Dessert, Snack, Other), **Cuisine** (50), **Servings** (value + the same − | + stepper as the Recipe screen, 1–1000), **Prep time** (number, `inputmode="numeric"`, "min" suffix in `--label-2`, 1–1440).
 - **Description** group: multiline (500).
-- **Photo** group (Edit): row with a 60 thumbnail + text buttons "Choose photo" / "Remove". Uploads are downscaled to 1024 px JPEG.
-- **Ingredients** group: one row per ingredient: amount (width 56, `inputmode="decimal"`), unit picker (width 72), name (flex), and a remove button (`minus-circle` 22 `--red`). Last row: text button "+ Add ingredient". Optional kcal goes in a second line, shown via the row's disclosure.
-- **Steps** group: multiline, one step per line; footer "One step per line."
-- **Original videos** group (Edit): removable rows + "Add a link" row; the same links Add accepts (4.5).
+- **Photo** group (Edit): a 60 thumbnail (radius 12) + text buttons **Choose photo** (`--tint-text`) and **Remove** (`--red`). Uploads are downscaled to 1024 px JPEG.
+- **Ingredients** group, the part people change most (decided 2026-12-11: add and remove must be obvious):
+  - One row per ingredient: a red **remove** button (`minus-circle` 22, filled `--red`, white minus; 44 hit area) at the leading edge, then **amount** (56 wide, `--fill` cell, radius 10, right-aligned tabular figures, `inputmode="decimal"`), **unit** (72 wide picker cell: g, kg, ml, l, tsp, tbsp, cup, oz, lb, pinch, piece, or — for none; labels follow the language, "c. chá" in Portuguese), **name** (flex, plain text field), and a **reorder** handle (`≡` 20, `--label-3`) at the trailing edge. Separators start at 52, after the remove button.
+  - Tapping remove deletes the row at once (no confirmation; nothing is lost until Save, and leaving asks first).
+  - The last row is **Add ingredient**: a green `plus-circle` 22 in the remove column + text in `--tint-text`. It adds an empty row above itself and focuses its amount. Return in a name field also adds a new row.
+  - Drag the handle to reorder. Optional kcal per ingredient goes in a second line, shown via the row's disclosure.
+  - Footer: "Tap − to remove an ingredient, drag ≡ to reorder. Amounts are for the servings above."
+- **Steps** group: same pattern, one row per step: remove button, the numbered step badge (as on Recipe), the step text (multiline field, grows), reorder handle; last row **Add step**. Numbers follow the order.
+- **Original videos** group (Edit): one row per link (link on line 1, "Added by {name}" Footnote `--label-2` on line 2, 4.2.1) with the same remove button; last row **Add a link** (the links Add accepts, 4.5). Footer: "Instagram, Facebook and TikTok links. The recipe isn't extracted again."
 - Errors appear as group footers in `--red` (3.9).
+- Wide layout (4.20): the screen opens in the detail pane, same content, max width 640.
 
 ### 4.7 You (tab)
 
@@ -712,6 +721,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
 - Resolved 2026-12-06 (2.9): **Cook-Along** is **Cozinhando Junto** in Portuguese (masculine: "Novo Cozinhando Junto", "Abertos", "Encerrado em …"; the count stays invariable: "3 Cozinhando Junto"). In Class detail the three Portuguese segments size to their text instead of equal thirds, so "Cozinhando Junto" stays on one line.
 - Resolved 2026-12-10: Telemetry is a desktop-only dashboard with charts (4.18); it is not designed for phones.
+- Resolved 2026-12-11: Edit recipe (and manual entry) is a flat pushed screen, **Recipe › Edit**, with an action bar (‹ Recipe, Save) instead of a sheet; ingredients, steps and links each have a red remove button per row and an **Add** row at the end, plus drag to reorder (4.6).
 - Resolved 2026-12-09: the app icon (the burrito mark) replaces the orange placeholder in the wide sidebar and the person glyph on the signed-out You gate; it is not added before page titles on iPhone (2.7). The burrito mark is the app icon for good; the new orange mark planned earlier is dropped.
 - Resolved 2026-12-07: the public recipe page (4.13) has no "Save it to your library" banner; its action bar has the Favorite heart and Share. Its Report action is gone too, since Admin reports was dropped.
 - Resolved 2026-12-07: the recipe meta line drops the servings count, which the Ingredients stepper already shows (4.2).

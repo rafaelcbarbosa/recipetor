@@ -28,7 +28,7 @@
       <div class="head">
         <div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-10">2026-12-10</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-11">2026-12-11</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -62,7 +62,7 @@
         <section class="card" aria-labelledby="code-title">
           <h2 id="code-title">Where each lane lives in the code</h2>
           <ul>
-            <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/features/RecipeDetail.tsx</code>; Original videos in <code>src/features/OriginalVideosScreen.tsx</code> (labels in <code>src/lib/recipe.ts</code>, "Added by" from <code>server/recipe-store.js</code>); queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; manual entry and edit form in <code>src/features/RecipeFormSheet.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
+            <li><b>Library, Add tab, Recipe detail:</b> <code>src/App.tsx</code>, <code>src/features/RecipeDetail.tsx</code>; Original videos in <code>src/features/OriginalVideosScreen.tsx</code> (labels in <code>src/lib/recipe.ts</code>, "Added by" from <code>server/recipe-store.js</code>); queue sections (Add tab) and the Library status card in <code>src/features/QueueSections.tsx</code>, <code>src/lib/queue.ts</code>; New recipe and Edit screens in <code>src/features/RecipeEditScreen.tsx</code>, <code>src/lib/recipeForm.ts</code>; search and filters in <code>shared/recipe-filter.js</code> (also behind <code>GET /api/recipes</code>)</li>
             <li><b>Tabs, back stacks, back gestures:</b> <code>src/lib/useRoute.ts</code>, <code>src/lib/navStack.ts</code>; tab bar, sidebar (wide layout), action bar (back and actions on pushed screens), status-bar fade and build label in <code>src/ui/Nav.tsx</code>; the wide layout's columns in <code>src/App.tsx</code> and <code>src/lib/useWideLayout.ts</code>; build commit from <code>vite.config.ts</code></li>
             <li><b>You:</b> <code>src/features/YouScreen.tsx</code>; Share to Recipetor guide in <code>src/features/ShareSetupScreen.tsx</code> (share target in <code>public/manifest.webmanifest</code>, <code>/share</code> handled at the top of <code>src/App.tsx</code>); sign in, create account, email codes and delete in <code>src/features/AccountSheet.tsx</code>; name via <code>PATCH /api/auth/profile</code></li>
             <li><b>Import &amp; queue:</b> <code>server/index.js</code>, <code>server/recipe-store.js</code>; which links are accepted (Instagram, Facebook, TikTok) in <code>shared/import-link.js</code>, used by the server and the Add field; the extractor's host list in <code>extractor/server.py</code>; allergen tags from ingredients in <code>server/allergens.js</code></li>
@@ -78,6 +78,7 @@
           <h2 id="rules-title">Always true</h2>
           <ul>
             <li>Each tab keeps its own back stack. Tapping the active tab goes back to its top; back (the button, the browser, Android, or an edge swipe in the installed app) steps back within the tab. Classes › Join and Classes › Create are flat: they keep the tab bar, have no action bar, and their breadcrumb title (or the Classes tab) returns to the list. The tab bar hides on pushed screens, where the action bar takes its place (back reads “‹ Library”, “‹ Classes”…; a shared recipe opened from a link has no back), and in sheets.</li>
+            <li>Recipe › Edit (More › Edit on a recipe) and Add › New recipe (Enter manually on a failed link) are pushed screens, not sheets: the action bar reads “‹ Recipe” or “‹ Add” with Save or Create, enabled once something changed. Leaving with unsaved changes (back, a tab, another recipe) asks “Discard changes?” first.</li>
             <li>Signed-out people can browse and cook; sign-in is asked for only at a 🔒 step. Adding a recipe needs a verified email: signed out, + switches to the You tab to sign in (create account goes through the email code); the server answers 401 or 403 <code>requiresVerification</code> otherwise.</li>
             <li>New links and text are always queued, even when the extractor is offline: jobs wait as “Waiting for the recipe extractor” and resume when it’s back, instead of failing.</li>
             <li>An imported, joined, manual or already-saved recipe is favorited automatically for the person who added it.</li>
@@ -174,7 +175,7 @@
         { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue on the Add tab: position & progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
         { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
-        { id: "manual", x: 1390, y: 184, w: 150, h: 56, kind: "sheet", text: "Couldn’t extract: enter manually" },
+        { id: "manual", x: 1390, y: 184, w: 150, h: 56, text: "Couldn’t extract: Enter manually → Add › New recipe" },
 
         // Find & cook
         { id: "search", x: 320, y: 348, w: 150, h: 56, text: "Search, Favorites 🔒 & filter chips" },
@@ -182,7 +183,8 @@
         { id: "posts", x: 748, y: 348, w: 150, h: 56, text: "Watch the original videos → Instagram, Facebook… app" },
         { id: "servings", x: 962, y: 348, w: 150, h: 56, text: "Set servings, units & amounts" },
         { id: "rate", x: 1176, y: 348, w: 150, h: 56, text: "Rate it, ♥ it" },
-        { id: "detailTools", x: 748, y: 428, w: 364, h: 56, kind: "sheet", text: "Share · add tag · edit 🔒 · who can see it · delete (owner or admin)" },
+        { id: "detailTools", x: 748, y: 428, w: 364, h: 56, kind: "sheet", text: "Share · add tag · Edit 🔒 · who can see it · delete (owner or admin)" },
+        { id: "editScreen", x: 1176, y: 428, w: 150, h: 56, text: "Recipe › Edit: Save, or discard alert" },
 
         // Classes
         { id: "classes", x: 320, y: 632, w: 150, h: 56, text: "Classes tab" },
@@ -233,6 +235,7 @@
         ["posts", "right", "servings", "left"],
         ["servings", "right", "rate", "left"],
         ["detail", "bottom", "detailTools", "left"],
+        ["detailTools", "right", "editScreen", "left"],
 
         ["classes", "right", "createClass", "left"],
         ["classes", "right", "joinClass", "left"],

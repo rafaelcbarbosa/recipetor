@@ -150,6 +150,8 @@ const PATHS: Record<string, (filled: boolean) => ReactNode> = {
       <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
     </>
   ),
+  /** ≡: the drag handle on rows that reorder (DESIGN.md 4.6). */
+  grip: () => <path d="M4 8h16M4 12h16M4 16h16" />,
   "plus-circle": () => (
     <>
       <circle cx="12" cy="12" r="10" />

@@ -6,7 +6,7 @@ import { useWideLayout } from "./lib/useWideLayout";
 import { applyUpdate, useUpdateReady } from "./lib/appUpdate";
 import { refreshPush, setIconBadge, turnOffPush } from "./lib/push";
 import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
-import { RecipeFormSheet, type RecipeImageChange } from "./features/RecipeFormSheet";
+import { RecipeEditScreen, type EditLeave, type RecipeEditSave, type RecipeImageChange } from "./features/RecipeEditScreen";
 import { RecipeDetail } from "./features/RecipeDetail";
 import { QueueSections, QueueStatusCard, queueRowId } from "./features/QueueSections";
 import { AccountSheet, type AccountView } from "./features/AccountSheet";
@@ -14,9 +14,10 @@ import { HistoryScreen } from "./features/HistoryScreen";
 import { YouScreen } from "./features/YouScreen";
 import {
   checkImportLink,
+  draftKey,
   emptyIngredient,
+  emptyStep,
   sharedLinkFrom,
-  type RecipeFormPayload,
   type RecipeFormValues,
 } from "./lib/recipeForm";
 import {
@@ -61,6 +62,7 @@ import { OriginalVideosScreen } from "./features/OriginalVideosScreen";
 import { serverText, useT } from "./lib/i18n";
 import { allergenFreeLabel, cuisineLabel, dietLabel, mealLabel } from "./lib/tags";
 import {
+  addedByName,
   recipeBaseServings,
   recipeSubtitle,
   shortenUrl,
@@ -110,21 +112,25 @@ const SHARED_LINK: string | null = (() => {
   return link;
 })();
 
-const MANUAL_FORM_INITIAL: RecipeFormValues = {
-  title: "",
-  category: "Dinner",
-  cuisine: "",
-  servings: null,
-  prep: "",
-  description: "",
-  steps: "",
-  ingredients: [emptyIngredient()],
-  allergens: [],
-  stepJobs: "",
-  links: [],
-};
+/** New recipe starts with one empty ingredient and one empty step (DESIGN.md 4.6). */
+function manualFormInitial(): RecipeFormValues {
+  return {
+    title: "",
+    category: "Dinner",
+    cuisine: "",
+    servings: null,
+    prep: "",
+    description: "",
+    steps: [emptyStep()],
+    ingredients: [emptyIngredient()],
+    allergens: [],
+    links: [],
+  };
+}
 
+/** Edit starts from the saved recipe; each ingredient remembers its row (`from`) for the server. */
 function editFormInitial(recipe: Recipe): RecipeFormValues {
+  const jobs = recipe.stepJobs ?? [];
   return {
     title: recipe.title,
     category: recipe.category,
@@ -132,12 +138,28 @@ function editFormInitial(recipe: Recipe): RecipeFormValues {
     servings: recipe.basePortions ?? null,
     prep: recipe.prepTimeMinutes != null ? String(recipe.prepTimeMinutes) : "",
     description: recipe.description ?? "",
-    steps: (recipe.steps ?? []).join("\n"),
-    ingredients: [],
+    steps: (recipe.steps ?? []).map((text, index) => ({ key: draftKey(), text, job: jobs[index] ?? "" })),
+    ingredients: (recipe.ingredients ?? []).map((item, index) => ({
+      key: draftKey(),
+      amount: item.amount != null ? String(item.amount) : "",
+      unit: item.unit ?? "",
+      name: item.name,
+      kcal: "",
+      from: index,
+    })),
     allergens: recipe.allergenTags ?? [],
-    stepJobs: (recipe.stepJobs ?? []).join("\n"),
     links: recipe.sourceUrls ?? [],
   };
+}
+
+/** Who added each saved link, for "Added by {name}" on Edit's Original videos rows (DESIGN.md 4.2.1). */
+function linkAddersOf(recipe: Recipe): Record<string, string> {
+  const adders: Record<string, string> = {};
+  (recipe.sourceUrls ?? []).forEach((url, index) => {
+    const adder = recipe.sourceAddedBy?.[index];
+    if (adder) adders[url] = addedByName(adder);
+  });
+  return adders;
 }
 
 /** Tab bar (DESIGN.md 3.1): Add sits in the center, drawn as an orange capsule, and is a normal tab. */
@@ -155,6 +177,13 @@ const HERO_SCROLL = 300;
 function App() {
   const t = useT();
   const nav = useNavigation({
+    // Back from Recipe › Edit or Add › New recipe asks first about unsaved changes (DESIGN.md 4.6).
+    screenBack: () => {
+      if (!editorOpen) return false;
+      if (editLeave.current) editLeave.current(() => closeEditor({ animate: false }));
+      else closeEditor({ animate: false });
+      return true;
+    },
     libraryBack: () => {
       if (detail && showPosts) closePosts();
       else if (detail) closeDetail();
@@ -225,10 +254,12 @@ function App() {
   const [scrollToJob, setScrollToJob] = useState<string | null>(null);
 
   const [failureDialog, setFailureDialog] = useState<FailureDialogState | null>(null);
+  /** Add › New recipe (DESIGN.md 4.6): the failed job it is for, and the form's starting values. */
   const [manualSheet, setManualSheet] = useState<{
     jobId: string;
     url: string;
     thumbnailUrl: string | null;
+    initial: RecipeFormValues;
   } | null>(null);
 
   const [instagramLink, setInstagramLink] = useState(SHARED_LINK ?? "");
@@ -236,7 +267,12 @@ function App() {
   const sharedLinkPending = useRef(Boolean(SHARED_LINK));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [editSheet, setEditSheet] = useState<Recipe | null>(null);
+  /** Recipe › Edit (DESIGN.md 4.6): the recipe and the form's starting values, built once when it opens. */
+  const [editScreen, setEditScreen] = useState<{ recipe: Recipe; initial: RecipeFormValues } | null>(null);
+  const editSheet = editScreen?.recipe ?? null;
+  /** The open edit screen's "ask before leaving" (unsaved changes, DESIGN.md 3.10). */
+  const editLeave = useRef<EditLeave | null>(null);
+  const editorOpen = Boolean(editScreen) || Boolean(manualSheet);
 
   const [addMode, setAddMode] = useState<AddMode>("link");
   const [recipeText, setRecipeText] = useState("");
@@ -1040,14 +1076,43 @@ function App() {
       return;
     }
     setNotice("");
-    setManualSheet({
-      jobId: job.id,
-      url: job.url ?? "",
-      thumbnailUrl: job.thumbnailUrl ?? null,
+    // Add › New recipe is pushed from Add (DESIGN.md 4.6).
+    nav.transition("push", () =>
+      setManualSheet({
+        jobId: job.id,
+        url: job.url ?? "",
+        thumbnailUrl: job.thumbnailUrl ?? null,
+        initial: manualFormInitial(),
+      }),
+    );
+  }
+
+  /** Closes Recipe › Edit or Add › New recipe; `animate` slides it away like any pushed screen. */
+  function closeEditor({ animate = true }: { animate?: boolean } = {}) {
+    const close = () => {
+      setEditScreen(null);
+      setManualSheet(null);
+    };
+    if (animate) nav.transition("pop", close);
+    else {
+      nav.mark("pop");
+      close();
+    }
+  }
+
+  /** Runs `then` once the open edit screen is left (asking first about unsaved changes); at once otherwise. */
+  function afterLeavingEditor(then: () => void) {
+    if (!editorOpen || !editLeave.current) {
+      then();
+      return;
+    }
+    editLeave.current(() => {
+      closeEditor({ animate: false });
+      then();
     });
   }
 
-  async function saveManualRecipe(payload: RecipeFormPayload): Promise<string | null> {
+  async function saveManualRecipe(payload: RecipeEditSave): Promise<string | null> {
     if (!manualSheet) return null;
     if (!user) {
       setAuthMode("login");
@@ -1083,7 +1148,7 @@ function App() {
       if (accountNeededToAdd(response, data)) return serverText(data.error) ?? t("recipe.save.signIn");
       if (!response.ok || !data.recipe) return serverText(data.error) ?? t("recipe.save.failed");
       const recipe = data.recipe;
-      setManualSheet(null);
+      closeEditor({ animate: false });
       knownRecipes.current.set(recipe.id, recipe);
       setRecipes((current) => [recipe, ...current.filter((item) => item.id !== recipe.id)]);
       setFavorites((current) => (current.includes(recipe.id) ? current : [...current, recipe.id]));
@@ -1128,7 +1193,8 @@ function App() {
       return;
     }
     setNotice("");
-    setEditSheet(recipe);
+    // Recipe › Edit is pushed from Recipe (DESIGN.md 4.6).
+    nav.transition("push", () => setEditScreen({ recipe, initial: editFormInitial(recipe) }));
   }
 
   async function downscaleImage(file: File): Promise<Blob> {
@@ -1145,7 +1211,7 @@ function App() {
     return blob ?? file;
   }
 
-  async function saveEditRecipe(payload: RecipeFormPayload, image: RecipeImageChange): Promise<string | null> {
+  async function saveEditRecipe(payload: RecipeEditSave, image: RecipeImageChange): Promise<string | null> {
     if (!editSheet) return null;
     try {
       const response = await apiFetch(`/api/recipes/${editSheet.id}`, {
@@ -1157,7 +1223,19 @@ function App() {
           cuisine: payload.cuisine,
           prepTimeMinutes: payload.prepTimeMinutes,
           basePortions: payload.basePortions,
-          steps: payload.steps,
+          // Only when changed: saving them drops the recipe's translations (DESIGN.md 2.9).
+          ...(payload.stepsChanged ? { steps: payload.steps } : {}),
+          ...(payload.ingredientsChanged
+            ? {
+                ingredients: payload.ingredients.map((item) => ({
+                  amount: item.amount,
+                  unit: item.unit,
+                  name: item.name,
+                  from: item.from,
+                  ...(item.nutrition.calories != null ? { nutrition: { calories: item.nutrition.calories } } : {}),
+                })),
+              }
+            : {}),
           allergenTags: payload.allergenTags,
           stepJobs: payload.stepJobs,
           sourceUrls: payload.sourceUrls,
@@ -1186,7 +1264,7 @@ function App() {
         current.map((entry) => (entry.id === recipe.id ? { ...recipe, action: entry.action, createdAt: entry.createdAt } : entry)),
       );
       setDetail(recipe);
-      setEditSheet(null);
+      closeEditor();
       setNotice(t("recipe.edit.updated"));
       return null;
     } catch (error) {
@@ -1612,9 +1690,9 @@ function App() {
   const librarySub = route.name === "library" && detail ? `detail:${detail.id}${showPosts ? ":posts" : ""}` : "";
   // Flat screens (Classes › Join, DESIGN.md 4.10) sit on the tab's stack but keep the tab bar.
   const flat = !nav.outside && isFlatPage(nav.path);
-  const pushed = Boolean(nav.outside) || (nav.depth > 1 && !flat) || Boolean(librarySub);
+  const pushed = Boolean(nav.outside) || (nav.depth > 1 && !flat) || Boolean(librarySub) || editorOpen;
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
-  const sheetOpen = Boolean(authMode) || Boolean(manualSheet) || Boolean(editSheet);
+  const sheetOpen = Boolean(authMode);
   // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,
   // and the pushed screen in a detail pane.
   const wide = useWideLayout();
@@ -1623,8 +1701,9 @@ function App() {
   const updateReady = useUpdateReady();
   const showTabBar = !wide && !pushed && !sheetOpen;
   /** Opens a page from a root screen: in the wide layout it replaces the detail pane's page. */
-  const openFromList = (to: string) => (wide ? nav.openFromRoot(to) : navigate(to));
-  const screenKey = nav.outside ? `outside:${nav.path}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}`;
+  const openFromList = (to: string) => afterLeavingEditor(() => (wide ? nav.openFromRoot(to) : navigate(to)));
+  const editorKey = editScreen ? `edit:${editScreen.recipe.id}` : manualSheet ? `new:${manualSheet.jobId}` : "";
+  const screenKey = nav.outside ? `outside:${nav.path}:${editorKey}` : `${nav.tab}:${nav.depth}:${nav.path}:${librarySub}:${editorKey}`;
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
@@ -1632,7 +1711,7 @@ function App() {
     () => nav.back({ animate: false }),
     screenRef,
   );
-  const heroOnTop = !wide && route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
+  const heroOnTop = !wide && !editorOpen && route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
   const discoverMounted = useRef(false);
   if (route.name === "discover") discoverMounted.current = true;
 
@@ -1985,8 +2064,9 @@ function App() {
                     ratingCount={recipe.ratingCount ?? 0}
                     favorite={recipeIsFavorite(recipe)}
                     onOpen={() =>
-                      // Wide: picking a row replaces the pane's page in place (DESIGN.md 4.20).
-                      wide ? openRecipe(recipe) : nav.transition("push", () => openRecipe(recipe))
+                      // Wide: picking a row replaces the pane's page in place (DESIGN.md 4.20), after
+                      // leaving an open Recipe › Edit (which asks first about unsaved changes).
+                      wide ? afterLeavingEditor(() => openRecipe(recipe)) : nav.transition("push", () => openRecipe(recipe))
                     }
                     onToggleFavorite={() => void toggleFavorite(recipe)}
                   />
@@ -2014,13 +2094,47 @@ function App() {
     </div>
   );
 
+  // Recipe › Edit and Add › New recipe: flat pushed screens above whatever opened them (DESIGN.md 4.6).
+  const editorView = editScreen ? (
+    <RecipeEditScreen
+      key={`edit:${editScreen.recipe.id}`}
+      mode="edit"
+      initial={editScreen.initial}
+      imageUrl={editScreen.recipe.imageUrl}
+      linkAdders={linkAddersOf(editScreen.recipe)}
+      allergenOptions={ALLERGENS}
+      parentLabel={t("screen.recipe")}
+      parentHref={nav.path}
+      leaveRef={editLeave}
+      onSave={saveEditRecipe}
+      onClose={() => closeEditor()}
+    />
+  ) : manualSheet ? (
+    <RecipeEditScreen
+      key={`new:${manualSheet.jobId}`}
+      mode="manual"
+      initial={manualSheet.initial}
+      source={
+        manualSheet.url
+          ? { url: manualSheet.url, label: shortenUrl(manualSheet.url), thumbnailUrl: manualSheet.thumbnailUrl }
+          : undefined
+      }
+      allergenOptions={ALLERGENS}
+      parentLabel={t("tab.add")}
+      parentHref={nav.path}
+      leaveRef={editLeave}
+      onSave={saveManualRecipe}
+      onClose={() => closeEditor()}
+    />
+  ) : null;
+
   // Phone: one screen at a time.
-  const content = renderRoute(route) ?? detailView ?? libraryRoot;
+  const content = editorView ?? renderRoute(route) ?? detailView ?? libraryRoot;
   // Wide: the tab's root in the list column, the pushed page (or Library's recipe) in the detail pane.
   const listView = nav.tab === "library" ? libraryRoot : renderRoute(parseRoute(TAB_ROOTS[nav.tab]));
-  const paneView = nav.outside || nav.depth > 1 ? renderRoute(route) : nav.tab === "library" ? detailView : null;
+  const paneView = editorView ?? (nav.outside || nav.depth > 1 ? renderRoute(route) : nav.tab === "library" ? detailView : null);
   /** The pane's page was opened from the list, which stays visible: no back button. */
-  const paneFirstLevel = !nav.outside && (nav.depth === 2 || (nav.depth === 1 && !showPosts));
+  const paneFirstLevel = !editorOpen && !nav.outside && (nav.depth === 2 || (nav.depth === 1 && !showPosts));
   const discoverView = discoverMounted.current && (
     <div hidden={(wide ? nav.tab : route.name) !== "discover"}>
       <DiscoverScreen
@@ -2041,12 +2155,15 @@ function App() {
   }));
   function selectTab(id: string, event: { preventDefault: () => void }) {
     event.preventDefault();
-    // Signed out, + goes to the You tab to sign in (DESIGN.md 4.5).
-    if (id === "add" && !user && nav.tab !== "add") {
-      sendToYouToAdd();
-      return;
-    }
-    nav.selectTab(id as TabId);
+    // From Recipe › Edit (the wide sidebar stays visible), leaving asks first about unsaved changes.
+    afterLeavingEditor(() => {
+      // Signed out, + goes to the You tab to sign in (DESIGN.md 4.5).
+      if (id === "add" && !user && nav.tab !== "add") {
+        sendToYouToAdd();
+        return;
+      }
+      nav.selectTab(id as TabId);
+    });
   }
 
   return (
@@ -2145,31 +2262,6 @@ function App() {
         />
       )}
 
-      {editSheet && (
-        <RecipeFormSheet
-          mode="edit"
-          initial={editFormInitial(editSheet)}
-          imageUrl={editSheet.imageUrl}
-          allergenOptions={ALLERGENS}
-          onSave={saveEditRecipe}
-          onClose={() => setEditSheet(null)}
-        />
-      )}
-
-      {manualSheet && (
-        <RecipeFormSheet
-          mode="manual"
-          initial={MANUAL_FORM_INITIAL}
-          source={
-            manualSheet.url
-              ? { url: manualSheet.url, label: shortenUrl(manualSheet.url), thumbnailUrl: manualSheet.thumbnailUrl }
-              : undefined
-          }
-          allergenOptions={ALLERGENS}
-          onSave={saveManualRecipe}
-          onClose={() => setManualSheet(null)}
-        />
-      )}
 
       {notice && (
         <div className="ui-root">

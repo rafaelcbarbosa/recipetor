@@ -321,6 +321,47 @@ test("fills missing ingredient nutrition from another recipe", () => {
   }
 });
 
+test("Edit recipe saves the ingredient list: moved rows keep nutrition, changed amounts scale it (DESIGN.md 4.6)", () => {
+  const { store, cleanup } = createTestStore();
+  try {
+    const saved = store.saveImported("https://www.instagram.com/p/EDIT-INGREDIENTS/", recipe).recipe;
+    const result = store.updateRecipe(
+      saved.id,
+      {
+        ingredients: [
+          // butter moved to the top, unchanged
+          { amount: 4, unit: "tbsp", name: "butter", from: 2 },
+          // spaghetti doubled: nutrition doubles too
+          { amount: 24, unit: "oz", name: "spaghetti", from: 0 },
+          // a new row, and the lemons and parmesan removed
+          { amount: 1, unit: "pinch", name: "salt", from: null },
+        ],
+      },
+      null,
+      true,
+    );
+    assert.equal(result.error, undefined);
+    const ingredients = result.recipe.ingredients;
+    assert.deepEqual(ingredients.map((item) => [item.amount, item.unit, item.name]), [
+      [4, "tbsp", "butter"],
+      [24, "oz", "spaghetti"],
+      [1, "pinch", "salt"],
+    ]);
+    assert.equal(ingredients[0].nutrition.calories, 407);
+    assert.equal(ingredients[1].nutrition.calories, 440);
+    assert.equal(ingredients[2].nutrition.calories, null);
+    assert.ok(!("from" in ingredients[0]));
+    // Totals follow the ingredients, per serving (4).
+    assert.equal(result.recipe.totals.calories, Math.round((407 + 440) / 4));
+
+    assert.equal(store.updateRecipe(saved.id, { ingredients: [] }, null, true).error, "INVALID_INGREDIENTS");
+    assert.equal(store.updateRecipe(saved.id, { ingredients: [{ amount: 1, unit: "g", name: " " }] }, null, true).error, "INVALID_INGREDIENTS");
+    assert.equal(store.updateRecipe(saved.id, { ingredients: [{ amount: -1, unit: "g", name: "salt" }] }, null, true).error, "INVALID_AMOUNT");
+  } finally {
+    cleanup();
+  }
+});
+
 test("infers nutrition when a missing quantity is added later", () => {
   const { store, cleanup } = createTestStore();
   try {

@@ -3021,16 +3021,43 @@ button.queue-row {
   background: var(--red);
 }
 
-/* ---------- Manual entry and Edit recipe (DESIGN.md 4.6) ---------- */
-.recipe-form-error {
+/* ---------- Recipe › Edit and Add › New recipe: flat pushed screens (DESIGN.md 4.6) ---------- */
+.recipe-edit {
+  padding-bottom: var(--bar-clearance);
+}
+
+.recipe-edit-error {
   margin: 0 16px 16px;
   padding: 0;
 }
 
-.recipe-form-link {
-  display: block;
-  min-width: 0;
+/* Form rows use a 96-wide label column here. */
+.recipe-edit .ui-field-label,
+.recipe-edit .ui-picker-btn > span:first-child {
+  flex: none;
+  width: 96px;
+}
+
+.recipe-edit .ui-picker-btn {
+  justify-content: flex-start;
+}
+
+.recipe-edit .ui-picker-btn .ui-field-value {
   flex: 1;
+  justify-content: space-between;
+}
+
+.recipe-edit-value {
+  flex: 1;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-edit-source {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
   overflow: hidden;
   color: var(--tint-text);
   text-overflow: ellipsis;
@@ -3038,63 +3065,236 @@ button.queue-row {
   text-decoration: none;
 }
 
-.ui-row.recipe-form-photo {
-  gap: 16px;
+.ui-row.recipe-edit-photo {
+  gap: 12px;
 }
 
-.recipe-form-ingredient {
+.recipe-edit-photo .ui-thumb {
+  margin: -4px 0;
+  border-radius: 12px;
+}
+
+.recipe-edit-spacer {
+  flex: 1;
+}
+
+.ui-row.recipe-edit-tags {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+/* Rows with a remove button: separators start after it (52). */
+.recipe-edit-list {
+  position: relative;
+}
+
+.ui-row.recipe-edit-row {
+  --sep-start: 52px;
   gap: 8px;
 }
 
-.ui-field-row input.recipe-form-amount {
-  flex: none;
-  width: 56px;
+.ui-row.recipe-edit-row.is-step {
+  align-items: flex-start;
 }
 
-.recipe-form-unit {
+.recipe-edit-item {
+  position: relative;
+  background: var(--surface);
+}
+
+/* The row being dragged floats above the others. */
+.recipe-edit-item.is-dragging {
+  z-index: 2;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.recipe-edit-item.is-dragging > .ui-row::before {
+  display: none;
+}
+
+.recipe-edit-circle {
   flex: none;
-  width: 72px;
-  height: 32px;
-  padding: 0 4px;
+  stroke: #ffffff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.recipe-edit-circle.is-remove {
+  fill: var(--red);
+}
+
+.recipe-edit-circle.is-add {
+  fill: var(--green);
+}
+
+/* 44 px hit areas (DESIGN.md 8) around the 22 px circles. */
+.recipe-edit-remove,
+.recipe-edit-add-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -8px -10px -12px;
+  padding: 0;
   border: 0;
-  border-radius: var(--r-field);
+  background: none;
+  cursor: pointer;
+}
+
+.is-step > .recipe-edit-remove {
+  margin-top: -8px;
+}
+
+.recipe-edit-add-icon {
+  cursor: inherit;
+}
+
+.ui-row.recipe-edit-add {
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font: inherit;
+  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+  text-align: left;
+}
+
+.ui-row.recipe-edit-add > span:last-child {
+  margin-left: 4px;
+}
+
+.ui-row.recipe-edit-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.recipe-edit-cell {
+  flex: none;
+  height: 36px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
   background: var(--fill);
   color: var(--label);
-  font-size: var(--fs-subhead); line-height: var(--lh-subhead); letter-spacing: var(--ls-subhead);
+  font-size: var(--fs-body); letter-spacing: var(--ls-body);
 }
 
-.recipe-form-icon {
+input.recipe-edit-amount {
+  width: 56px;
+  padding: 0 8px;
+  text-align: right;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.recipe-edit-unit {
+  width: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 8px 0 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.recipe-edit-unit > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recipe-edit-unit > svg {
   flex: none;
-  display: inline-flex;
+  color: var(--label-2);
+}
+
+input.recipe-edit-name {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  outline: none;
+  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+}
+
+.recipe-edit-step-num {
+  margin-left: 4px;
+}
+
+textarea.recipe-edit-step {
+  flex: 1;
+  min-width: 0;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+}
+
+.recipe-edit-grip {
+  flex: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 44px;
-  margin: 0 -6px;
+  margin: -10px -10px -10px 0;
   padding: 0;
   border: 0;
   background: none;
   color: var(--label-3);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
 }
 
-.recipe-form-icon.is-remove {
+.is-step > .recipe-edit-grip {
+  margin-top: -8px;
+}
+
+.is-dragging .recipe-edit-grip {
+  cursor: grabbing;
+}
+
+.recipe-edit-link {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.recipe-edit-link > a {
+  overflow: hidden;
+  color: var(--label);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipe-edit-link-by {
+  color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
+}
+
+.ui-row.recipe-edit-row.is-error input {
   color: var(--red);
 }
 
-.recipe-form-icon:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.recipe-form-kcal {
-  padding-left: 80px;
-}
-
-.ui-row.recipe-form-tags {
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-block: 12px;
+/* Save: a Filled capsule 54 tall in the action bar (DESIGN.md 3.16). */
+.recipe-edit-save .ui-btn {
+  height: 54px;
+  padding: 0 24px;
 }
 
 /* ---------- Recipe detail (DESIGN.md 4.2) ---------- */
@@ -4247,22 +4447,6 @@ a.ui-row.recipe-source {
   top: calc(env(safe-area-inset-top) + 92px);
 }
 
-/* 44 px hit areas in the recipe form (DESIGN.md 8). */
-.recipe-form-link {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-}
-
-.recipe-form-icon {
-  position: relative;
-}
-
-.recipe-form-icon::after {
-  content: "";
-  position: absolute;
-  inset: 0 -6px;
-}
 
 /* ---------- Wide layout: iPad and desktop, from 768 px (DESIGN.md 4.20) ---------- */
 /* Sidebar 248 | list column (the tab's root screen) | detail pane (the pushed page). The list column
@@ -4365,6 +4549,11 @@ html[data-nav="pop"]::view-transition-new(wide-pane) { animation-name: ui-nav-po
 .wide-pane > * {
   max-width: 760px;
   margin-inline: auto;
+}
+
+/* Recipe › Edit in the detail pane: same content, at most 640 wide (DESIGN.md 4.6). */
+.wide-pane > .recipe-edit {
+  max-width: 640px;
 }
 
 .wide-pane-empty {
