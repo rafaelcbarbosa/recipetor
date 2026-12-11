@@ -1,2 +1,5 @@
 # Shell scripts run on Linux hosts: keep Unix line endings in every checkout.
 *.sh text eol=lf
+
+# The extractor is copied to the Linux NAS straight from this folder: keep Unix line endings there too.
+extractor/** text=auto eol=lf
