@@ -4277,6 +4277,17 @@ a.ui-row.recipe-source {
   align-items: start;
 }
 
+/* Each column has a fixed place, so nothing else in .app (the "New version ready" or offline banner,
+   sheets) can take a grid cell and push the sidebar, list and pane one column to the right. */
+.wide-sidebar { grid-area: 1 / 1; }
+.wide-list { grid-area: 1 / 2; }
+.wide-pane { grid-area: 1 / 3; }
+
+/* The banners' wrappers hold only fixed-position toasts: no box of their own in the grid. */
+.app.is-wide > .ui-root:not(.wide-sidebar) {
+  display: contents;
+}
+
 .wide-sidebar,
 .wide-list {
   position: sticky;
