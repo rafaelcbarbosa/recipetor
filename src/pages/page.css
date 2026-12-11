@@ -37,6 +37,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A segmented control between a section header and its group (telemetry All recipes sort). */
+.page-sort {
+  margin: 0 0 8px;
+  max-width: 420px;
+}
+
+.page-error {
+  color: var(--red);
+}
+
 .page-empty {
   color: var(--label-2);
 }

@@ -1363,6 +1363,10 @@ export function createServer({
     }
     // Reprocess (admin): extract saved recipes again from their source link and update them in place
     // (ingredients, steps, nutrition; see store.replaceExtractedContent). Body: { recipeIds } or { all: true }.
+    if (pathname === "/api/telemetry/recipes" && request.method === "GET") {
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
+      return jsonResponse(response, 200, { recipes: store.listRecipesForAdmin() });
+    }
     if (pathname === "/api/telemetry/reprocess" && request.method === "POST") {
       checkSameOrigin(request);
       if (!isAdminRequest(request)) return denyAdmin(request, response);

@@ -80,6 +80,17 @@
             <p class="ui-section-footer">Reprocess extracts every recipe with a source link again and replaces its ingredients, steps and nutrition. Clear deletes completed and failed jobs; imported recipes are kept.</p>
           </section>
         </div>
+        <section class="ui-section">
+          <h2 class="ui-section-header">All recipes</h2>
+          <div id="recipe-sort" class="ui-segmented page-sort" role="radiogroup" aria-label="Sort recipes">
+            <span class="ui-segment-thumb" aria-hidden="true"></span>
+            <button type="button" class="ui-segment ui-press" role="radio" data-sort="added">Added</button>
+            <button type="button" class="ui-segment ui-press" role="radio" data-sort="processed">Processed</button>
+            <button type="button" class="ui-segment ui-press" role="radio" data-sort="title">Name</button>
+          </div>
+          <ul class="ui-group" id="all-recipes"></ul>
+          <p id="all-recipes-footer" class="ui-section-footer">Added: newest first. Processed: oldest first, so the recipes read longest ago come first. Reprocess replaces a recipe’s ingredients, steps and nutrition.</p>
+        </section>
         <section class="ui-section page-narrow">
           <ul class="ui-group">
             <li class="ui-row-item"><button type="button" id="logout" class="ui-row ui-press is-destructive">Sign out</button></li>

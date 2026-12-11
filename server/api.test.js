@@ -247,6 +247,19 @@ test("the admin can reprocess saved recipes: ingredients and steps are replaced,
     assert.equal(after.translations["pt-BR"].title, "Macarrão de limão");
     assert.deepEqual(after.translations["pt-BR"].ingredients, ["espaguete", "limões", "manteiga"]);
     assert.equal(store.listExtractionJobs()[0].recipeId, saved.recipe.id);
+
+    // The telemetry list: every recipe, when it was processed, and its latest reprocess.
+    assert.equal((await request(baseUrl, "/api/telemetry/recipes", { token: owner.token })).status, 403);
+    const list = (await (await request(baseUrl, "/api/telemetry/recipes", { token: admin.token })).json()).recipes;
+    assert.equal(list.length, 2);
+    const listed = list.find((item) => item.id === saved.recipe.id);
+    assert.equal(listed.hasSource, true);
+    assert.equal(listed.reprocess.status, "completed");
+    assert.ok(listed.processedAt > listed.createdAt);
+    const typed = list.find((item) => item.id !== saved.recipe.id);
+    assert.equal(typed.hasSource, false);
+    assert.equal(typed.reprocess, null);
+    assert.ok(typed.processedAt);
   } finally {
     await stopServer(server);
     cleanup();

@@ -247,6 +247,7 @@ async function load() {
       return showLogin("Couldn’t load telemetry.");
     }
     showDashboard(await response.json());
+    void loadRecipes();
   } catch {
     showLogin("Couldn’t reach the server.");
   }
@@ -298,6 +299,126 @@ $("clear-queue").addEventListener("click", async () => {
   }
 });
 
+/* ---------- All recipes: sort, status and a Reprocess button on each ---------- */
+const SORT_KEY = "recipetor_telemetry_recipe_sort";
+const SORTS = ["added", "processed", "title"];
+let recipeSort = SORTS.includes(localStorage.getItem(SORT_KEY)) ? localStorage.getItem(SORT_KEY) : "added";
+let allRecipes = [];
+/** "Dec 10, 7:31 PM": with the time, since recipes are often processed the same day; the year only when not this one. */
+const shortDate = (iso) => {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  return date.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+function sortedRecipes() {
+  const list = [...allRecipes];
+  if (recipeSort === "title") return list.sort((a, b) => a.title.localeCompare(b.title));
+  if (recipeSort === "processed") {
+    // Oldest first: the recipes read longest ago are the ones to reprocess. Never processed go first.
+    return list.sort((a, b) => String(a.processedAt ?? "").localeCompare(String(b.processedAt ?? "")));
+  }
+  return list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+function reprocessTrailing(recipe) {
+  const status = recipe.reprocess?.status;
+  if (status === "pending") return "Waiting";
+  if (status === "processing") return `<span class="ui-spinner" aria-hidden="true"></span> Running`;
+  if (!recipe.hasSource) return "No link";
+  return `<button type="button" class="ui-btn tinted small ui-press" data-reprocess="${escapeHtml(recipe.id)}">Reprocess</button>`;
+}
+
+function renderRecipes() {
+  const box = $("recipe-sort");
+  const segments = [...box.querySelectorAll(".ui-segment")];
+  const index = Math.max(0, segments.findIndex((segment) => segment.dataset.sort === recipeSort));
+  segments.forEach((segment, i) => {
+    segment.setAttribute("aria-checked", String(i === index));
+    segment.tabIndex = i === index ? 0 : -1;
+  });
+  const thumb = box.querySelector(".ui-segment-thumb");
+  thumb.style.width = `calc((100% - 6px) / ${segments.length})`;
+  thumb.style.transform = `translateX(${index * 100}%)`;
+
+  $("all-recipes").innerHTML = rows(
+    sortedRecipes(),
+    (recipe) => {
+      const failed = recipe.reprocess?.status === "failed";
+      return row({
+        title: recipe.title,
+        subtitle: join(`Added ${shortDate(recipe.createdAt)}`, `Processed ${shortDate(recipe.processedAt)}`, recipe.addedBy),
+        extra: failed
+          ? `<span class="ui-row-subtitle page-error">Last reprocess failed: ${escapeHtml((recipe.reprocess.error || "").replace(/^Extraction failed: /, ""))}</span>`
+          : "",
+        trailing: reprocessTrailing(recipe),
+      });
+    },
+    "No recipes yet",
+  );
+}
+
+async function loadRecipes() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return;
+  try {
+    const response = await fetch("/api/telemetry/recipes", { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return;
+    allRecipes = (await response.json()).recipes;
+    renderRecipes();
+  } catch {
+    // The dashboard already shows when the server can't be reached.
+  }
+}
+
+function setSort(sort) {
+  recipeSort = sort;
+  localStorage.setItem(SORT_KEY, sort);
+  renderRecipes();
+}
+$("recipe-sort").addEventListener("click", (event) => {
+  const segment = event.target.closest("[data-sort]");
+  if (segment) setSort(segment.dataset.sort);
+});
+$("recipe-sort").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  const next = SORTS[(SORTS.indexOf(recipeSort) + (event.key === "ArrowRight" ? 1 : SORTS.length - 1)) % SORTS.length];
+  setSort(next);
+  $("recipe-sort").querySelector(`[data-sort="${next}"]`)?.focus();
+});
+
+async function reprocess(body) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const response = await fetch("/api/telemetry/reprocess", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+$("all-recipes").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-reprocess]");
+  if (!button || button.classList.contains("is-busy")) return;
+  button.classList.add("is-busy");
+  button.innerHTML = `<span>${button.textContent}</span><span class="ui-spinner" aria-hidden="true"></span>`;
+  try {
+    await reprocess({ recipeIds: [button.dataset.reprocess] });
+    await Promise.all([load(), loadRecipes()]);
+  } catch {
+    button.classList.remove("is-busy");
+    button.textContent = "Reprocess";
+    notify("Couldn’t start reprocessing", "Try again in a moment.");
+  }
+});
+
 $("reprocess").addEventListener("click", async () => {
   const confirmed = await showAlert(
     "Reprocess all recipes?",
@@ -308,16 +429,16 @@ $("reprocess").addEventListener("click", async () => {
     ],
   );
   if (!confirmed) return;
-  const token = localStorage.getItem(TOKEN_KEY);
+  let body;
   try {
-    const response = await fetch("/api/telemetry/reprocess", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ all: true }),
-    });
-    if (!response.ok) return void notify("Couldn’t start reprocessing", "Try again in a moment.");
-    const body = await response.json();
-    await load();
+    body = await reprocess({ all: true });
+  } catch (error) {
+    return void (error instanceof TypeError
+      ? notify("Couldn’t reach the server", "Check the connection and try again.")
+      : notify("Couldn’t start reprocessing", "Try again in a moment."));
+  }
+  try {
+    await Promise.all([load(), loadRecipes()]);
     const waiting = body.skipped.filter((item) => item.reason === "ALREADY_QUEUED").length;
     $("status-line").textContent =
       `Queued ${body.queued.length} ${body.queued.length === 1 ? "recipe" : "recipes"} to reprocess` +

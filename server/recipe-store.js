@@ -460,10 +460,13 @@ export function createRecipeStore(
     ["step_jobs_json", "ALTER TABLE recipes ADD COLUMN step_jobs_json TEXT NOT NULL DEFAULT '[]'"],
     // The language the recipe was written in ("en", "pt-BR", "es"…), null when unknown (DESIGN.md 2.9).
     ["original_lang", "ALTER TABLE recipes ADD COLUMN original_lang TEXT"],
+    // When the extractor last read the recipe (import or admin reprocessing); null for typed-in ones.
+    ["processed_at", "ALTER TABLE recipes ADD COLUMN processed_at TEXT"],
   ];
   const recipeColumns = new Set(
     db.prepare("PRAGMA table_info(recipes)").all().map((column) => column.name),
   );
+  const needsProcessedAt = !recipeColumns.has("processed_at");
   for (const [column, statement] of recipeMigrations) {
     if (recipeColumns.has(column)) continue;
     try {
@@ -608,6 +611,17 @@ export function createRecipeStore(
     // Set on admin reprocessing jobs: the finished extraction updates this recipe in place.
     db.exec("ALTER TABLE extraction_jobs ADD COLUMN reprocess_recipe_id TEXT");
     console.log("Migration: added reprocess_recipe_id column to extraction_jobs table");
+  }
+  if (needsProcessedAt) {
+    // Recipes from before processed_at: the last finished extraction that produced or updated them,
+    // or else when they were added.
+    const filled = db.prepare(`
+      UPDATE recipes SET processed_at = COALESCE(
+        (SELECT MAX(j.updated_at) FROM extraction_jobs j WHERE j.status = 'completed' AND j.recipe_id = recipes.id),
+        created_at
+      )
+    `).run().changes;
+    console.log(`Migration: processed_at set for ${filled} recipe(s)`);
   }
 
   // Who added each video (DESIGN.md 4.2, 4.2.1, 7). Older links get the person whose import brought
@@ -2150,6 +2164,7 @@ export function createRecipeStore(
         now,
       );
       saveTranslations(id, enrichedRecipe.translations, now);
+      db.prepare("UPDATE recipes SET processed_at = ? WHERE id = ?").run(now, id);
       if (url) {
         db.prepare("INSERT INTO recipe_sources (url, recipe_id, created_at, added_by) VALUES (?, ?, ?, ?)")
           .run(url, id, now, userId ?? null);
@@ -2193,7 +2208,8 @@ export function createRecipeStore(
       db.prepare(`
         UPDATE recipes
         SET ingredients_json = ?, steps_json = ?, totals_json = ?, prep_time_minutes = ?, base_portions = ?,
-            fingerprint = ?, allergen_tags_json = ?, step_jobs_json = ?, original_lang = ?, updated_at = ?
+            fingerprint = ?, allergen_tags_json = ?, step_jobs_json = ?, original_lang = ?, updated_at = ?,
+            processed_at = ?
         WHERE id = ?
       `).run(
         JSON.stringify(ingredients),
@@ -2205,6 +2221,7 @@ export function createRecipeStore(
         JSON.stringify(resolveAllergens({ ...recipe, ingredients })),
         JSON.stringify(recipe.stepJobs ?? []),
         recipe.originalLang ?? row.original_lang ?? null,
+        now,
         now,
         recipeId,
       );
@@ -2239,6 +2256,36 @@ export function createRecipeStore(
     const job = createExtractionJob(url, userId);
     db.prepare("UPDATE extraction_jobs SET reprocess_recipe_id = ? WHERE id = ?").run(recipeId, job.id);
     return { job: { ...job, reprocessRecipeId: recipeId } };
+  }
+
+  /**
+   * Every recipe for the telemetry Recipes list: when it was added and last processed, whether it
+   * has a link to extract again, and its latest reprocess job (waiting, running, failed or done).
+   */
+  function listRecipesForAdmin() {
+    return db
+      .prepare(
+        `SELECT r.id, r.title, r.created_at AS createdAt, r.processed_at AS processedAt, u.email AS addedBy,
+                (EXISTS (SELECT 1 FROM recipe_sources s WHERE s.recipe_id = r.id AND s.url NOT LIKE 'text:%')
+                  OR (r.source_url IS NOT NULL AND r.source_url NOT LIKE 'text:%')) AS hasSource,
+                j.id AS jobId, j.status AS jobStatus, j.error_message AS jobError
+         FROM recipes r
+         LEFT JOIN users u ON u.id = r.user_id
+         LEFT JOIN extraction_jobs j ON j.id = (
+           SELECT id FROM extraction_jobs WHERE reprocess_recipe_id = r.id ORDER BY created_at DESC LIMIT 1
+         )
+         ORDER BY r.created_at DESC`,
+      )
+      .all()
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        createdAt: row.createdAt,
+        processedAt: row.processedAt ?? null,
+        addedBy: row.addedBy ?? null,
+        hasSource: Boolean(row.hasSource),
+        reprocess: row.jobId ? { jobId: row.jobId, status: row.jobStatus, error: row.jobError ?? null } : null,
+      }));
   }
 
   /** Recipes with a source link that can be extracted again, oldest first. */
@@ -2547,6 +2594,7 @@ export function createRecipeStore(
     replaceExtractedContent,
     createReprocessJob,
     listReprocessableRecipeIds,
+    listRecipesForAdmin,
     listUntranslatedRecipes,
     saveRecipeTranslations,
     createExtractionJob,
