@@ -298,6 +298,35 @@ $("clear-queue").addEventListener("click", async () => {
   }
 });
 
+$("reprocess").addEventListener("click", async () => {
+  const confirmed = await showAlert(
+    "Reprocess all recipes?",
+    "Every recipe with a source link is extracted again, one at a time. Its ingredients, steps and nutrition are replaced, so hand edits to them are lost. Title, photo, tags, favorites and ratings stay.",
+    [
+      { label: "Cancel", kind: "gray", value: false },
+      { label: "Reprocess", kind: "danger", value: true },
+    ],
+  );
+  if (!confirmed) return;
+  const token = localStorage.getItem(TOKEN_KEY);
+  try {
+    const response = await fetch("/api/telemetry/reprocess", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true }),
+    });
+    if (!response.ok) return void notify("Couldn’t start reprocessing", "Try again in a moment.");
+    const body = await response.json();
+    await load();
+    const waiting = body.skipped.filter((item) => item.reason === "ALREADY_QUEUED").length;
+    $("status-line").textContent =
+      `Queued ${body.queued.length} ${body.queued.length === 1 ? "recipe" : "recipes"} to reprocess` +
+      (waiting ? ` · ${waiting} already waiting` : "");
+  } catch {
+    notify("Couldn’t reach the server", "Check the connection and try again.");
+  }
+});
+
 $("logout").addEventListener("click", () => {
   localStorage.removeItem(TOKEN_KEY);
   location.reload();

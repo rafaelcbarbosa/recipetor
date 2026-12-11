@@ -253,6 +253,17 @@ test("the admin can reprocess saved recipes: ingredients and steps are replaced,
   }
 });
 
+test("asking to reprocess twice queues each recipe once", () => {
+  const { store, cleanup } = createTestStore();
+  try {
+    const saved = store.saveImported("https://www.instagram.com/p/TWICE/", recipe);
+    assert.ok(store.createReprocessJob(saved.recipe.id, null).job);
+    assert.deepEqual(store.createReprocessJob(saved.recipe.id, null), { error: "ALREADY_QUEUED" });
+  } finally {
+    cleanup();
+  }
+});
+
 test("files that keep their name are revalidated, so installed apps see new versions", { skip: !existsSync("dist/sw.js") && "needs a build" }, async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);

@@ -2231,6 +2231,11 @@ export function createRecipeStore(
       .get(recipeId);
     const url = source?.url ?? recipeById.get(recipeId)?.source_url ?? null;
     if (!url || url.startsWith("text:")) return { error: "NO_SOURCE" };
+    // Asking twice (a second tap) must not extract the same recipe twice.
+    const waiting = db
+      .prepare("SELECT 1 FROM extraction_jobs WHERE reprocess_recipe_id = ? AND status IN ('pending', 'processing') LIMIT 1")
+      .get(recipeId);
+    if (waiting) return { error: "ALREADY_QUEUED" };
     const job = createExtractionJob(url, userId);
     db.prepare("UPDATE extraction_jobs SET reprocess_recipe_id = ? WHERE id = ?").run(recipeId, job.id);
     return { job: { ...job, reprocessRecipeId: recipeId } };

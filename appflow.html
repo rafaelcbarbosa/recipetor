@@ -124,7 +124,7 @@
             While it’s offline nothing is lost: new recipes wait in the queue and start within 30 seconds of the extractor coming back.
             The extractor can be “connected” and jobs still fail: a wrong <code>RECIPE_EXTRACTOR_TOKEN</code> on the app server, missing
             Instagram cookies (photo posts), an exhausted AI quota or a retired AI model (<code>RECIPE_MODEL</code>) show up as failed jobs, with details under <b>View logs</b> in telemetry.
-            Reprocessing (admin, <code>POST /api/telemetry/reprocess</code> with <code>{ all: true }</code> or <code>{ recipeIds }</code>) queues a fresh
+            Reprocessing (admin: <b>Reprocess all recipes</b> under Queue in telemetry, or <code>POST /api/telemetry/reprocess</code> with <code>{ all: true }</code> or <code>{ recipeIds }</code>) queues a fresh
             extraction of each saved recipe’s source link; when it finishes, the recipe’s ingredients, steps and nutrition are replaced in place, and its title,
             description, photo, tags, visibility, favorites and ratings stay. These jobs show in telemetry, not in anyone’s import queue.
           </p>
@@ -202,7 +202,7 @@
         // Telemetry
         { id: "adminSignIn", x: 320, y: 1000, w: 150, h: 56, text: "Sign in with the admin account 🔒" },
         { id: "dashboard", x: 534, y: 1000, w: 150, h: 56, text: "Usage, users & queue dashboard" },
-        { id: "logs", x: 748, y: 1000, w: 260, h: 56, kind: "sheet", text: "View extraction logs · clear queue history · reprocess recipes (API)" },
+        { id: "logs", x: 748, y: 1000, w: 260, h: 56, kind: "sheet", text: "View extraction logs · clear queue history · reprocess all recipes" },
       ];
 
       // [from, fromSide, to, toSide, options]. Sides: top | right | bottom | left.

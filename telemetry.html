@@ -74,9 +74,10 @@
           <section class="ui-section">
             <h2 class="ui-section-header">Queue</h2>
             <ul class="ui-group">
+              <li class="ui-row-item"><button type="button" id="reprocess" class="ui-row ui-press">Reprocess all recipes</button></li>
               <li class="ui-row-item"><button type="button" id="clear-queue" class="ui-row ui-press is-destructive">Clear queue history</button></li>
             </ul>
-            <p class="ui-section-footer">Deletes completed and failed jobs. Imported recipes are kept.</p>
+            <p class="ui-section-footer">Reprocess extracts every recipe with a source link again and replaces its ingredients, steps and nutrition. Clear deletes completed and failed jobs; imported recipes are kept.</p>
           </section>
         </div>
         <section class="ui-section page-narrow">
