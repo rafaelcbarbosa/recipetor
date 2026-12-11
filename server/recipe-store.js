@@ -294,6 +294,46 @@ function median(values) {
   return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
 }
 
+/** The admin's time zone: telemetry counts days by it (DESIGN.md 6.3). */
+const TELEMETRY_TIME_ZONE = process.env.RECIPETOR_TIME_ZONE || "America/Chicago";
+
+/** Accounts made for testing: example.com addresses and .test domains (tagged "test" in telemetry). */
+function isTestEmail(email) {
+  return /@example\.com$|\.test$/i.test(String(email ?? ""));
+}
+
+// The same cuisine written in Portuguese or English counts once, under its English name.
+const CUISINE_NAMES = new Map(
+  Object.entries({
+    brasileira: "Brazilian", brasileiro: "Brazilian", brazilian: "Brazilian",
+    italiana: "Italian", italiano: "Italian", italian: "Italian",
+    americana: "American", americano: "American", american: "American",
+    japonesa: "Japanese", japones: "Japanese", japonês: "Japanese", japanese: "Japanese",
+    mexicana: "Mexican", mexicano: "Mexican", mexican: "Mexican",
+    francesa: "French", frances: "French", francês: "French", french: "French",
+    chinesa: "Chinese", chines: "Chinese", chinês: "Chinese", chinese: "Chinese",
+    portuguesa: "Portuguese", portugues: "Portuguese", português: "Portuguese", portuguese: "Portuguese",
+    indiana: "Indian", indian: "Indian",
+    tailandesa: "Thai", thai: "Thai",
+    coreana: "Korean", korean: "Korean",
+    mediterranea: "Mediterranean", mediterrânea: "Mediterranean", mediterranean: "Mediterranean",
+    grega: "Greek", greek: "Greek",
+    espanhola: "Spanish", spanish: "Spanish",
+    asiatica: "Asian", asiática: "Asian", asian: "Asian",
+  }),
+);
+
+/** Cuisine counts merged by name ("Brasileira" + "Brazilian"), largest first. */
+export function mergedCuisines(rows) {
+  const totals = new Map();
+  for (const { label, count } of rows) {
+    const key = String(label).trim();
+    const name = CUISINE_NAMES.get(key.toLowerCase()) ?? key;
+    totals.set(name, (totals.get(name) ?? 0) + count);
+  }
+  return [...totals].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
 function fingerprint(titleKey, ingredients) {
   const names = ingredients.map(normalizeIngredient).filter(Boolean).sort();
   return createHash("sha256").update(`${titleKey}\n${names.join("\n")}`).digest("hex");
@@ -2318,7 +2358,7 @@ export function createRecipeStore(
          ORDER BY u.created_at DESC`,
       )
       .all()
-      .map((row) => ({ ...row, verified: Boolean(row.verified) }));
+      .map((row) => ({ ...row, verified: Boolean(row.verified), isTest: isTestEmail(row.email) }));
   }
 
   function clearFinishedExtractionJobs() {
@@ -2352,11 +2392,10 @@ export function createRecipeStore(
       byCategory: db
         .prepare("SELECT category AS label, COUNT(*) AS count FROM recipes GROUP BY category ORDER BY count DESC")
         .all(),
-      byCuisine: db
-        .prepare(
-          "SELECT cuisine AS label, COUNT(*) AS count FROM recipes WHERE cuisine != '' GROUP BY cuisine ORDER BY count DESC LIMIT 10",
-        )
-        .all(),
+      // Cuisines are merged before counting, so "Brasileira" and "Brazilian" are one (DESIGN.md 6.3).
+      byCuisine: mergedCuisines(
+        db.prepare("SELECT cuisine AS label, COUNT(*) AS count FROM recipes WHERE cuisine != '' GROUP BY cuisine").all(),
+      ).slice(0, 10),
       latest: db
         .prepare(
           `SELECT r.id, r.title, r.category, r.image_url AS imageUrl, r.created_at AS createdAt,
@@ -2410,9 +2449,16 @@ export function createRecipeStore(
       iso(30),
     ).n;
 
+    const registered = registeredUsers();
     const users = {
       total: count("SELECT COUNT(*) AS n FROM users").n,
+      notVerified: registered.filter((user) => !user.verified).length,
+      testAccounts: registered.filter((user) => user.isTest).length,
       activeLast7Days: active7,
+      activeLast14Days: count(
+        "SELECT COUNT(DISTINCT user_id) AS n FROM app_events WHERE user_id IS NOT NULL AND created_at >= ?",
+        iso(14),
+      ).n,
       activeLast30Days: active30,
       top: db
         .prepare(
@@ -2423,7 +2469,7 @@ export function createRecipeStore(
            GROUP BY e.user_id ORDER BY events DESC LIMIT 10`,
         )
         .all(),
-      registered: registeredUsers(),
+      registered,
     };
 
     const access = {
@@ -2436,14 +2482,18 @@ export function createRecipeStore(
            ORDER BY e.created_at DESC LIMIT 20`,
         )
         .all(),
+      // All-time views with the last 7 days beside them, and whether anyone favorited the recipe.
       topViewed: db
         .prepare(
-          `SELECT r.title, COUNT(*) AS views
+          `SELECT r.title, COUNT(*) AS views,
+                  SUM(CASE WHEN e.created_at >= ? THEN 1 ELSE 0 END) AS views7d,
+                  EXISTS (SELECT 1 FROM favorites f WHERE f.recipe_id = r.id) AS favorited
            FROM app_events e JOIN recipes r ON e.recipe_id = r.id
            WHERE e.event = 'recipe_view'
            GROUP BY e.recipe_id ORDER BY views DESC LIMIT 10`,
         )
-        .all(),
+        .all(iso(7))
+        .map((row) => ({ ...row, favorited: Boolean(row.favorited) })),
       topViewed7d: db
         .prepare(
           `SELECT r.title, COUNT(*) AS views
@@ -2459,12 +2509,14 @@ export function createRecipeStore(
            GROUP BY f.recipe_id ORDER BY saves DESC LIMIT 10`,
         )
         .all(),
+      // A search counts as test data when a test account made it or it reads like a test.
       topSearches: db
         .prepare(
-          `SELECT meta, COUNT(*) AS count
-           FROM app_events
-           WHERE event = 'search' AND created_at >= ? AND meta IS NOT NULL
-           GROUP BY meta ORDER BY count DESC, MIN(created_at) DESC LIMIT 10`,
+          `SELECT e.meta, COUNT(*) AS count,
+                  MAX(CASE WHEN u.email LIKE '%@example.com' OR u.email LIKE '%.test' THEN 1 ELSE 0 END) AS byTestAccount
+           FROM app_events e LEFT JOIN users u ON u.id = e.user_id
+           WHERE e.event = 'search' AND e.created_at >= ? AND e.meta IS NOT NULL
+           GROUP BY e.meta ORDER BY count DESC, MIN(e.created_at) DESC LIMIT 10`,
         )
         .all(iso(30))
         .map((row) => {
@@ -2474,7 +2526,8 @@ export function createRecipeStore(
           } catch {
             term = "";
           }
-          return { term: term.slice(0, 80), count: row.count };
+          term = term.slice(0, 80);
+          return { term, count: row.count, isTest: Boolean(row.byTestAccount) || /\b(test|telemetry)\b/i.test(term) };
         })
         .filter((row) => row.term),
     };
@@ -2493,13 +2546,20 @@ export function createRecipeStore(
     const appOpenAnonymous = count(
       "SELECT COUNT(*) AS n FROM app_events WHERE event = 'app_open' AND user_id IS NULL",
     ).n;
-    const byDay = db
-      .prepare(
-        `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
-         FROM app_events WHERE event = 'app_open' AND created_at >= ?
-         GROUP BY day ORDER BY day ASC`,
-      )
-      .all(iso(13));
+    // Loads per day for the last 30 days, counted by the admin's day (TELEMETRY_TIME_ZONE), not UTC's,
+    // so an evening load is not counted as the next day. Days without loads are listed with 0.
+    const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone: TELEMETRY_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+    const days = new Map();
+    for (let back = 29; back >= 0; back -= 1) days.set(dayOf.format(new Date(Date.now() - back * 86400000)), { count: 0, anonymous: 0 });
+    for (const row of db
+      .prepare("SELECT created_at, user_id FROM app_events WHERE event = 'app_open' AND created_at >= ?")
+      .all(iso(31))) {
+      const bucket = days.get(dayOf.format(new Date(row.created_at)));
+      if (!bucket) continue;
+      bucket.count += 1;
+      if (!row.user_id) bucket.anonymous += 1;
+    }
+    const byDay = [...days].map(([day, bucket]) => ({ day, ...bucket }));
     const deviceRows = db
       .prepare("SELECT meta FROM app_events WHERE event = 'app_open' AND meta IS NOT NULL")
       .all()
@@ -2530,6 +2590,7 @@ export function createRecipeStore(
 
     return {
       now: new Date().toISOString(),
+      timeZone: TELEMETRY_TIME_ZONE,
       eventRetentionDays: EVENT_RETENTION_DAYS,
       dbSizeBytes: (() => {
         if (path === ":memory:") return null;

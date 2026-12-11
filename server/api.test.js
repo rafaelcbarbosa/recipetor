@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createServer } from "./index.js";
 import { validateRecipeResult } from "./recipe-schema.js";
-import { createRecipeStore } from "./recipe-store.js";
+import { createRecipeStore, mergedCuisines } from "./recipe-store.js";
 
 const ADMIN_EMAIL = "admin@example.com";
 process.env.RECIPETOR_ADMIN_EMAIL = ADMIN_EMAIL;
@@ -264,6 +264,24 @@ test("the admin can reprocess saved recipes: ingredients and steps are replaced,
     await stopServer(server);
     cleanup();
   }
+});
+
+test("telemetry counts a cuisine once whatever language it was written in", () => {
+  assert.deepEqual(
+    mergedCuisines([
+      { label: "American", count: 8 },
+      { label: "Brazilian", count: 4 },
+      { label: "Brasileira", count: 3 },
+      { label: "Italian", count: 3 },
+      { label: "Asian-inspired", count: 1 },
+    ]),
+    [
+      { label: "American", count: 8 },
+      { label: "Brazilian", count: 7 },
+      { label: "Italian", count: 3 },
+      { label: "Asian-inspired", count: 1 },
+    ],
+  );
 });
 
 test("asking to reprocess twice queues each recipe once", () => {
@@ -2023,7 +2041,15 @@ test("records anonymous accesses with device metadata and reports traffic", asyn
     const devices = Object.fromEntries(telemetry.traffic.byDevice.map((row) => [row.label, row.count]));
     assert.equal(devices.mobile, 1);
     assert.equal(devices.desktop, 2);
-    assert.ok(telemetry.access.topSearches.some((row) => row.term === "pudim"));
+    assert.ok(telemetry.access.topSearches.some((row) => row.term === "pudim" && row.isTest === false));
+
+    // Loads per day: 30 days in the admin's time zone, today last, with the anonymous share of each day.
+    assert.equal(telemetry.traffic.byDay.length, 30);
+    const today = telemetry.traffic.byDay.at(-1);
+    assert.ok(today.count >= 3);
+    assert.ok(today.anonymous >= 2 && today.anonymous < today.count);
+    assert.equal(telemetry.users.registered.find((row) => row.email === "traffic@example.com").isTest, true);
+    assert.ok(telemetry.users.testAccounts >= 1);
 
     // Anonymous accesses show up in the latest-access list without a user.
     const anonymousRow = telemetry.access.latest.find(

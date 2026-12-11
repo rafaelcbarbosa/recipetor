@@ -10,8 +10,9 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Recipetor · Telemetry</title>
     <!--
-      Admin telemetry (DESIGN.md 4.18, 6.3). Built with the app's own styles (src/pages/page.ts):
-      a root page with no top bar, inset grouped sections, a sheet for logs and alerts for confirmations.
+      Admin telemetry (DESIGN.md 4.18, 6.3): a desktop-only dashboard built from the app's own tokens
+      and styles (src/pages/page.ts) plus src/pages/telemetry.css. Sign in keeps the form rows; logs open
+      in a large sheet; confirmations are alerts.
     -->
     <script type="module" src="/src/pages/page.ts"></script>
   </head>
@@ -19,11 +20,32 @@
     <div class="ui-status-fade" aria-hidden="true"></div>
     <span class="ui-build-label" title="Build commit"></span>
 
-    <main class="page ui-root">
-      <h1 class="ui-large-title">Telemetry</h1>
-      <p class="page-sub" id="status-line">Admin only · not part of the main app</p>
+    <main class="tl ui-root">
+      <header class="tl-head">
+        <div class="tl-brand">
+          <h1>Recipetor telemetry</h1>
+          <span class="tl-pill">Admin</span>
+        </div>
+        <div id="status-strip" class="tl-strip" role="status" aria-label="System status">
+          <span class="tl-status">Admin only · not part of the main app</span>
+        </div>
+        <div id="tools" class="tl-tools" hidden>
+          <div id="range" class="tl-seg" role="group" aria-label="Time range">
+            <button type="button" data-range="7" aria-pressed="true">7 days</button>
+            <button type="button" data-range="14" aria-pressed="false">14 days</button>
+            <button type="button" data-range="30" aria-pressed="false">30 days</button>
+          </div>
+          <button type="button" id="refresh" class="tl-btn">
+            <svg class="tl-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" /><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /></svg>Refresh
+          </button>
+          <button type="button" id="logout" class="tl-btn">
+            <svg class="tl-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>Sign out
+          </button>
+        </div>
+      </header>
 
-      <form id="login" class="page-narrow" novalidate>
+      <!-- Sign in: unchanged form rows (DESIGN.md 3.9). -->
+      <form id="login" class="tl-login" novalidate>
         <section class="ui-section">
           <h2 class="ui-section-header">Admin sign in</h2>
           <ul class="ui-group">
@@ -47,54 +69,60 @@
         </div>
       </form>
 
-      <div id="dashboard" hidden>
-        <div class="page-grid">
-          <section class="ui-section"><h2 class="ui-section-header">App</h2><ul class="ui-group" id="stats-app"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Usage</h2><ul class="ui-group" id="stats-usage"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Recipes</h2><ul class="ui-group" id="stats-recipes"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Extraction</h2><ul class="ui-group" id="stats-extraction"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">App loads (14 days)</h2><ul class="ui-group" id="traffic-by-day"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Devices (all loads)</h2><ul class="ui-group" id="traffic-by-device"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Recipes by category</h2><ul class="ui-group" id="by-category"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Recipes by cuisine</h2><ul class="ui-group" id="by-cuisine"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Top users</h2><ul class="ui-group" id="top-users"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Most viewed recipes</h2><ul class="ui-group" id="top-recipes"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Most viewed last 7 days</h2><ul class="ui-group" id="top-recipes-7d"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Top searches (30 days)</h2><ul class="ui-group" id="top-searches"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Most favorited</h2><ul class="ui-group" id="top-favorited"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Registered users</h2><ul class="ui-group" id="registered-users"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Latest recipes added</h2><ul class="ui-group" id="latest-recipes"></ul></section>
-          <section class="ui-section"><h2 class="ui-section-header">Latest accesses</h2><ul class="ui-group" id="latest-access"></ul></section>
+      <div id="dashboard" class="tl-rows" hidden>
+        <!-- Key numbers -->
+        <div id="kpis" class="tl-grid tl-6"></div>
+
+        <!-- Loads, devices, signed in -->
+        <div class="tl-grid tl-3">
+          <section class="tl-card tl-span-2" id="loads-card"></section>
+          <section class="tl-card tl-stack" id="share-card"></section>
         </div>
-        <div class="page-grid">
-          <section class="ui-section">
-            <h2 class="ui-section-header">Recent extractions</h2>
-            <ul class="ui-group" id="recent-extractions"></ul>
-          </section>
-          <section class="ui-section">
-            <h2 class="ui-section-header">Queue</h2>
-            <ul class="ui-group">
-              <li class="ui-row-item"><button type="button" id="reprocess" class="ui-row ui-press">Reprocess all recipes</button></li>
-              <li class="ui-row-item"><button type="button" id="clear-queue" class="ui-row ui-press is-destructive">Clear queue history</button></li>
-            </ul>
-            <p class="ui-section-footer">Reprocess extracts every recipe with a source link again and replaces its ingredients, steps and nutrition. Clear deletes completed and failed jobs; imported recipes are kept.</p>
-          </section>
+
+        <!-- Extractions and queue -->
+        <div class="tl-grid tl-3 tl-start">
+          <section class="tl-card tl-span-2" id="extractions-card"></section>
+          <section class="tl-card tl-stack" id="queue-card"></section>
         </div>
-        <section class="ui-section">
-          <h2 class="ui-section-header">All recipes</h2>
-          <div id="recipe-sort" class="ui-segmented page-sort" role="radiogroup" aria-label="Sort recipes">
-            <span class="ui-segment-thumb" aria-hidden="true"></span>
-            <button type="button" class="ui-segment ui-press" role="radio" data-sort="added">Added</button>
-            <button type="button" class="ui-segment ui-press" role="radio" data-sort="processed">Processed</button>
-            <button type="button" class="ui-segment ui-press" role="radio" data-sort="title">Name</button>
+
+        <!-- Recipes by meal and cuisine, searches -->
+        <div class="tl-grid tl-3 tl-start">
+          <section class="tl-card" id="meal-card"></section>
+          <section class="tl-card" id="cuisine-card"></section>
+          <section class="tl-card" id="search-card"></section>
+        </div>
+
+        <!-- Most viewed, latest added -->
+        <div class="tl-grid tl-3 tl-start">
+          <section class="tl-card tl-span-2" id="viewed-card"></section>
+          <section class="tl-card" id="latest-card"></section>
+        </div>
+
+        <!-- Users and activity -->
+        <div class="tl-grid tl-5 tl-start">
+          <section class="tl-card tl-span-2" id="users-card"></section>
+          <section class="tl-card tl-span-3" id="activity-card"></section>
+        </div>
+
+        <!-- Every recipe, with Reprocess on each -->
+        <section class="tl-card" id="recipes-card">
+          <div class="tl-card-head">
+            <div>
+              <h2>All recipes</h2>
+              <p id="recipes-sub">Reprocess replaces a recipe’s ingredients, steps and nutrition</p>
+            </div>
+            <div class="tl-tools">
+              <div id="recipe-sort" class="tl-seg" role="group" aria-label="Sort recipes">
+                <button type="button" data-sort="added" aria-pressed="true">Added</button>
+                <button type="button" data-sort="processed" aria-pressed="false">Processed</button>
+                <button type="button" data-sort="title" aria-pressed="false">Name</button>
+              </div>
+              <button type="button" id="reprocess" class="tl-btn">
+                <svg class="tl-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" /><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /></svg>Reprocess all
+              </button>
+            </div>
           </div>
-          <ul class="ui-group" id="all-recipes"></ul>
-          <p id="all-recipes-footer" class="ui-section-footer">Added: newest first. Processed: oldest first, so the recipes read longest ago come first. Reprocess replaces a recipe’s ingredients, steps and nutrition.</p>
-        </section>
-        <section class="ui-section page-narrow">
-          <ul class="ui-group">
-            <li class="ui-row-item"><button type="button" id="logout" class="ui-row ui-press is-destructive">Sign out</button></li>
-          </ul>
+          <div class="tl-scroll" id="all-recipes"></div>
         </section>
       </div>
     </main>
