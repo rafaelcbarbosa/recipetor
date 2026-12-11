@@ -443,7 +443,7 @@ export function createServer({
         return;
       }
       const entry = jobQueue.shift();
-      const { jobId, url, userId } = entry;
+      const { jobId, url, userId, reprocessRecipeId } = entry;
       try {
         store.updateExtractionJob(jobId, {
           status: "processing",
@@ -539,6 +539,23 @@ export function createServer({
             : normalizeLogs.length > 0
               ? normalizeLogs.join("\n")
               : null;
+
+        // Admin reprocessing: update the saved recipe in place; no new recipe, favorites or history.
+        if (reprocessRecipeId) {
+          const replaced = store.replaceExtractedContent(reprocessRecipeId, extracted);
+          if (replaced.error) throw new Error(`The recipe to reprocess is gone (${replaced.error}).`);
+          console.log(`[queue] Job ${jobId}: Recipe reprocessed: ${reprocessRecipeId}`);
+          store.updateExtractionJob(jobId, {
+            status: "completed",
+            stage: "completed",
+            progress: 100,
+            stageLabel: null,
+            recipeId: reprocessRecipeId,
+            ...(extractionLogs ? { logs: extractionLogs } : {}),
+          });
+          continue;
+        }
+
         const saved = store.saveImported(isTextJob ? null : url, extracted, userId);
         store.recordEvent(userId, isTextJob ? "text_entry" : "import", saved.recipe.id);
         console.log(`[queue] Job ${jobId}: Recipe saved: ${saved.recipe.id}, duplicate: ${saved.duplicate}`);
@@ -578,8 +595,8 @@ export function createServer({
     }
   }
 
-  function enqueueJob(jobId, url, userId) {
-    jobQueue.push({ jobId, url, userId });
+  function enqueueJob(jobId, url, userId, reprocessRecipeId = null) {
+    jobQueue.push({ jobId, url, userId, reprocessRecipeId });
     // Process asynchronously; a new submission also rechecks a down extractor.
     if (!isProcessing) resumeQueue();
   }
@@ -616,7 +633,7 @@ export function createServer({
     for (const job of store.listRecoverableExtractionJobs()) {
       store.updateExtractionJob(job.id, { status: "pending", stage: "queued", progress: 0, errorMessage: null });
       console.log(`[queue] Recovered job ${job.id} for ${job.url}`);
-      enqueueJob(job.id, job.url, job.createdBy);
+      enqueueJob(job.id, job.url, job.createdBy, job.reprocessRecipeId);
     }
   } catch (error) {
     console.error("[queue] Could not recover pending jobs:", error instanceof Error ? error.message : "Unknown error");
@@ -1343,6 +1360,33 @@ export function createServer({
       if (!isAdminRequest(request)) return denyAdmin(request, response);
       const removed = store.clearFinishedExtractionJobs();
       return jsonResponse(response, 200, { removed });
+    }
+    // Reprocess (admin): extract saved recipes again from their source link and update them in place
+    // (ingredients, steps, nutrition; see store.replaceExtractedContent). Body: { recipeIds } or { all: true }.
+    if (pathname === "/api/telemetry/reprocess" && request.method === "POST") {
+      checkSameOrigin(request);
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
+      const body = await readJson(request);
+      const ids =
+        body?.all === true
+          ? store.listReprocessableRecipeIds()
+          : Array.isArray(body?.recipeIds)
+            ? body.recipeIds.filter((id) => typeof id === "string")
+            : [];
+      if (ids.length === 0) return jsonResponse(response, 400, { error: "recipeIds or all is required." });
+      const adminId = extractUserId(request);
+      const queued = [];
+      const skipped = [];
+      for (const recipeId of ids) {
+        const result = store.createReprocessJob(recipeId, adminId);
+        if (result.error) {
+          skipped.push({ recipeId, reason: result.error });
+          continue;
+        }
+        enqueueJob(result.job.id, result.job.url, adminId, recipeId);
+        queued.push({ recipeId, jobId: result.job.id });
+      }
+      return jsonResponse(response, 202, { queued, skipped });
     }
     const extractionLogsMatch = pathname.match(/^\/api\/telemetry\/extraction\/([^/]+)\/logs$/);
     if (extractionLogsMatch && request.method === "GET") {

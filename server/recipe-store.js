@@ -604,6 +604,11 @@ export function createRecipeStore(
     db.exec("ALTER TABLE extraction_jobs ADD COLUMN source_text TEXT");
     console.log("Migration: added source_text column to extraction_jobs table");
   }
+  if (!jobColumns.has("reprocess_recipe_id")) {
+    // Set on admin reprocessing jobs: the finished extraction updates this recipe in place.
+    db.exec("ALTER TABLE extraction_jobs ADD COLUMN reprocess_recipe_id TEXT");
+    console.log("Migration: added reprocess_recipe_id column to extraction_jobs table");
+  }
 
   // Who added each video (DESIGN.md 4.2, 4.2.1, 7). Older links get the person whose import brought
   // the link in, or else the person who added the recipe.
@@ -714,7 +719,8 @@ export function createRecipeStore(
   const userById = db.prepare("SELECT * FROM users WHERE id = ?");
 
   const jobById = db.prepare("SELECT * FROM extraction_jobs WHERE id = ?");
-  const jobByUrl = db.prepare("SELECT * FROM extraction_jobs WHERE url = ? ORDER BY created_at DESC LIMIT 1");
+  // Reprocess jobs (admin, reprocess_recipe_id set) are left out: an import never joins or reports one.
+  const jobByUrl = db.prepare("SELECT * FROM extraction_jobs WHERE url = ? AND reprocess_recipe_id IS NULL ORDER BY created_at DESC LIMIT 1");
   const jobsByUrl = db.prepare("SELECT * FROM extraction_jobs WHERE url = ? ORDER BY created_at DESC");
   const addJobWatcherStmt = db.prepare(
     "INSERT OR IGNORE INTO job_watchers (job_id, user_id, created_at) VALUES (?, ?, ?)",
@@ -1049,12 +1055,13 @@ export function createRecipeStore(
 
   function getExtractionJobsByUrl(url) {
     return db
-      .prepare("SELECT * FROM extraction_jobs WHERE url = ? ORDER BY created_at DESC")
+      .prepare("SELECT * FROM extraction_jobs WHERE url = ? AND reprocess_recipe_id IS NULL ORDER BY created_at DESC")
       .all(url)
       .map((row) => ({
         id: row.id,
         url: row.url,
         sourceText: row.source_text ?? null,
+        reprocessRecipeId: row.reprocess_recipe_id ?? null,
         status: row.status,
         stage: row.stage,
         progress: row.progress,
@@ -1092,6 +1099,7 @@ export function createRecipeStore(
         id: row.id,
         url: row.url,
         sourceText: row.source_text ?? null,
+        reprocessRecipeId: row.reprocess_recipe_id ?? null,
         status: row.status,
         stage: row.stage,
         progress: row.progress,
@@ -1112,6 +1120,7 @@ export function createRecipeStore(
         id: row.id,
         url: row.url,
         sourceText: row.source_text ?? null,
+        reprocessRecipeId: row.reprocess_recipe_id ?? null,
         status: row.status,
         stage: row.stage,
         progress: row.progress,
@@ -1184,7 +1193,8 @@ export function createRecipeStore(
   }
 
   function listPublicExtractionJobs(userId = null) {
-    const rows = db.prepare("SELECT * FROM extraction_jobs ORDER BY created_at ASC").all();
+    // Reprocess jobs are admin maintenance, followed in telemetry, not in anyone's import queue.
+    const rows = db.prepare("SELECT * FROM extraction_jobs WHERE reprocess_recipe_id IS NULL ORDER BY created_at ASC").all();
     const positions = activeJobPositions();
     const now = Date.now();
     const sourceUrls = new Set(db.prepare("SELECT url FROM recipe_sources").all().map((row) => row.url));
@@ -2159,6 +2169,86 @@ export function createRecipeStore(
     }
   }
 
+  /**
+   * Reprocessing (admin): a fresh extraction of a saved recipe's source replaces what the AI read
+   * (ingredients, steps, nutrition, times, portions, allergens) and keeps what people chose or see
+   * as the recipe's identity: title, description, photo, category, tags, emoji, visibility, sources,
+   * favorites and ratings. Translations keep their title and description; their ingredient names
+   * and steps come from the new extraction, so they line up with the new lists.
+   */
+  function replaceExtractedContent(recipeId, recipe) {
+    const row = recipeById.get(recipeId);
+    if (!row) return { error: "NOT_FOUND" };
+    const samples = buildNutritionIndex();
+    const ingredients = enrichIngredients(recipe.ingredients, samples);
+    const basePortions = recipe.basePortions ?? row.base_portions ?? null;
+    const totals = recipe.totals ? recipe.totals : computeTotalsFromIngredients(ingredients, basePortions);
+    const now = new Date().toISOString();
+    const previous = new Map(
+      db.prepare("SELECT lang, title, description FROM recipe_translations WHERE recipe_id = ?").all(recipeId).map((t) => [t.lang, t]),
+    );
+
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare(`
+        UPDATE recipes
+        SET ingredients_json = ?, steps_json = ?, totals_json = ?, prep_time_minutes = ?, base_portions = ?,
+            fingerprint = ?, allergen_tags_json = ?, step_jobs_json = ?, original_lang = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        JSON.stringify(ingredients),
+        JSON.stringify(recipe.steps),
+        totals ? JSON.stringify(totals) : null,
+        recipe.prepTimeMinutes ?? row.prep_time_minutes,
+        basePortions,
+        fingerprint(row.title_key, ingredients),
+        JSON.stringify(resolveAllergens({ ...recipe, ingredients })),
+        JSON.stringify(recipe.stepJobs ?? []),
+        recipe.originalLang ?? row.original_lang ?? null,
+        now,
+        recipeId,
+      );
+      db.prepare("DELETE FROM recipe_translations WHERE recipe_id = ?").run(recipeId);
+      const translations = Object.fromEntries(
+        Object.entries(recipe.translations ?? {}).map(([lang, text]) => {
+          const kept = previous.get(lang);
+          return [lang, { ...text, title: kept?.title ?? text.title, description: kept?.description ?? text.description }];
+        }),
+      );
+      saveTranslations(recipeId, translations, now);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    return { recipe: getRecipe(recipeId, null, true) };
+  }
+
+  /** Queue a fresh extraction of a saved recipe's first source link (admin reprocessing). */
+  function createReprocessJob(recipeId, userId) {
+    const source = db
+      .prepare("SELECT url FROM recipe_sources WHERE recipe_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1")
+      .get(recipeId);
+    const url = source?.url ?? recipeById.get(recipeId)?.source_url ?? null;
+    if (!url || url.startsWith("text:")) return { error: "NO_SOURCE" };
+    const job = createExtractionJob(url, userId);
+    db.prepare("UPDATE extraction_jobs SET reprocess_recipe_id = ? WHERE id = ?").run(recipeId, job.id);
+    return { job: { ...job, reprocessRecipeId: recipeId } };
+  }
+
+  /** Recipes with a source link that can be extracted again, oldest first. */
+  function listReprocessableRecipeIds() {
+    return db
+      .prepare(
+        `SELECT r.id FROM recipes r
+         WHERE EXISTS (SELECT 1 FROM recipe_sources s WHERE s.recipe_id = r.id AND s.url NOT LIKE 'text:%')
+            OR (r.source_url IS NOT NULL AND r.source_url NOT LIKE 'text:%')
+         ORDER BY r.created_at ASC`,
+      )
+      .all()
+      .map((row) => row.id);
+  }
+
   function getExtractionLogs(id) {
     const row = jobById.get(id);
     if (!row) return null;
@@ -2449,6 +2539,9 @@ export function createRecipeStore(
     setRecipeVisibility,
     list,
     saveImported,
+    replaceExtractedContent,
+    createReprocessJob,
+    listReprocessableRecipeIds,
     listUntranslatedRecipes,
     saveRecipeTranslations,
     createExtractionJob,

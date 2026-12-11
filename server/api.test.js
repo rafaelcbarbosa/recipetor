@@ -190,6 +190,69 @@ test("a person can favorite their own private recipe again after unfavoriting it
   }
 });
 
+test("the admin can reprocess saved recipes: ingredients and steps are replaced, the rest is kept", async () => {
+  const { store, cleanup } = createTestStore();
+  const fresh = {
+    ...recipe,
+    title: "A different AI title",
+    ingredients: [
+      { amount: 400, unit: "g", name: "spaghetti", nutrition: { calories: 1400, protein: 50, carbs: 280, fat: 6 } },
+      { amount: 2, unit: "units", name: "lemons", nutrition: { calories: 34, protein: 1, carbs: 11, fat: 0 } },
+      { amount: 30, unit: "g", name: "butter", nutrition: { calories: 215, protein: 0, carbs: 0, fat: 24 } },
+    ],
+    steps: ["Boil.", "Melt the butter.", "Toss."],
+    translations: {
+      "pt-BR": { title: "Outro título", description: "Outra descrição", ingredients: ["espaguete", "limões", "manteiga"], steps: ["Ferva.", "Derreta a manteiga.", "Misture."] },
+    },
+  };
+  const { server, baseUrl } = await startServer(store, { extractRecipe: async () => fresh });
+
+  try {
+    const owner = await createVerifiedUser(baseUrl, "reprocess-owner@example.com");
+    const saved = store.saveImported("https://www.instagram.com/p/REPROCESS/", {
+      ...recipe,
+      ingredients: recipe.ingredients.map((item) => ({ ...item, amount: null, unit: "" })),
+      translations: {
+        "pt-BR": { title: "Macarrão de limão", description: "Um macarrão leve.", ingredients: ["espaguete", "limões"], steps: ["Ferva.", "Misture."] },
+      },
+    }, owner.user.id);
+    store.saveImported(null, { ...recipe, title: "Typed recipe" }, owner.user.id);
+    await request(baseUrl, "/api/favorites", { method: "POST", token: owner.token, body: { recipeId: saved.recipe.id } });
+
+    const denied = await request(baseUrl, "/api/telemetry/reprocess", { method: "POST", token: owner.token, body: { all: true } });
+    assert.equal(denied.status, 403);
+
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
+    const started = await request(baseUrl, "/api/telemetry/reprocess", { method: "POST", token: admin.token, body: { all: true } });
+    assert.equal(started.status, 202);
+    const { queued } = await started.json();
+    assert.deepEqual(queued.map((item) => item.recipeId), [saved.recipe.id]);
+
+    // Not in anyone's import queue: it is admin maintenance.
+    const queue = await (await request(baseUrl, "/api/recipes/import/queue", { token: admin.token })).json();
+    assert.equal(queue.jobs.length, 0);
+
+    await waitForJobs(store, 1);
+    const after = store.getRecipe(saved.recipe.id, owner.user.id);
+    assert.equal(after.title, "Lemon Butter Pasta");
+    assert.equal(after.description, "A bright lemon pasta.");
+    assert.equal(after.visibility, "private");
+    assert.equal(after.isFavorite, true);
+    assert.deepEqual(after.ingredients.map((item) => [item.amount, item.unit, item.name]), [
+      [400, "g", "spaghetti"],
+      [2, "units", "lemons"],
+      [30, "g", "butter"],
+    ]);
+    assert.deepEqual(after.steps, fresh.steps);
+    assert.equal(after.translations["pt-BR"].title, "Macarrão de limão");
+    assert.deepEqual(after.translations["pt-BR"].ingredients, ["espaguete", "limões", "manteiga"]);
+    assert.equal(store.listExtractionJobs()[0].recipeId, saved.recipe.id);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("files that keep their name are revalidated, so installed apps see new versions", { skip: !existsSync("dist/sw.js") && "needs a build" }, async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);
