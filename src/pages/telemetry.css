@@ -177,6 +177,19 @@
   color: var(--tint-text); font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
 }
 .tl-link .tl-ic { width: 14px; height: 14px; }
+
+/* All recipes: the post link under each title (DESIGN.md 4.18 row 7) */
+.tl-post-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tl-post {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--tint-text); text-decoration: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 400;
+}
+.tl-post:hover .tl-clamp { text-decoration: underline; }
+.tl-post .tl-ic, .tl-no-source .tl-ic { flex: none; width: 13px; height: 13px; }
+.tl-more { flex: none; font-size: var(--fs-footnote); }
+.tl-no-source { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; }
+#videos-sheet .ui-row-external .tl-ic { width: 20px; height: 20px; }
 .tl-inline-bar { display: flex; align-items: center; gap: 10px; }
 .tl-inline-bar > span:first-child { height: 10px; border-radius: 0 4px 4px 0; background: var(--tint); }
 .tl-heart { width: 16px; height: 16px; fill: var(--tint); stroke: var(--tint); }

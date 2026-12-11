@@ -146,6 +146,28 @@
       </div>
     </div>
 
+    <!-- Original videos of a recipe found in several posts: a large sheet (DESIGN.md 3.8, 4.18 row 7). -->
+    <div id="videos-sheet" class="ui-root" hidden>
+      <div class="ui-scrim" data-close aria-hidden="true"></div>
+      <div class="ui-sheet large is-grouped" role="dialog" aria-modal="true" aria-labelledby="videos-title">
+        <div class="ui-sheet-head">
+          <span class="ui-grabber" aria-hidden="true"></span>
+          <button type="button" class="ui-toolbar-btn ui-press ui-glass" aria-label="Close" data-close>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+          <h2 id="videos-title">Original Videos</h2>
+          <span></span>
+        </div>
+        <div class="ui-sheet-body">
+          <section class="ui-section">
+            <h3 id="videos-recipe" class="ui-section-header"></h3>
+            <ul id="videos-list" class="ui-group"></ul>
+            <p class="ui-section-footer">Each link opens the post in a new tab. The first one is where the recipe was found.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
     <!-- Confirmations and errors: a centered alert (DESIGN.md 3.10), instead of the browser's dialogs. -->
     <div id="alert" class="ui-alert-wrap ui-root" hidden>
       <div class="ui-alert ui-glass" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-message">

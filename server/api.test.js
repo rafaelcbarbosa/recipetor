@@ -254,10 +254,12 @@ test("the admin can reprocess saved recipes: ingredients and steps are replaced,
     assert.equal(list.length, 2);
     const listed = list.find((item) => item.id === saved.recipe.id);
     assert.equal(listed.hasSource, true);
+    assert.deepEqual(listed.sourceUrls, ["https://www.instagram.com/p/REPROCESS/"]);
     assert.equal(listed.reprocess.status, "completed");
     assert.ok(listed.processedAt > listed.createdAt);
     const typed = list.find((item) => item.id !== saved.recipe.id);
     assert.equal(typed.hasSource, false);
+    assert.deepEqual(typed.sourceUrls, []);
     assert.equal(typed.reprocess, null);
     assert.ok(typed.processedAt);
   } finally {

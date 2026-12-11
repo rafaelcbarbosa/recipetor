@@ -54,6 +54,8 @@ const ICONS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/><path d="M16 13h-2"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  externalLink: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  linkOff: '<path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><path d="M8 12h4"/><path d="m2 2 20 20"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
 };
 const icon = (name, className = "tl-ic") => `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24">${ICONS[name]}</svg>`;
@@ -492,6 +494,29 @@ function recipeStatus(recipe) {
   return "";
 }
 
+// Under the title: the post it was read from, opening in a new tab, so it can be checked before
+// reprocessing; "+N more" opens the Original videos sheet; typed-in recipes say they have no link.
+const safeUrl = (url) => (/^https?:\/\//i.test(url) ? url : "#");
+// "instagram.com/reel/DgVjbvspOj4": host and path, without the query string.
+function postLabel(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.hostname.replace(/^(www|m)\./, "")}${parsed.pathname.replace(/\/$/, "")}`;
+  } catch {
+    return shortUrl(url);
+  }
+}
+const postLink = (url) =>
+  `<a class="tl-post" href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener"><span class="tl-clamp">${escapeHtml(postLabel(url))}</span>${icon("externalLink")}</a>`;
+function recipeSourceLine(recipe) {
+  const urls = recipe.sourceUrls ?? [];
+  if (urls.length === 0) return `<span class="tl-fn tl-no-source">${icon("linkOff")}No source link</span>`;
+  const more = urls.length > 1
+    ? `<button type="button" class="tl-link tl-more" data-videos="${escapeHtml(recipe.id)}">+${urls.length - 1} more</button>`
+    : "";
+  return `<span class="tl-post-line">${postLink(urls[0])}${more}</span>`;
+}
+
 function renderRecipes() {
   for (const button of $("recipe-sort").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.sort === recipeSort));
   const waiting = allRecipes.filter((recipe) => ["pending", "processing"].includes(recipe.reprocess?.status)).length;
@@ -509,8 +534,8 @@ function renderRecipes() {
           .map((recipe) => {
             const busy = ["pending", "processing"].includes(recipe.reprocess?.status);
             return `<tr>
-              <th scope="row"><span class="tl-li-text"><span class="tl-clamp">${escapeHtml(recipe.title)}</span>${recipe.addedBy ? `<span class="tl-fn tl-clamp">${escapeHtml(recipe.addedBy)}</span>` : ""}</span></th>
-              <td class="tl-num tl-l2 is-nowrap">${escapeHtml(when(recipe.createdAt))}</td>
+              <th scope="row"><span class="tl-li-text"><span class="tl-clamp">${escapeHtml(recipe.title)}</span>${recipeSourceLine(recipe)}</span></th>
+              <td class="tl-num is-nowrap"><span class="tl-li-text"><span class="tl-l2">${escapeHtml(when(recipe.createdAt))}</span>${recipe.addedBy ? `<span class="tl-fn tl-clamp">${escapeHtml(recipe.addedBy)}</span>` : ""}</span></td>
               <td class="tl-num is-nowrap">${escapeHtml(when(recipe.processedAt))}</td>
               <td>${recipeStatus(recipe)}</td>
               <td class="is-right">${recipe.hasSource ? `<button type="button" class="tl-btn small tinted" data-reprocess="${escapeHtml(recipe.id)}"${busy ? " disabled" : ""}>Reprocess</button>` : ""}</td>
@@ -541,18 +566,41 @@ async function openLogs(jobId, errorMessage) {
     notify("Couldn’t reach the server", "Check the connection and try again.");
   }
 }
-function closeLogs() {
-  $("log-sheet").hidden = true;
+function closeSheet(id) {
+  $(id).hidden = true;
   lastFocus?.focus?.();
 }
-$("log-sheet").addEventListener("click", (event) => {
-  if (event.target.closest("[data-close]")) closeLogs();
-});
+const SHEETS = ["log-sheet", "videos-sheet"];
+for (const id of SHEETS) {
+  $(id).addEventListener("click", (event) => {
+    if (event.target.closest("[data-close]")) closeSheet(id);
+  });
+}
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (alertResolve) alertResolve(0);
-  else if (!$("log-sheet").hidden) closeLogs();
+  if (alertResolve) return alertResolve(0);
+  const open = SHEETS.find((id) => !$(id).hidden);
+  if (open) closeSheet(open);
 });
+
+/* ---------- Original videos sheet: every post a recipe was read from ---------- */
+function openVideos(recipeId) {
+  const recipe = allRecipes.find((item) => item.id === recipeId);
+  if (!recipe) return;
+  const urls = recipe.sourceUrls ?? [];
+  $("videos-recipe").textContent = `${recipe.title} · ${plural(urls.length, "post")}`;
+  $("videos-list").innerHTML = urls
+    .map(
+      (url, index) => `<li class="ui-row-item"><a class="ui-row" href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener">
+        <span class="ui-row-text"><span class="ui-row-title tl-mono">${escapeHtml(postLabel(url))}</span>${index === 0 ? '<span class="ui-row-subtitle">First found</span>' : ""}</span>
+        <span class="ui-row-external">${icon("externalLink")}</span>
+      </a></li>`,
+    )
+    .join("");
+  lastFocus = document.activeElement;
+  $("videos-sheet").hidden = false;
+  $("videos-sheet").querySelector("[data-close].ui-toolbar-btn")?.focus();
+}
 
 /* ---------- Data ---------- */
 let statusNote = "";
@@ -640,6 +688,8 @@ $("recipe-sort").addEventListener("click", (event) => {
 $("dashboard").addEventListener("click", async (event) => {
   const logs = event.target.closest("[data-job]");
   if (logs) return void openLogs(logs.dataset.job, logs.dataset.error);
+  const videos = event.target.closest("[data-videos]");
+  if (videos) return void openVideos(videos.dataset.videos);
   const toggle = event.target.closest("[data-toggle]");
   if (toggle) {
     if (toggle.dataset.toggle === "latest") latestExpanded = !latestExpanded;
@@ -711,7 +761,7 @@ $("reprocess").addEventListener("click", async () => {
 });
 
 setInterval(() => {
-  if (!$("dashboard").hidden && $("log-sheet").hidden && $("alert").hidden) void load();
+  if (!$("dashboard").hidden && SHEETS.every((id) => $(id).hidden) && $("alert").hidden) void load();
 }, 30000);
 
 void load();

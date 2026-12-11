@@ -2303,9 +2303,14 @@ export function createRecipeStore(
    * has a link to extract again, and its latest reprocess job (waiting, running, failed or done).
    */
   function listRecipesForAdmin() {
+    // The posts each recipe was read from, in the order they were added (typed-in text is not a link).
+    const sourcesOf = db.prepare(
+      "SELECT url FROM recipe_sources WHERE recipe_id = ? AND url NOT LIKE 'text:%' ORDER BY created_at ASC, rowid ASC",
+    );
     return db
       .prepare(
-        `SELECT r.id, r.title, r.created_at AS createdAt, r.processed_at AS processedAt, u.email AS addedBy,
+        `SELECT r.id, r.title, r.created_at AS createdAt, r.processed_at AS processedAt, r.source_url AS sourceUrl,
+                u.email AS addedBy,
                 (EXISTS (SELECT 1 FROM recipe_sources s WHERE s.recipe_id = r.id AND s.url NOT LIKE 'text:%')
                   OR (r.source_url IS NOT NULL AND r.source_url NOT LIKE 'text:%')) AS hasSource,
                 j.id AS jobId, j.status AS jobStatus, j.error_message AS jobError
@@ -2317,15 +2322,20 @@ export function createRecipeStore(
          ORDER BY r.created_at DESC`,
       )
       .all()
-      .map((row) => ({
-        id: row.id,
-        title: row.title,
-        createdAt: row.createdAt,
-        processedAt: row.processedAt ?? null,
-        addedBy: row.addedBy ?? null,
-        hasSource: Boolean(row.hasSource),
-        reprocess: row.jobId ? { jobId: row.jobId, status: row.jobStatus, error: row.jobError ?? null } : null,
-      }));
+      .map((row) => {
+        const sourceUrls = sourcesOf.all(row.id).map((source) => source.url);
+        if (sourceUrls.length === 0 && row.sourceUrl && !row.sourceUrl.startsWith("text:")) sourceUrls.push(row.sourceUrl);
+        return {
+          id: row.id,
+          title: row.title,
+          createdAt: row.createdAt,
+          processedAt: row.processedAt ?? null,
+          addedBy: row.addedBy ?? null,
+          hasSource: Boolean(row.hasSource),
+          sourceUrls,
+          reprocess: row.jobId ? { jobId: row.jobId, status: row.jobStatus, error: row.jobError ?? null } : null,
+        };
+      });
   }
 
   /** Recipes with a source link that can be extracted again, oldest first. */
