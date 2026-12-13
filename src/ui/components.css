@@ -158,6 +158,7 @@
   color: var(--label); text-align: left; text-decoration: none;
   font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
 }
+.ui-row-item + .ui-row-item > .queue-failure::before,
 .ui-row-item + .ui-row-item > .ui-row::before {
   content: ""; position: absolute; top: 0; right: 0; left: var(--sep-start, 16px);
   height: 0.5px; background: var(--separator);
@@ -526,6 +527,7 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
   .ui-segment-thumb, .ui-switch::after { transition: none; }
 }
 @media (prefers-contrast: more) {
+  .ui-row-item + .ui-row-item > .queue-failure::before,
   .ui-row-item + .ui-row-item > .ui-row::before { height: 1px; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

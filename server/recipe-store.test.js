@@ -553,3 +553,41 @@ test("every recipe names who added it, public ones included (DESIGN.md 4.2, 4.9)
     cleanup();
   }
 });
+
+test("a failed typed recipe leaves the queue once its recipe was added", () => {
+  const directory = mkdtempSync(join(tmpdir(), "recipetor-settled-"));
+  const store = createRecipeStore(join(directory, "recipes.sqlite"), { generateCode: () => "123456", emailSender: async () => true });
+  try {
+    const cook = store.createUser("cook@example.com", "secret1");
+    const other = store.createUser("other@example.com", "secret1");
+    const fail = (text, user) => {
+      const job = store.createTextJob(text, user.id);
+      store.updateExtractionJob(job.id, { status: "failed", stage: "failed" });
+      return job.id;
+    };
+    const add = (text, user) => {
+      const saved = store.saveImported(null, recipe, user.id);
+      store.updateExtractionJob(store.createTextJob(text, user.id).id, { status: "completed", stage: "completed", recipeId: saved.recipe.id });
+    };
+    const shown = () => store.listPublicExtractionJobs(cook.id).filter((job) => job.status === "failed").map((job) => job.id);
+
+    const soup = "Pumpkin soup with ginger, coconut milk and roasted seeds";
+    const retried = fail(soup, cook);
+    const edited = fail("Honey garlic chicken thighs with soy sauce and sesame", cook);
+    const unrelated = fail("Banana bread with walnuts, cinnamon and brown sugar", cook);
+    assert.equal(shown().length, 3);
+
+    // Someone else's recipe from the same text doesn't settle it: this cook still has none.
+    add(soup, other);
+    assert.ok(shown().includes(retried));
+    add(soup, cook);
+    assert.ok(!shown().includes(retried));
+
+    add("Honey garlic chicken thighs with soy sauce and sesame. 500 g chicken. 1. Fry. 2. Glaze.", cook);
+    assert.ok(!shown().includes(edited));
+    assert.deepEqual(shown(), [unrelated]);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

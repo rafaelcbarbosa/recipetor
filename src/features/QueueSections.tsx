@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Button, Icon, PositionBadge, Row, Section, Sheet, Spinner, StepProgress, Thumb, YouChip } from "../ui";
+import { useId, useState } from "react";
+import { Button, Icon, PositionBadge, Row, Section, Spinner, StepProgress, Thumb, YouChip } from "../ui";
 import {
   failureReason,
   jobRowSubtitle,
@@ -35,7 +35,6 @@ export function QueueSections({
   onRetryText: (job: QueueJob) => void;
 }) {
   const t = useT();
-  const [details, setDetails] = useState<QueueJob | null>(null);
   return (
     <>
       {ownJob && (
@@ -87,86 +86,87 @@ export function QueueSections({
 
       {failedJobs.length > 0 && (
         <Section header={t("queue.failed.header")}>
-          {failedJobs.map((job) => {
-            const text = job.kind === "text";
-            return (
-              <Row
-                key={job.id}
-                itemId={queueRowId(job.id)}
-                leading={
-                  job.thumbnailUrl ? (
-                    <Thumb src={job.thumbnailUrl} size={44} />
-                  ) : (
-                    <span className="queue-lead is-failed">
-                      <Icon name="alert-circle" size={24} />
-                    </span>
-                  )
-                }
-                title={
-                  <span className="queue-row-title">
-                    {job.url && !text ? (
-                      <a className="queue-row-url is-link" href={job.url} target="_blank" rel="noreferrer">
-                        {job.shortUrl}
-                      </a>
-                    ) : (
-                      <span className="queue-row-url">{text && job.textPreview ? `“${job.textPreview}”` : job.shortUrl}</span>
-                    )}
-                    {job.isMine && <YouChip />}
-                  </span>
-                }
-                subtitle={
-                  <>
-                    {text ? t("queue.failed.text") : t("queue.failed.link")}
-                    {(text ? job.sourceText : job.url) && (
-                      <>
-                        {" · "}
-                        <button type="button" className="queue-details" onClick={() => setDetails(job)}>
-                          {t("queue.failed.details")}
-                        </button>
-                      </>
-                    )}
-                  </>
-                }
-                trailing={
-                  job.canRetry ? (
-                    <Button kind="tinted" small onClick={() => (text ? onRetryText(job) : onEnterManually(job))}>
-                      {text ? t("common.tryAgain") : t("queue.failed.enterManually")}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            );
-          })}
+          {failedJobs.map((job) => (
+            <FailedJob key={job.id} job={job} onEnterManually={onEnterManually} onRetryText={onRetryText} />
+          ))}
         </Section>
       )}
-
-      {details && <FailureDetailsSheet job={details} onClose={() => setDetails(null)} />}
     </>
   );
 }
 
-/** What was entered and why it failed (DESIGN.md 4.4), for the people who added it and the site admin. */
-function FailureDetailsSheet({ job, onClose }: { job: QueueJob; onClose: () => void }) {
+/** Longer typed recipes start collapsed, so one failure doesn't fill the page. */
+function isLongText(text: string) {
+  return text.length > 480 || text.split("\n").length > 12;
+}
+
+/**
+ * A failed job (DESIGN.md 4.4): why it failed and everything that was entered, right on the card, for
+ * the people who added it and the site admin. Others see only the short link or "Pasted recipe".
+ */
+function FailedJob({
+  job,
+  onEnterManually,
+  onRetryText,
+}: {
+  job: QueueJob;
+  onEnterManually: (job: QueueJob) => void;
+  onRetryText: (job: QueueJob) => void;
+}) {
   const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  const textId = useId();
+  const text = job.kind === "text";
+  const visible = Boolean(text ? job.sourceText : job.url);
+  const long = text && isLongText(job.sourceText ?? "");
+  const when = formatDate(new Date(job.updatedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
-    <Sheet title={t("queue.details.title")} detent="large" grouped onClose={onClose}>
-      <Section header={t("queue.details.reason")} footer={formatDate(new Date(job.updatedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}>
-        <li className="ui-row-item">
-          <p className="queue-detail-text">{failureReason(job.errorMessage) ?? t("queue.details.noReason")}</p>
-        </li>
-      </Section>
-      {job.kind === "text" ? (
-        <Section header={t("queue.details.text")}>
-          <li className="ui-row-item">
-            <p className="queue-detail-text">{job.sourceText}</p>
-          </li>
-        </Section>
-      ) : (
-        <Section header={t("queue.details.link")}>
-          <Row title={job.shortUrl} href={job.url} external />
-        </Section>
-      )}
-    </Sheet>
+    <li className="ui-row-item" id={queueRowId(job.id)}>
+      <div className="queue-failure">
+        <div className="queue-failure-head">
+          {job.thumbnailUrl ? (
+            <Thumb src={job.thumbnailUrl} size={44} />
+          ) : (
+            <span className="queue-failure-icon">
+              <Icon name="alert-circle" size={24} />
+            </span>
+          )}
+          <div className="queue-failure-text">
+            <span className="queue-failure-title">
+              {text ? t("queue.failed.text") : t("queue.failed.link")}
+              {job.isMine && <YouChip />}
+            </span>
+            {visible && <span className="queue-failure-reason">{failureReason(job.errorMessage) ?? t("queue.failed.noReason")}</span>}
+            <span className="queue-failure-when">{when}</span>
+          </div>
+        </div>
+        {text && job.sourceText ? (
+          <p id={textId} className={`queue-failure-source${long && !expanded ? " is-clamped" : ""}`}>
+            {job.sourceText}
+          </p>
+        ) : !text && job.url ? (
+          <a className="queue-failure-link" href={job.url} target="_blank" rel="noreferrer">
+            {job.shortUrl}
+          </a>
+        ) : (
+          <span className="queue-failure-when">{job.shortUrl}</span>
+        )}
+        {(long || job.canRetry) && (
+          <div className="queue-failure-actions">
+            {job.canRetry && (
+              <Button kind="tinted" small onClick={() => (text ? onRetryText(job) : onEnterManually(job))}>
+                {text ? t("common.tryAgain") : t("queue.failed.enterManually")}
+              </Button>
+            )}
+            {long && (
+              <button type="button" className="queue-failure-more" aria-expanded={expanded} aria-controls={textId} onClick={() => setExpanded(!expanded)}>
+                {expanded ? t("queue.failed.showLess") : t("queue.failed.showAll")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 

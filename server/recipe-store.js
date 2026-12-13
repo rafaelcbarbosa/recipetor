@@ -1248,6 +1248,33 @@ export function createRecipeStore(
     };
   }
 
+  /**
+   * Typed recipes have no link to find their recipe by. A failed one is settled once the same people
+   * got a recipe from the same text, or later from an edited version that keeps most of its words.
+   */
+  function settledTextJobs(failedRows, rows) {
+    const words = (text) => new Set(normalizeText(text ?? "").split(" ").filter((word) => word.length > 2));
+    const people = (row) => new Set([row.created_by, ...listJobWatchers(row.id)].filter(Boolean));
+    const isText = (row) => row.url.startsWith(TEXT_JOB_PREFIX);
+    const added = rows
+      .filter((row) => row.status === "completed" && row.recipe_id && isText(row))
+      .map((row) => ({ row, people: people(row), words: words(row.source_text) }));
+    const settled = new Set();
+    if (added.length === 0) return settled;
+    for (const failed of failedRows.filter(isText)) {
+      const failedPeople = people(failed);
+      const failedWords = [...words(failed.source_text)];
+      const match = added.some((done) => {
+        if (failedPeople.size > 0 && ![...failedPeople].some((id) => done.people.has(id))) return false;
+        if (done.row.url === failed.url) return true;
+        if (done.row.created_at < failed.created_at || failedWords.length < 5) return false;
+        return failedWords.filter((word) => done.words.has(word)).length >= failedWords.length * 0.8;
+      });
+      if (match) settled.add(failed.id);
+    }
+    return settled;
+  }
+
   function listPublicExtractionJobs(userId = null, isAdmin = false) {
     // Reprocess jobs are admin maintenance, followed in telemetry, not in anyone's import queue.
     const rows = db.prepare("SELECT * FROM extraction_jobs WHERE reprocess_recipe_id IS NULL ORDER BY created_at ASC").all();
@@ -1255,13 +1282,15 @@ export function createRecipeStore(
     const now = Date.now();
     const sourceUrls = new Set(db.prepare("SELECT url FROM recipe_sources").all().map((row) => row.url));
     const activeRows = rows.filter((row) => row.status === "pending" || row.status === "processing");
-    const failedRows = rows.filter((row) => {
+    const recentFailures = rows.filter((row) => {
       // Failed jobs that already have a recipe (manual entry or a successful
       // retry) are processed and should not remain in the queue.
       if (row.status !== "failed" || row.recipe_id || sourceUrls.has(row.url)) return false;
       const updated = Date.parse(row.updated_at);
       return Number.isFinite(updated) && now - updated <= FINISHED_JOB_MAX_AGE_MS;
     });
+    const settled = settledTextJobs(recentFailures, rows);
+    const failedRows = recentFailures.filter((row) => !settled.has(row.id));
     const failedByUrl = new Map();
     for (const row of failedRows) {
       const existing = failedByUrl.get(row.url);
