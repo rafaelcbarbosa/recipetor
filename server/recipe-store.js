@@ -2699,6 +2699,7 @@ export function createRecipeStore(
 
   return {
     close: () => db.close(),
+    sendEmail: emailSender,
     createUser,
     getUserByEmail,
     getUserById,

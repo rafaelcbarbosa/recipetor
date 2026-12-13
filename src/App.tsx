@@ -1395,10 +1395,22 @@ function App() {
     await importLink(instagramLink);
   }
 
+  /** Tells the admin by email about a link the app turned down (server/rejected-links.js). */
+  function reportRejectedLink(link: string) {
+    if (!link.trim()) return;
+    void apiFetch("/api/events/link-rejected", {
+      method: "POST",
+      body: JSON.stringify({ link: link.trim().slice(0, 4096) }),
+    }).catch(() => {
+      // Best effort: the person already sees why the link wasn't accepted.
+    });
+  }
+
   async function importLink(link: string) {
     const checked = checkImportLink(link);
     if ("error" in checked) {
       setAddError(checked.error);
+      reportRejectedLink(link);
       return;
     }
     const url = new URL(checked.url);
@@ -2107,6 +2119,7 @@ function App() {
       parentHref={nav.path}
       leaveRef={editLeave}
       onSave={saveEditRecipe}
+      onLinkRejected={reportRejectedLink}
       onClose={() => closeEditor()}
     />
   ) : manualSheet ? (

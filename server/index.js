@@ -11,6 +11,8 @@ import { createHttpExtractor, isHttpExtractorAvailable, normalizeRecipeText, tra
 import { validateRecipeResult } from "./recipe-schema.js";
 import { filtersFromParams, matchesRecipe } from "../shared/recipe-filter.js";
 import { canonicalImportUrl, IMPORT_LINK_ERROR } from "../shared/import-link.js";
+import { createRejectedLinkReporter } from "./rejected-links.js";
+import { resolveShareLink } from "./share-links.js";
 import { createScriptExtractor, isScriptAvailable } from "./script-extractor.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -339,8 +341,11 @@ export function createServer({
   mediaDir = resolve(process.env.RECIPETOR_MEDIA_DIR || DEFAULT_MEDIA_DIR),
   distDir = resolve(ROOT, "dist"),
   now = () => Date.now(),
+  // Follows an Instagram share link to its post.
+  followShareLink = resolveShareLink,
 } = {}) {
   if (!store) throw new Error("A recipe store is required.");
+  const reportRejectedLink = createRejectedLinkReporter({ store, adminEmail, now });
 
   /** Translates a recipe again from its current text; a failure only leaves it untranslated. */
   async function retranslate(recipeId) {
@@ -826,9 +831,11 @@ export function createServer({
     if (pathname === "/api/recipes/import" && request.method === "POST") {
       checkSameOrigin(request);
       const body = await readJson(request);
-      const url = canonicalizeImportUrl(body?.url);
+      if (!canonicalImportUrl(body?.url)) reportRejectedLink({ input: body?.url, userId: extractUserId(request) });
+      const link = canonicalizeImportUrl(body?.url);
       const userId = requireRecipeAuthor(request, response, store);
       if (!userId) return;
+      const url = await followShareLink(link);
       console.log(`[import] URL: ${url}`);
 
       // Check if recipe already exists
@@ -1042,7 +1049,7 @@ export function createServer({
       const url = urlSearchParams.get("url");
       if (!url) return jsonResponse(response, 400, { error: "URL parameter required." });
       try {
-        const canonicalUrl = canonicalizeImportUrl(url);
+        const canonicalUrl = await followShareLink(canonicalizeImportUrl(url));
         const job = store.getExtractionJobByUrl(canonicalUrl);
         if (!job) return jsonResponse(response, 404, { error: "No extraction job found for this URL." });
         return jsonResponse(response, 200, { job: store.getPublicExtractionJob(job.id, extractUserId(request)) });
@@ -1135,7 +1142,8 @@ export function createServer({
         const canonicalLinks = [];
         try {
           for (const url of Array.isArray(sourceUrls) ? sourceUrls : [sourceUrls]) {
-            canonicalLinks.push(canonicalizeImportUrl(url));
+            if (!canonicalImportUrl(url)) reportRejectedLink({ input: url, userId });
+            canonicalLinks.push(await followShareLink(canonicalizeImportUrl(url)));
           }
         } catch (error) {
           return jsonResponse(response, 400, {
@@ -1426,6 +1434,15 @@ export function createServer({
       const term = typeof body?.term === "string" ? body.term.trim().slice(0, 80) : "";
       if (!term) return jsonResponse(response, 200, { ok: true });
       store.recordEvent(extractUserId(request), "search", null, { term });
+      return jsonResponse(response, 200, { ok: true });
+    }
+    // The app turned down a pasted link before sending it: tell the admin.
+    if (pathname === "/api/events/link-rejected" && request.method === "POST") {
+      checkSameOrigin(request);
+      const userId = extractUserId(request);
+      if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
+      const body = await readJson(request);
+      if (typeof body?.link === "string") reportRejectedLink({ input: body.link, userId });
       return jsonResponse(response, 200, { ok: true });
     }
     if (pathname === "/api/events/share" && request.method === "POST") {

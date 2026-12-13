@@ -55,7 +55,7 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function emailShell(title, body, language = "en") {
+export function emailShell(title, body, language = "en") {
   return `
     <div lang="${language}" style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <h2 style="color: #29251f;">${escapeHtml(title)}</h2>

@@ -78,6 +78,7 @@ export function RecipeEditScreen({
   leaveRef,
   onSave,
   onClose,
+  onLinkRejected,
 }: {
   mode: "manual" | "edit";
   initial: RecipeFormValues;
@@ -94,6 +95,8 @@ export function RecipeEditScreen({
   leaveRef: MutableRefObject<EditLeave | null>;
   onSave: (payload: RecipeEditSave, image: RecipeImageChange) => Promise<string | null>;
   onClose: () => void;
+  /** A pasted link Add a link turned down, as typed. */
+  onLinkRejected?: (link: string) => void;
 }) {
   const t = useT();
   const [values, setValues] = useState(initial);
@@ -200,6 +203,7 @@ export function RecipeEditScreen({
     const parsed = parseSourceLink(newLink);
     if ("error" in parsed) {
       setLinkError(parsed.error);
+      onLinkRejected?.(newLink);
       return;
     }
     if (values.links.includes(parsed.url)) {

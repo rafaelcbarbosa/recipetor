@@ -54,3 +54,12 @@ test("the app check is lenient about how phones paste links", () => {
   assert.match(checkImportLink("https://www.youtube.com/watch?v=abc").error, /Instagram, Facebook or TikTok/);
   assert.ok("error" in checkImportLink(""));
 });
+
+test("Instagram share links are accepted, and aren't mistaken for an account called share", () => {
+  assert.equal(canonicalImportUrl("https://www.instagram.com/share/BAZMRvdFIR"), "https://www.instagram.com/share/BAZMRvdFIR/");
+  assert.equal(canonicalImportUrl("https://instagram.com/share/reel/BAZMRvdFIR/?igsh=x"), "https://www.instagram.com/share/reel/BAZMRvdFIR/");
+  assert.equal(canonicalImportUrl("https://www.instagram.com/share/p/BAZMRvdFIR"), "https://www.instagram.com/share/p/BAZMRvdFIR/");
+  assert.equal(canonicalImportUrl("https://www.instagram.com/share/reel/"), null);
+  assert.equal(canonicalImportUrl("https://www.instagram.com/share/"), null);
+  assert.deepEqual(checkImportLink("Look: instagram.com/share/BAZMRvdFIR"), { url: "https://www.instagram.com/share/BAZMRvdFIR/" });
+});

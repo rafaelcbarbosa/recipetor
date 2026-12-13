@@ -1,7 +1,7 @@
 // Which links Recipetor can import a recipe from (DESIGN.md 4.5), shared by the server and the app so
 // both agree. Each accepted link is reduced to one canonical form, so the same post shared twice (with
 // tracking parameters, another host or the account name in the path) is found as "seen before".
-//   Instagram  posts, reels and TV videos
+//   Instagram  posts, reels, TV videos and share links (the server follows those to the post)
 //   Facebook   reels, videos, watch links, fb.watch, share links and posts
 //   TikTok     videos and photo posts, and the short vm./vt. links phones share
 
@@ -30,6 +30,12 @@ export function canonicalSourceUrl(url) {
   const path = url.pathname;
 
   if (INSTAGRAM_HOSTS.has(host)) {
+    // /share/CODE, /share/reel/CODE, /share/p/CODE: checked first, or "share" reads as an account name.
+    const share = path.match(new RegExp(`^/share/(?:(p|reels?|tv)/)?(${ID})/?$`, "i"));
+    if (share && (share[1] || !/^(p|reels?|tv)$/i.test(share[2]))) {
+      const shareKind = share[1] ? `${share[1].toLowerCase().replace("reels", "reel")}/` : "";
+      return `https://www.instagram.com/share/${shareKind}${share[2]}/`;
+    }
     // Phones share links with the account name first (/name/reel/CODE/); /reels/ is the same as /reel/.
     const post = path.match(new RegExp(`^/(?:[A-Za-z0-9._]+/)?(p|reels?|tv)/(${ID})/?$`, "i"));
     if (!post) return null;
@@ -73,6 +79,11 @@ export function canonicalSourceUrl(url) {
   }
 
   return null;
+}
+
+/** Whether a canonical link is an Instagram share link, which redirects to the post it stands for. */
+export function isInstagramShareLink(link) {
+  return link.startsWith("https://www.instagram.com/share/");
 }
 
 /** Server check: an https link with no port, at most 2048 characters. Returns the canonical link or null. */
