@@ -426,7 +426,7 @@ The queue has no screen of its own. These sections sit on the Add tab (4.5) unde
 1. (Removed in 2.1: the summary card. The Library status card replaces it.)
 2. **YOUR RECIPE** (header): card for the active job where you are the creator or a watcher: short URL (Headline) + position badge on the right; status (Subheadline `--label-2`): live step + %, e.g. "Transcribing audio · 43%"; step progress (3.11): Queued, Fetching, Extracting, Saving.
 3. **IN THE QUEUE:** grouped list. Row: leading spinner (running) or `clock` 24 `--label-2` (waiting); title = short URL (Body 600) + "You" chip; subtitle = "Extracting · position 2" or "Waiting · position 4". Only shortened links, never names.
-4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only).
+4. **COULDN'T BE EXTRACTED (LAST 24 H):** grouped list. Row: leading screenshot 44 (`--r-media`) or `circle-alert` 24 `--red`; title = short URL as a link (Body 600 `--tint-text`); subtitle "Couldn't read this post"; trailing Small Tinted **Enter manually** (creator/watchers only). Typed recipes show the start of the text in quotes as the title, "Couldn't turn this text into a recipe" and **Try again**. For creator, watchers and the site admin the subtitle ends with "· **Details**" (600 `--tint-text`), which opens the large grouped sheet **What happened** (3.8): REASON (why it failed, date and time as footer), then TEXT ENTERED (everything that was typed, selectable) or THE LINK (opens the post). Everyone else sees only the short link or "Pasted recipe".
 5. When the queue is empty and there are no recent failures, the Add tab shows none of these sections (no empty state).
 
 ### 4.5 Add (tab)
@@ -562,7 +562,7 @@ An admin web page, linked from You › Admin for admins only (4.7), opening outs
 - **Tables:** plain `<table>`, uppercase 12/500 `--label-2` headers, rows 14/20 with 10 px vertical padding and 0.5 px `--separator` lines, no line under the last row, long text truncates with an ellipsis. Numbers use tabular figures and are right-aligned.
 - **Charts:** inline SVG, single hue `--tint` unless two things must be told apart (devices: `--tint` / `--indigo`; job status: `--tint` / `--red`, always with a legend or label, never color alone). Every chart has an `aria-label` summary and per-mark tooltips. No chart libraries needed.
 - **Dates and times:** "10 Dec 19:26" style, or "Today 19:26"; never `dd/mm/yyyy`. Times are in the admin's time zone (see 6.3).
-- Logs still open in a large sheet (3.8); alerts replace browser dialogs.
+- Logs still open in a large sheet (3.8), with the post's link or the whole typed text above the log lines; alerts replace browser dialogs.
 
 ### 4.19 Share to Recipetor (`/share-setup`, pushed from You or Add)
 

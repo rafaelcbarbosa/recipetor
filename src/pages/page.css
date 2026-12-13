@@ -64,3 +64,14 @@
   color: var(--red);
   font-size: var(--fs-footnote); line-height: var(--lh-footnote); letter-spacing: var(--ls-footnote);
 }
+
+/* Logs sheet: the post's link or the typed recipe, above the log lines. */
+#log-link {
+  margin: 0 16px 12px;
+  overflow-wrap: anywhere;
+}
+
+#log-text {
+  min-height: 0;
+  margin-bottom: 20px;
+}

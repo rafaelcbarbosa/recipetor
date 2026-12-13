@@ -1,5 +1,7 @@
-import { Button, Icon, PositionBadge, Row, Section, Spinner, StepProgress, Thumb, YouChip } from "../ui";
+import { useState } from "react";
+import { Button, Icon, PositionBadge, Row, Section, Sheet, Spinner, StepProgress, Thumb, YouChip } from "../ui";
 import {
+  failureReason,
   jobRowSubtitle,
   jobStageIndex,
   jobStatusLine,
@@ -8,7 +10,7 @@ import {
   stageLabels,
   type QueueJob,
 } from "../lib/queue";
-import { useT } from "../lib/i18n";
+import { formatDate, useT } from "../lib/i18n";
 
 /** DOM id of a queue row, so the Add sheet can scroll to a job (DESIGN.md 4.5, "already queued"). */
 export function queueRowId(jobId: string) {
@@ -33,6 +35,7 @@ export function QueueSections({
   onRetryText: (job: QueueJob) => void;
 }) {
   const t = useT();
+  const [details, setDetails] = useState<QueueJob | null>(null);
   return (
     <>
       {ownJob && (
@@ -111,7 +114,19 @@ export function QueueSections({
                     {job.isMine && <YouChip />}
                   </span>
                 }
-                subtitle={text ? t("queue.failed.text") : t("queue.failed.link")}
+                subtitle={
+                  <>
+                    {text ? t("queue.failed.text") : t("queue.failed.link")}
+                    {(text ? job.sourceText : job.url) && (
+                      <>
+                        {" · "}
+                        <button type="button" className="queue-details" onClick={() => setDetails(job)}>
+                          {t("queue.failed.details")}
+                        </button>
+                      </>
+                    )}
+                  </>
+                }
                 trailing={
                   job.canRetry ? (
                     <Button kind="tinted" small onClick={() => (text ? onRetryText(job) : onEnterManually(job))}>
@@ -124,7 +139,34 @@ export function QueueSections({
           })}
         </Section>
       )}
+
+      {details && <FailureDetailsSheet job={details} onClose={() => setDetails(null)} />}
     </>
+  );
+}
+
+/** What was entered and why it failed (DESIGN.md 4.4), for the people who added it and the site admin. */
+function FailureDetailsSheet({ job, onClose }: { job: QueueJob; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Sheet title={t("queue.details.title")} detent="large" grouped onClose={onClose}>
+      <Section header={t("queue.details.reason")} footer={formatDate(new Date(job.updatedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}>
+        <li className="ui-row-item">
+          <p className="queue-detail-text">{failureReason(job.errorMessage) ?? t("queue.details.noReason")}</p>
+        </li>
+      </Section>
+      {job.kind === "text" ? (
+        <Section header={t("queue.details.text")}>
+          <li className="ui-row-item">
+            <p className="queue-detail-text">{job.sourceText}</p>
+          </li>
+        </Section>
+      ) : (
+        <Section header={t("queue.details.link")}>
+          <Row title={job.shortUrl} href={job.url} external />
+        </Section>
+      )}
+    </Sheet>
   );
 }
 

@@ -69,7 +69,7 @@ import {
   type HistoryEntry,
   type Recipe,
 } from "./lib/recipe";
-import { type QueueJob } from "./lib/queue";
+import { failureReason, type QueueJob } from "./lib/queue";
 import {
   pendingFor,
   readPending,
@@ -1321,8 +1321,7 @@ function App() {
           url: undefined,
           title: t("queue.textTried.title"),
           message:
-            serverText(result.message) ??
-            t("queue.textTried.before"),
+            [serverText(result.message) ?? t("queue.textTried.before"), failureReason(result.job.errorMessage)].filter(Boolean).join(" "),
         });
         return;
       }
@@ -1444,8 +1443,7 @@ function App() {
           jobId: result.job.id,
           url: url.href,
           message:
-            serverText(result.message) ??
-            t("queue.linkTried.before"),
+            [serverText(result.message) ?? t("queue.linkTried.before"), failureReason(result.job.errorMessage)].filter(Boolean).join(" "),
         });
         return;
       }
@@ -1911,7 +1909,7 @@ function App() {
             setFailureDialog({
               jobId: job.id,
               title: t("queue.textTried.title"),
-              message: serverText(job.errorMessage) ?? t("queue.textTried.message"),
+              message: [t("queue.textTried.message"), failureReason(job.errorMessage)].filter(Boolean).join(" "),
             })
           }
         />

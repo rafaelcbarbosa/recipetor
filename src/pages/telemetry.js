@@ -558,6 +558,15 @@ async function openLogs(jobId, errorMessage) {
     const body = await response.json();
     $("log-error").textContent = errorMessage || "";
     $("log-error").hidden = !errorMessage;
+    // What was entered: the post's link, or the whole typed recipe.
+    const isLink = /^https?:/.test(body.url || "");
+    $("log-link").hidden = !isLink;
+    if (isLink) {
+      $("log-link").firstElementChild.href = body.url;
+      $("log-link").firstElementChild.textContent = shortUrl(body.url);
+    }
+    $("log-source").hidden = !body.sourceText;
+    $("log-text").textContent = body.sourceText || "";
     $("log-content").textContent = body.logs || "No log lines were recorded.";
     lastFocus = document.activeElement;
     $("log-sheet").hidden = false;

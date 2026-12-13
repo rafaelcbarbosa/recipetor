@@ -1,11 +1,13 @@
 /** Queue job shape from GET /api/recipes/import/queue and how a job is described (DESIGN.md 4.4). */
-import { t, type MessageKey } from "./i18n.ts";
+import { serverText, t, type MessageKey } from "./i18n.ts";
 
 export type QueueJob = {
   id: string;
   url?: string;
   kind?: "text" | "link";
   textPreview?: string | null;
+  /** The whole typed recipe: only for the people who added it and the site admin. */
+  sourceText?: string | null;
   shortUrl: string;
   status: string;
   stage: string | null;
@@ -60,6 +62,12 @@ export function stageText(label: string) {
   const plain = label.replace(/\s*\(.*\)\s*$/, "").replace(/[.…]+$/, "").trim().toLowerCase();
   const key = STAGE_TEXT[plain];
   return key ? t(key) : label;
+}
+
+/** Why a job failed, without the "Extraction failed:" in front; null when the server kept no reason. */
+export function failureReason(errorMessage: string | null | undefined) {
+  const reason = (errorMessage ?? "").replace(/^Extraction failed:\s*/, "").trim();
+  return reason ? serverText(reason) : null;
 }
 
 export function jobStageIndex(job: Pick<QueueJob, "status" | "stage">) {

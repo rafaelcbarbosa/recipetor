@@ -82,6 +82,7 @@
             <li>Signed-out people can browse and cook; sign-in is asked for only at a 🔒 step. Adding a recipe needs a verified email: signed out, + switches to the You tab to sign in (create account goes through the email code); the server answers 401 or 403 <code>requiresVerification</code> otherwise.</li>
             <li>New links and text are always queued, even when the extractor is offline: jobs wait as “Waiting for the recipe extractor” and resume when it’s back, instead of failing.</li>
             <li>An imported, joined, manual or already-saved recipe is favorited automatically for the person who added it.</li>
+            <li>A failed import’s Details (Add tab) opens the sheet “What happened”: the reason and the text or link that was entered. Only the people who added it and the admin see it; the admin also finds both under Logs in Telemetry.</li>
             <li>The admin is the account set in <code>RECIPETOR_ADMIN_EMAIL</code>.</li>
             <li>Instagram share links (<code>instagram.com/share/…</code>) are followed to the post before the seen-before check: <code>server/share-links.js</code>. A link that isn’t accepted (Add or Recipe › Edit) shows why, and the admin gets an email with it: <code>server/rejected-links.js</code>.</li>
             <li>If the server can’t be reached, a banner says so, content stays on screen and queue polling backs off up to 15 s.</li>
@@ -176,7 +177,7 @@
         { id: "queue", x: 1176, y: 104, w: 150, h: 56, text: "Queue on the Add tab: position & progress" },
         { id: "ready", x: 1390, y: 24, w: 150, h: 56, text: "Ready: toast, recipe in Library" },
         { id: "waiting", x: 1390, y: 104, w: 150, h: 56, text: "Extractor offline: job waits" },
-        { id: "manual", x: 1390, y: 184, w: 150, h: 56, text: "Couldn’t extract: Enter manually → Add › New recipe" },
+        { id: "manual", x: 1390, y: 184, w: 150, h: 56, text: "Couldn’t extract: Details · Enter manually → New recipe" },
 
         // Find & cook
         { id: "search", x: 320, y: 348, w: 150, h: 56, text: "Search, Favorites 🔒 & filter chips" },

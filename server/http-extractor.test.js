@@ -322,3 +322,20 @@ test("asks /translate for a saved recipe's language and keeps only complete tran
     server.close();
   }
 });
+
+test("normalizeRecipeText passes on why the extractor failed (FastAPI puts it in detail)", async () => {
+  const server = createServer((request, response) => {
+    request.resume();
+    response.writeHead(500, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ detail: "LLM HTTP 503: overloaded" }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await assert.rejects(
+      () => normalizeRecipeText("text", { baseUrl: `http://127.0.0.1:${server.address().port}`, token: "t" }),
+      /LLM HTTP 503: overloaded/,
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

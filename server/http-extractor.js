@@ -31,7 +31,9 @@ function extractorError(message) {
 
 function friendlyError(payload) {
   const code = typeof payload?.error_code === "string" ? payload.error_code : "";
-  const detail = typeof payload?.error === "string" ? payload.error.trim() : "";
+  // Jobs answer with `error`; /normalize (typed recipes) puts the reason in `detail`.
+  const reason = payload?.error || payload?.detail;
+  const detail = typeof reason === "string" ? reason.trim() : "";
   if (code === "NO_RECIPE" || code === "INCOMPLETE_RECIPE") {
     return extractorError("No complete recipe found in this post.");
   }

@@ -1581,6 +1581,8 @@ test("keeps extraction logs for successful and failed jobs and serves them to th
     assert.deepEqual(await logsResponse.json(), {
       id: failJobId,
       logs: "[extract] no recipe in caption",
+      url: store.getExtractionJob(failJobId).url,
+      sourceText: null,
     });
 
     const missing = await request(baseUrl, "/api/telemetry/extraction/missing/logs", {
@@ -2293,6 +2295,36 @@ test("editing a recipe's text retranslates it in the background", async () => {
     assert.equal(saved.originalLang, "en");
     assert.equal(saved.translations["pt-BR"].title, "PT Buttered toast");
     assert.deepEqual(saved.translations["pt-BR"].steps, ["pt Toast the bread."]);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("a failed typed recipe shows its text to its owner and the admin only", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const owner = await createVerifiedUser(baseUrl, "details-owner@example.com");
+    const other = await createVerifiedUser(baseUrl, "details-other@example.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
+    const text = "two eggs\nand not much else";
+    const job = store.createTextJob(text, owner.user.id);
+    store.updateExtractionJob(job.id, { status: "failed", errorMessage: "Extraction failed: That text doesn't look like a complete recipe." });
+
+    const seenBy = async (token) =>
+      (await (await request(baseUrl, "/api/recipes/import/queue", { token })).json()).jobs.find((item) => item.id === job.id);
+    assert.equal((await seenBy(owner.token)).sourceText, text);
+    const forAdmin = await seenBy(admin.token);
+    assert.equal(forAdmin.sourceText, text);
+    assert.equal(forAdmin.isMine, false);
+    const forOther = await seenBy(other.token);
+    assert.equal(forOther.sourceText, null);
+    assert.equal(forOther.textPreview, null);
+
+    const logs = `/api/telemetry/extraction/${job.id}/logs`;
+    assert.equal((await (await request(baseUrl, logs, { token: admin.token })).json()).sourceText, text);
+    assert.equal((await request(baseUrl, logs, { token: owner.token })).status, 403);
   } finally {
     await stopServer(server);
     cleanup();

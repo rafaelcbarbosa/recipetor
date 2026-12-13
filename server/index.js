@@ -898,7 +898,7 @@ export function createServer({
 
     // Queue view - get all extraction jobs
     if (pathname === "/api/recipes/import/queue" && request.method === "GET") {
-      const jobs = store.listPublicExtractionJobs(extractUserId(request));
+      const jobs = store.listPublicExtractionJobs(extractUserId(request), isAdminRequest(request));
       return jsonResponse(response, 200, { jobs });
     }
 
@@ -1407,7 +1407,8 @@ export function createServer({
       if (!isAdminRequest(request)) return denyAdmin(request, response);
       const logs = store.getExtractionLogs(extractionLogsMatch[1]);
       if (logs === null) return jsonResponse(response, 404, { error: "Extraction not found." });
-      return jsonResponse(response, 200, { id: extractionLogsMatch[1], logs });
+      const { url, sourceText } = store.getExtractionJob(extractionLogsMatch[1]);
+      return jsonResponse(response, 200, { id: extractionLogsMatch[1], logs, url, sourceText });
     }
     if (pathname === "/api/events/app-open" && request.method === "POST") {
       checkSameOrigin(request);

@@ -1213,20 +1213,22 @@ export function createRecipeStore(
     return new Map(rows.map((row, index) => [row.id, index + 1]));
   }
 
-  function toPublicJob(row, position, userId, watched = false) {
+  function toPublicJob(row, position, userId, watched = false, isAdmin = false) {
     const isCreator = Boolean(userId && row.created_by === userId);
     const isText = typeof row.url === "string" && row.url.startsWith(TEXT_JOB_PREFIX);
     const isMine = isCreator || watched;
     // Others see only the short link (DESIGN.md 4.4). The full link is kept for unowned jobs,
     // which anyone may retry or enter manually; pasted text stays with its owner and watchers.
     const canRetry = !row.created_by || row.created_by === userId || watched;
-    const textPreview = isMine && isText && row.source_text
+    // The site admin also sees what was entered, to find out why it failed.
+    const canSeeSource = isMine || isAdmin;
+    const textPreview = canSeeSource && isText && row.source_text
       ? row.source_text.replace(/\s+/g, " ").trim().slice(0, 60)
       : null;
     return {
       id: row.id,
-      url: isMine || canRetry ? row.url : null,
-      sourceText: isMine ? (row.source_text ?? null) : null,
+      url: canSeeSource || canRetry ? row.url : null,
+      sourceText: canSeeSource ? (row.source_text ?? null) : null,
       kind: isText ? "text" : "link",
       textPreview,
       shortUrl: shortenUrl(row.url),
@@ -1246,7 +1248,7 @@ export function createRecipeStore(
     };
   }
 
-  function listPublicExtractionJobs(userId = null) {
+  function listPublicExtractionJobs(userId = null, isAdmin = false) {
     // Reprocess jobs are admin maintenance, followed in telemetry, not in anyone's import queue.
     const rows = db.prepare("SELECT * FROM extraction_jobs WHERE reprocess_recipe_id IS NULL ORDER BY created_at ASC").all();
     const positions = activeJobPositions();
@@ -1276,7 +1278,7 @@ export function createRecipeStore(
       ? new Set(watchersByUser.all(userId).map((row) => row.job_id))
       : new Set();
     return visibleRows
-      .map((row) => toPublicJob(row, positions.get(row.id), userId, watched.has(row.id)))
+      .map((row) => toPublicJob(row, positions.get(row.id), userId, watched.has(row.id), isAdmin))
       .sort((left, right) => {
         const leftActive = left.position !== null;
         const rightActive = right.position !== null;

@@ -1849,6 +1849,34 @@ button.queue-row {
   left: 72px;
 }
 
+/* "Details" in a failed row's subtitle: text-sized, with a 44 px hit area. */
+.queue-details {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.queue-details::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+
+.queue-detail-text {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: var(--ls-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* Manual-entry source preview */
 .manual-source {
   display: flex;
