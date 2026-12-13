@@ -1023,6 +1023,18 @@ function App() {
     }
   }
 
+  /** Takes a failed import off this person's own list (DESIGN.md 4.4). */
+  async function dismissFailedJob(job: QueueJob) {
+    try {
+      const response = await apiFetch(`/api/recipes/import/dismiss/${job.id}`, { method: "POST" });
+      // 404: the job is already gone (the queue history was cleared).
+      if (!response.ok && response.status !== 404) throw new Error();
+      setQueueJobs((current) => current.filter((item) => item.id !== job.id));
+    } catch {
+      failNotice(t("queue.failed.dismissFailed"));
+    }
+  }
+
   async function retryFailedJob(jobId: string, url?: string) {
     if (!user) {
       setAuthMode("login");
@@ -1905,6 +1917,7 @@ function App() {
           failedJobs={failedJobs}
           ownJob={ownJob}
           onEnterManually={openManualSheet}
+          onDismiss={user ? dismissFailedJob : undefined}
           onRetryText={(job) =>
             setFailureDialog({
               jobId: job.id,

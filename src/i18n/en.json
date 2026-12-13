@@ -323,6 +323,8 @@
   "queue.failed.noReason": "No reason was recorded.",
   "queue.failed.showAll": "Show full text",
   "queue.failed.showLess": "Show less",
+  "queue.failed.dismiss": "Dismiss",
+  "queue.failed.dismissFailed": "Couldn't dismiss this. Try again.",
   "language.title": "Language",
   "language.sameAsPhone": "Same as phone",
   "you.gate.title": "Sign in to Recipetor",

@@ -1945,6 +1945,15 @@ button.queue-row {
   cursor: pointer;
 }
 
+.queue-failure-more.is-dismiss {
+  margin-left: auto;
+  color: var(--label-2);
+}
+
+.queue-failure-more:disabled {
+  opacity: 0.4;
+}
+
 /* Manual-entry source preview */
 .manual-source {
   display: flex;

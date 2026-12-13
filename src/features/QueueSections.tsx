@@ -27,12 +27,15 @@ export function QueueSections({
   ownJob,
   onEnterManually,
   onRetryText,
+  onDismiss,
 }: {
   activeJobs: QueueJob[];
   failedJobs: QueueJob[];
   ownJob: QueueJob | null;
   onEnterManually: (job: QueueJob) => void;
   onRetryText: (job: QueueJob) => void;
+  /** Hides the failure for this person only; missing when signed out. */
+  onDismiss?: (job: QueueJob) => Promise<void>;
 }) {
   const t = useT();
   return (
@@ -87,7 +90,7 @@ export function QueueSections({
       {failedJobs.length > 0 && (
         <Section header={t("queue.failed.header")}>
           {failedJobs.map((job) => (
-            <FailedJob key={job.id} job={job} onEnterManually={onEnterManually} onRetryText={onRetryText} />
+            <FailedJob key={job.id} job={job} onEnterManually={onEnterManually} onRetryText={onRetryText} onDismiss={onDismiss} />
           ))}
         </Section>
       )}
@@ -108,13 +111,17 @@ function FailedJob({
   job,
   onEnterManually,
   onRetryText,
+  onDismiss,
 }: {
   job: QueueJob;
   onEnterManually: (job: QueueJob) => void;
   onRetryText: (job: QueueJob) => void;
+  /** Hides the failure for this person only; missing when signed out. */
+  onDismiss?: (job: QueueJob) => Promise<void>;
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
   const textId = useId();
   const text = job.kind === "text";
   const visible = Boolean(text ? job.sourceText : job.url);
@@ -151,7 +158,7 @@ function FailedJob({
         ) : (
           <span className="queue-failure-when">{job.shortUrl}</span>
         )}
-        {(long || job.canRetry) && (
+        {(long || job.canRetry || onDismiss) && (
           <div className="queue-failure-actions">
             {job.canRetry && (
               <Button kind="tinted" small onClick={() => (text ? onRetryText(job) : onEnterManually(job))}>
@@ -161,6 +168,19 @@ function FailedJob({
             {long && (
               <button type="button" className="queue-failure-more" aria-expanded={expanded} aria-controls={textId} onClick={() => setExpanded(!expanded)}>
                 {expanded ? t("queue.failed.showLess") : t("queue.failed.showAll")}
+              </button>
+            )}
+            {onDismiss && (
+              <button
+                type="button"
+                className="queue-failure-more is-dismiss"
+                disabled={dismissing}
+                onClick={() => {
+                  setDismissing(true);
+                  void onDismiss(job).finally(() => setDismissing(false));
+                }}
+              >
+                {t("queue.failed.dismiss")}
               </button>
             )}
           </div>

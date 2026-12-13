@@ -916,6 +916,18 @@ export function createServer({
       return jsonResponse(response, 202, { job: result.job });
     }
 
+    // Take a failed job off the signed-in person's own list.
+    const dismissMatch = pathname.match(/^\/api\/recipes\/import\/dismiss\/([^/]+)$/);
+    if (dismissMatch && request.method === "POST") {
+      checkSameOrigin(request);
+      const userId = extractUserId(request);
+      if (!userId) return jsonResponse(response, 401, { error: "Authentication required." });
+      const result = store.dismissFailedJob(dismissMatch[1], userId);
+      if (result.error === "NOT_FOUND") return jsonResponse(response, 404, { error: "Job not found." });
+      if (result.error === "NOT_FAILED") return jsonResponse(response, 409, { error: "This job did not fail." });
+      return jsonResponse(response, 200, { ok: true });
+    }
+
     // Queue pasted recipe text for AI normalization, like a link import.
     if (pathname === "/api/recipes/import/text" && request.method === "POST") {
       checkSameOrigin(request);

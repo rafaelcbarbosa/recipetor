@@ -323,6 +323,8 @@
   "queue.failed.noReason": "Nenhum motivo foi registrado.",
   "queue.failed.showAll": "Mostrar texto completo",
   "queue.failed.showLess": "Mostrar menos",
+  "queue.failed.dismiss": "Dispensar",
+  "queue.failed.dismissFailed": "Não foi possível dispensar. Tente de novo.",
   "language.title": "Idioma",
   "language.sameAsPhone": "Igual ao celular",
   "you.gate.title": "Entre no Recipetor",

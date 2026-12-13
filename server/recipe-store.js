@@ -616,6 +616,13 @@ export function createRecipeStore(
       PRIMARY KEY (job_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS job_watchers_user_id_idx ON job_watchers(user_id);
+    -- Failed jobs a person took off their own list; everyone else still sees them.
+    CREATE TABLE IF NOT EXISTS job_dismissals (
+      job_id TEXT NOT NULL REFERENCES extraction_jobs(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (job_id, user_id)
+    );
   `);
 
   // Older jobs predate the watcher table; make their creators watchers too.
@@ -1302,7 +1309,12 @@ export function createRecipeStore(
       .filter((row) => row.status === "completed")
       .sort((left, right) => String(right.updated_at).localeCompare(String(left.updated_at)))
       .slice(0, COMPLETED_JOB_LIMIT);
-    const visibleRows = [...activeRows, ...failedByUrl.values(), ...completedRows];
+    // After grouping, so dismissing the latest failure doesn't bring back an older one of the same link.
+    const dismissed = userId
+      ? new Set(db.prepare("SELECT job_id FROM job_dismissals WHERE user_id = ?").all(userId).map((row) => row.job_id))
+      : new Set();
+    const shownFailures = [...failedByUrl.values()].filter((row) => !dismissed.has(row.id));
+    const visibleRows = [...activeRows, ...shownFailures, ...completedRows];
     const watched = userId
       ? new Set(watchersByUser.all(userId).map((row) => row.job_id))
       : new Set();
@@ -1326,6 +1338,16 @@ export function createRecipeStore(
       userId,
       Boolean(userId && jobWatcherStmt.get(id, userId)),
     );
+  }
+
+  /** Takes a failed job off this person's own list; a new failure of the same link or text shows again. */
+  function dismissFailedJob(id, userId) {
+    const row = jobById.get(id);
+    if (!row) return { error: "NOT_FOUND" };
+    if (row.status !== "failed") return { error: "NOT_FAILED" };
+    db.prepare("INSERT OR IGNORE INTO job_dismissals (job_id, user_id, created_at) VALUES (?, ?, ?)")
+      .run(id, userId, new Date().toISOString());
+    return { ok: true };
   }
 
   function retryExtractionJob(id, userId) {
@@ -2777,6 +2799,7 @@ export function createRecipeStore(
     listPublicExtractionJobs,
     getPublicExtractionJob,
     retryExtractionJob,
+    dismissFailedJob,
     addJobWatcher,
     isJobWatcher,
     listJobWatchers,

@@ -2330,3 +2330,41 @@ test("a failed typed recipe shows its text to its owner and the admin only", asy
     cleanup();
   }
 });
+
+test("dismissing a failed import hides it for that person only, until it fails again", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const cook = await createVerifiedUser(baseUrl, "dismiss-a@example.com");
+    const other = await createVerifiedUser(baseUrl, "dismiss-b@example.com");
+    const url = "https://www.instagram.com/p/DISMISS/";
+    const fail = () => {
+      const job = store.createExtractionJob(url, cook.user.id);
+      store.updateExtractionJob(job.id, { status: "failed", stage: "failed" });
+      return job.id;
+    };
+    const failures = async (token) =>
+      (await (await request(baseUrl, "/api/recipes/import/queue", { token })).json()).jobs.map((job) => job.id);
+    const dismiss = (id, token) => request(baseUrl, `/api/recipes/import/dismiss/${id}`, { method: "POST", token });
+
+    fail();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const latest = fail();
+    assert.equal((await dismiss(latest)).status, 401);
+    assert.equal((await dismiss("missing", cook.token)).status, 404);
+    assert.equal((await dismiss(latest, cook.token)).status, 200);
+    assert.equal((await dismiss(latest, cook.token)).status, 200);
+    // The older failure of the same link doesn't take its place.
+    assert.deepEqual(await failures(cook.token), []);
+    assert.deepEqual(await failures(other.token), [latest]);
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const again = fail();
+    assert.deepEqual(await failures(cook.token), [again]);
+    const waiting = store.createExtractionJob("https://www.instagram.com/p/WAITING/", cook.user.id);
+    assert.equal((await dismiss(waiting.id, cook.token)).status, 409);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
