@@ -234,18 +234,32 @@ export function Menu({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number }>({ top: 0, left: 0 });
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; maxHeight?: number }>({ top: 0, left: 0 });
 
   useLayoutEffect(() => {
     const r = anchor.getBoundingClientRect();
     const width = Math.max(220, ref.current?.offsetWidth ?? 220);
     const height = ref.current?.offsetHeight ?? 0;
     const left = Math.min(r.left, window.innerWidth - width - 16);
-    // Below the anchor, or upward when there is no room (menus in the bottom action bar, DESIGN.md 3.16).
-    if (r.bottom + 8 + height > window.innerHeight - 8 && r.top > window.innerHeight / 2) {
-      setPos({ bottom: window.innerHeight - r.top + 8, left });
-    } else setPos({ top: r.bottom + 8, left });
-    ref.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
+    // The visible height: smaller than the window while a phone's keyboard is open.
+    const viewport = window.visualViewport?.height ?? window.innerHeight;
+    // The notch and home bar, from the menu's own scroll margins (env() has no JavaScript reader).
+    const style = ref.current ? getComputedStyle(ref.current) : null;
+    const safeTop = parseFloat(style?.scrollMarginTop ?? "") || 0;
+    const safeBottom = parseFloat(style?.scrollMarginBottom ?? "") || 0;
+    const below = viewport - safeBottom - r.bottom - 20;
+    const above = r.top - safeTop - 20;
+    // Below the anchor when it fits, else upward (menus in the bottom action bar, DESIGN.md 3.16), else on
+    // the roomier side, scrolling inside: a menu is never drawn past the edge of the screen.
+    const up = height > below && (height <= above || above > below);
+    const room = Math.max(up ? above : below, 132);
+    const maxHeight = height > room ? room : undefined;
+    setPos(up ? { bottom: window.innerHeight - r.top + 8, left, maxHeight } : { top: r.bottom + 8, left, maxHeight });
+    // Start on the chosen item, as a picker does. preventScroll: focusing must never move the page.
+    const items = ref.current?.querySelectorAll<HTMLElement>("[role^=menuitem]");
+    const start = ref.current?.querySelector<HTMLElement>("[aria-checked=true]") ?? items?.[0];
+    start?.focus({ preventScroll: true });
+    if (ref.current && start && maxHeight) ref.current.scrollTop = start.parentElement!.offsetTop - room / 2 + 22;
   }, [anchor]);
 
   useEffect(() => {
@@ -266,6 +280,8 @@ export function Menu({
       anchor.focus();
     } else return;
     e.preventDefault();
+    // Esc closes only the menu, not the screen behind it (App's Esc goes back).
+    e.stopPropagation();
   };
 
   return createPortal(
@@ -274,7 +290,7 @@ export function Menu({
       className="ui-menu ui-glass ui-root"
       role="menu"
       aria-label={label}
-      style={{ top: pos.top, bottom: pos.bottom, left: pos.left, transformOrigin: pos.bottom !== undefined ? "bottom left" : undefined }}
+      style={{ top: pos.top, bottom: pos.bottom, left: pos.left, maxHeight: pos.maxHeight, transformOrigin: pos.bottom !== undefined ? "bottom left" : undefined }}
       onKeyDown={onKeyDown}
     >
       {items.map((item) => (

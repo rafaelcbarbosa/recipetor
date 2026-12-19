@@ -310,6 +310,8 @@ button.ui-row:active, a.ui-row:active { background: var(--fill); }
 .ui-menu-anchor { position: relative; flex: none; }
 .ui-menu {
   position: fixed; z-index: 60; min-width: 220px; max-height: 60dvh; overflow-y: auto;
+  /* Read by Menu to keep clear of the notch and home bar. */
+  scroll-margin-top: env(safe-area-inset-top); scroll-margin-bottom: env(safe-area-inset-bottom);
   padding: 4px 0; border-radius: var(--r-menu);
   transform-origin: top left; animation: ui-menu-in 200ms cubic-bezier(.32, .72, 0, 1);
 }

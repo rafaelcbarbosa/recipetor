@@ -43,6 +43,7 @@ import {
 import { useT } from "../lib/i18n";
 import { shortenUrl } from "../lib/recipe";
 import { allergenLabel, mealLabel, unitLabel } from "../lib/tags";
+import { normalizeUnit } from "../units";
 
 export const RECIPE_CATEGORIES = ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack", "Other"];
 
@@ -701,7 +702,11 @@ function UnitCell({ label, value, onChange }: { label: string; value: string; on
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
-  const options = EDIT_UNITS.includes(value) ? EDIT_UNITS : [value, ...EDIT_UNITS];
+  // An imported unit the list already has under another spelling ("units" is "piece") is that entry,
+  // not a second one with the same name; picking it again keeps the recipe's own spelling.
+  const listed = EDIT_UNITS.find((unit) => (unit ? normalizeUnit(unit) === normalizeUnit(value) : !value));
+  const options = listed !== undefined ? EDIT_UNITS : [value, ...EDIT_UNITS];
+  const current = listed ?? value;
   const name = (unit: string) => (unit ? unitLabel(unit, null, t.language) : t("form.ingredient.noUnit"));
   return (
     <>
@@ -721,8 +726,8 @@ function UnitCell({ label, value, onChange }: { label: string; value: string; on
         <Menu
           anchor={ref.current}
           label={label}
-          items={options.map((unit) => ({ value: unit, label: name(unit), checked: unit === value }))}
-          onSelect={onChange}
+          items={options.map((unit) => ({ value: unit, label: name(unit), checked: unit === current }))}
+          onSelect={(unit) => onChange(unit === current ? value : unit)}
           onClose={() => setOpen(false)}
         />
       )}
