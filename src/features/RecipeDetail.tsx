@@ -16,7 +16,8 @@ import {
   TextRow,
   type MenuItem,
 } from "../ui";
-import { compatibleUnits, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
+import { compatibleUnits, displayAmount, isConvertibleUnit, isKnownUnit, normalizeUnit, UNIT_GROUPS } from "../units";
+import { useUnitSetting } from "../lib/unitSystem";
 import { addedByLine, formatKcal, formatQuantity, recipeBaseServings, recipeSources, type Recipe } from "../lib/recipe";
 import { localizeRecipe, translationNote } from "../lib/language";
 import { formatNumber, useT } from "../lib/i18n";
@@ -75,6 +76,8 @@ export function RecipeDetail({
   const moreRef = useRef<HTMLSpanElement>(null);
   // Shown in the reader's language when a translation exists; "Show original" switches back (DESIGN.md 2.9).
   const reader = t.language;
+  // You › Units (DESIGN.md 2.10): amounts shown in the chosen system; the recipe keeps what was written.
+  const units = useUnitSetting();
   const [showOriginal, setShowOriginal] = useState(false);
   const localized = localizeRecipe(storedRecipe, reader);
   const recipe = showOriginal ? storedRecipe : localized.recipe;
@@ -311,9 +314,10 @@ export function RecipeDetail({
       </div>
       <Section footer={t("recipe.ingredients.footer")}>
         {(recipe.ingredients ?? []).map((ingredient, index) => {
-          const amount = ingredient.amount != null ? ingredient.amount * scale : null;
+          const shown = displayAmount(ingredient.amount != null ? ingredient.amount * scale : null, ingredient.unit, units);
+          const amount = shown.amount;
           const kcal = ingredient.nutrition?.calories != null ? ingredient.nutrition.calories * scale : null;
-          const amountText = [amount != null ? formatQuantity(amount) : null, ingredient.unit ? unitLabel(ingredient.unit, amount, reader) : null]
+          const amountText = [amount != null ? formatQuantity(amount) : null, shown.unit ? unitLabel(shown.unit, amount, reader) : null]
             .filter(Boolean)
             .join(" ");
           const needsQuantity = ingredient.amount == null || !ingredient.unit;

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Menu, Row, Section, Sheet, TextRow } from "../ui";
 import { LANGUAGE_OPTIONS, useLanguageSetting, type LanguageSetting } from "../lib/language";
 import { useT } from "../lib/i18n";
+import { setUnitSetting, useUnitSetting } from "../lib/unitSystem";
 
 /**
  * You › Language (DESIGN.md 2.9, 4.7): a row like the others, with the choice on the right in
@@ -50,6 +51,57 @@ function LanguageRow({ onChange }: { onChange: (value: LanguageSetting) => void 
           onSelect={(value) => {
             setOpen(false);
             onChange(value === "en" || value === "pt-BR" ? value : null);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </li>
+  );
+}
+
+/** You › Units (DESIGN.md 2.10, 4.7): a picker row like Language, choosing how amounts are shown. */
+function UnitsRow() {
+  const t = useT();
+  const setting = useUnitSetting();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const options = [
+    { value: "", label: t("units.asWritten") },
+    { value: "us", label: t("units.us") },
+    { value: "metric", label: t("units.metric") },
+  ];
+  const current = options.find((option) => option.value === (setting ?? "")) ?? options[0];
+  return (
+    <li className="ui-row-item">
+      <button
+        ref={button}
+        type="button"
+        className="ui-row ui-press has-leading"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="ui-row-leading">
+          <span className="ui-row-tile">
+            <Icon name="ruler" size={20} />
+          </span>
+        </span>
+        <span className="ui-row-text">
+          <span className="ui-row-title">{t("units.title")}</span>
+        </span>
+        <span className="ui-row-trailing you-language-value">
+          {current.label}
+          <Icon name="chevrons-up-down" size={13} />
+        </span>
+      </button>
+      {open && button.current && (
+        <Menu
+          anchor={button.current}
+          label={t("units.title")}
+          items={options.map((option) => ({ value: option.value, label: option.label, checked: option.value === (setting ?? "") }))}
+          onSelect={(value) => {
+            setOpen(false);
+            setUnitSetting(value === "us" || value === "metric" ? value : null);
           }}
           onClose={() => setOpen(false)}
         />
@@ -138,6 +190,7 @@ export function YouScreen({
           <Section>
             <Row icon="share" title={t("share.setup.title")} chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
             <LanguageRow onChange={onLanguageChange} />
+            <UnitsRow />
             <Row icon="lock" title={t("screen.privacy")} chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
           </Section>
         </div>
@@ -175,6 +228,7 @@ export function YouScreen({
         <Row icon="clock" title={t("screen.history")} chevron selected={selected === "history"} onClick={onOpenHistory} />
         <Row icon="share" title={t("share.setup.title")} chevron selected={selected === "shareSetup"} onClick={onOpenShareSetup} />
         <LanguageRow onChange={onLanguageChange} />
+        <UnitsRow />
         <Row icon="lock" title={t("screen.privacy")} chevron selected={selected === "privacy"} onClick={onOpenPrivacy} />
       </Section>
       {user.isSiteAdmin && (

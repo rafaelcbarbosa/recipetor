@@ -185,6 +185,16 @@ Recipetor ships in **English (`en`)** and **Portuguese, Brazil (`pt-BR`)**. More
   - Proper names and dish names that are commonly kept (Moqueca, Shakshuka, Carbonara) may stay as they are; the translator is told to keep them.
 - **People's content** (class names, Cook-Along prompts, notes, child names) is never translated.
 
+### 2.10 Units
+
+**You › Units** (4.7) chooses how ingredient amounts are shown: *As written* (default), *US (cups, oz)* or *International (g, ml)*. It is kept on the device and applies at once, without a reload, on the recipe, in Cook mode and in a class cookbook.
+
+- **US** shows g / kg / mg in oz (lb from 1 lb) and ml / l in tsp (under 1 tbsp), tbsp (under ¼ cup) or cups.
+- **International** shows oz / lb in g (kg from 1 kg) and cups, fl oz, pints, quarts and gallons in ml (l from 1 l). Teaspoons and tablespoons stay, since metric kitchens use them too.
+- Units already in the chosen system, counts (piece, clove…) and unknown units stay as written. Weight never turns into volume or the other way round.
+- Rounded for cooking: oz, tsp and cups to the nearest ¼, tbsp to ½, oz from 10 and g or ml from 10 to whole numbers, from 100 to 5; kg and l to two decimals.
+- Only the display changes: editing, the Amount & Unit sheet and the saved recipe keep what was written.
+
 ### 2.8 Motion
 
 - Push / pop: new screen slides in from the right over 350 ms, `cubic-bezier(.32,.72,0,1)`; the previous screen moves 30% left and dims slightly. Pop reverses it. Edge-swipe from the left 24 px pops (see 5.3).
@@ -476,7 +486,7 @@ Replaces the v2.0 Account sheet.
 - **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
   1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
-  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Language**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `globe`, `lock`. Separators start at 58. **Language** is a picker row (3.9): value on the right in `--label-2` ("Same as phone", or the chosen language) with `chevrons-up-down` 13, opening a menu (3.7) with *Same as phone*, *English*, *Português (Brasil)* (2.9). Signed out, the group under the gate holds **Share to Recipetor**, **Language** and **Privacy**.
+  2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Language**, **Units**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `globe`, `ruler`, `lock`. Separators start at 58. **Language** is a picker row (3.9): value on the right in `--label-2` ("Same as phone", or the chosen language) with `chevrons-up-down` 13, opening a menu (3.7) with *Same as phone*, *English*, *Português (Brasil)* (2.9). **Units** is a picker row built the same way, with *As written*, *US (cups, oz)*, *International (g, ml)* (2.10). Signed out, the group under the gate holds **Share to Recipetor**, **Language**, **Units** and **Privacy**.
   3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`.
   4. **Sign out** (`--red`, no icon).
   5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).

@@ -4,6 +4,8 @@ import { formatQuantity } from "../lib/recipe";
 import { Button, Icon, ProgressBar, Row, Section, Sheet, ToolbarButton, useModal } from "../ui";
 import { useT, type MessageKey } from "../lib/i18n";
 import { unitLabel } from "../lib/tags";
+import { displayAmount } from "../units";
+import { useUnitSetting } from "../lib/unitSystem";
 
 type Visibility = "private" | "class" | "public";
 
@@ -162,6 +164,7 @@ export function CookModeOverlay({
   onClose: () => void;
 }) {
   const t = useT();
+  const units = useUnitSetting();
   const ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
@@ -236,8 +239,9 @@ export function CookModeOverlay({
           <Section footer={servings ? t("cook.ingredients.footerServings", { count: servings }) : t("cook.ingredients.footer")}>
             {ingredients.map((item, index) => {
               const on = checked.has(index);
-              const amount = item.amount != null ? formatQuantity(item.amount * scale) : "";
-              const unit = item.unit ? unitLabel(item.unit, item.amount != null ? item.amount * scale : null, t.language) : "";
+              const shown = displayAmount(item.amount != null ? item.amount * scale : null, item.unit, units);
+              const amount = shown.amount != null ? formatQuantity(shown.amount) : "";
+              const unit = shown.unit ? unitLabel(shown.unit, shown.amount, t.language) : "";
               return (
                 <Row
                   key={index}

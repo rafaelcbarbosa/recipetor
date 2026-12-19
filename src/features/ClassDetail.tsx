@@ -13,6 +13,8 @@ import { compressPhoto } from "../lib/photo";
 import { formatDate, useT, type Translate } from "../lib/i18n";
 import { formatQuantity } from "../lib/recipe";
 import { allergenLabel, unitLabel } from "../lib/tags";
+import { displayAmount } from "../units";
+import { useUnitSetting } from "../lib/unitSystem";
 import {
   Button,
   ButtonStack,
@@ -883,6 +885,7 @@ function PresentationMode({
 
 function CookbookView({ classId, token, onClose }: { classId: string; token: string | null; onClose: () => void }) {
   const t = useT();
+  const units = useUnitSetting();
   const [data, setData] = useState<{
     class: ClassSummary;
     exportedAt: string;
@@ -946,13 +949,16 @@ function CookbookView({ classId, token, onClose }: { classId: string; token: str
                   <div>
                     <h3>{t("recipe.ingredients")}</h3>
                     <ul>
-                      {recipe.ingredients.map((item, index) => (
-                        <li key={index}>
-                          {[item.amount != null ? formatQuantity(item.amount) : null, item.unit ? unitLabel(item.unit, item.amount, t.language) : null, item.name]
-                            .filter(Boolean)
-                            .join(" ")}
-                        </li>
-                      ))}
+                      {recipe.ingredients.map((item, index) => {
+                        const shown = displayAmount(item.amount, item.unit, units);
+                        return (
+                          <li key={index}>
+                            {[shown.amount != null ? formatQuantity(shown.amount) : null, shown.unit ? unitLabel(shown.unit, shown.amount, t.language) : null, item.name]
+                              .filter(Boolean)
+                              .join(" ")}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                   <div>
