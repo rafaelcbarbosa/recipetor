@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipetor – Tablet and desktop · exported Portuguese (Brazil) screens + Language setting</title>
+<style>
+
+body{margin:0;background:#000}
+a{color:var(--tint-text)}a:hover{color:var(--tint-text)}
+.app{--bg:#000000;--surface:#1C1C1E;--surface-2:#2C2C2E;--label:#FFFFFF;--label-2:#AEAEB2;--label-3:rgba(235,235,245,.30);--separator:rgba(84,84,88,.65);--fill:rgba(118,118,128,.24);--tint:#FF9F0A;--tint-text:#FF9F0A;--on-tint:#000000;--tint-soft:rgba(255,159,10,.20);--green:#30D158;--red:#FF453A;--indigo:#5E5CE6;--glass-bg:rgba(30,30,32,.62);--glass-edge:inset 0 0 0 .5px rgba(255,255,255,.12);position:relative;background:var(--bg);color:var(--label);font-family:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.app.light{--bg:#F2F2F7;--surface:#FFFFFF;--surface-2:#F2F2F7;--label:#000000;--label-2:#6C6C70;--label-3:rgba(60,60,67,.30);--separator:rgba(60,60,67,.29);--fill:rgba(118,118,128,.12);--tint:#FF9500;--tint-text:#C93400;--on-tint:#FFFFFF;--tint-soft:rgba(255,149,0,.15);--green:#248A3D;--red:#D70015;--indigo:#5856D6;--glass-bg:rgba(255,255,255,.72);--glass-edge:inset 0 0 0 .5px rgba(255,255,255,.6),inset 0 1px 0 rgba(255,255,255,.5)}
+.app input::placeholder{color:var(--label-2)}
+.glass{background:var(--glass-bg);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--glass-edge),0 8px 24px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.08)}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}
+.lk,.lk:hover{text-decoration:none;color:inherit}
+.lt{margin:0;font-size:34px;line-height:41px;font-weight:700;letter-spacing:.37px}
+.t1{margin:0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:.36px}
+.t3{margin:0;font-size:20px;line-height:25px;font-weight:600;letter-spacing:.38px}
+.hl{font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.43px}
+.bd{font-size:17px;line-height:22px;font-weight:400;letter-spacing:-.43px}
+.co{font-size:16px;line-height:1.45;letter-spacing:-.31px}
+.sh{font-size:15px;line-height:20px;letter-spacing:-.23px}
+.fn{font-size:13px;line-height:18px;letter-spacing:-.08px}
+.l2{color:var(--label-2)}
+.num{font-family:ui-rounded,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nav{position:relative;display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:22px;font-size:17px;line-height:22px;font-weight:500;letter-spacing:-.43px;text-decoration:none;color:var(--label)}
+.nav:hover{color:var(--label);background:var(--fill)}
+.nav.on,.nav.on:hover{background:var(--fill);color:var(--tint)}
+.nav.on .ic{fill:var(--tint)}
+.addic{width:32px;height:28px;border-radius:14px;background:var(--tint-text);color:var(--on-tint);display:flex;align-items:center;justify-content:center;flex:none;margin-left:-4px}
+.addic .ic{width:20px;height:20px;stroke-width:2.2}
+.badge{min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#FFFFFF;font-size:11px;line-height:18px;font-weight:600;text-align:center;margin-left:auto}
+.group{background:var(--surface);border-radius:24px;overflow:hidden}
+.sech{margin:0;padding:0 16px 8px;font-size:13px;line-height:18px;letter-spacing:-.08px;font-weight:400;text-transform:uppercase;color:var(--label-2)}
+.row{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:12px 16px;box-sizing:border-box}
+.row + .row::before{content:"";position:absolute;top:0;left:var(--sep,16px);right:0;height:.5px;background:var(--separator)}
+.rrow{--sep:88px;padding:10px 4px 10px 16px}
+.rrow.on{background:var(--tint-soft)}
+.thumb{width:60px;height:60px;border-radius:12px;background:var(--surface-2);color:var(--label-3);display:flex;align-items:center;justify-content:center;flex:none}
+.tb{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--label)}
+.chip{height:44px;display:inline-flex;align-items:center;flex:none}
+.chip > span{height:32px;padding:0 12px;border-radius:16px;background:var(--fill);color:var(--label);display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:18px;font-weight:500;white-space:nowrap}
+.chip .ic{width:13px;height:13px}
+.tag{height:28px;padding:0 10px;border-radius:14px;background:var(--fill);color:var(--label);display:inline-flex;align-items:center;font-size:13px;line-height:18px;font-weight:500}
+.stepn{width:28px;height:28px;border-radius:14px;background:var(--tint-soft);color:var(--tint-text);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.tb2{width:48px;height:54px;border-radius:24px;display:flex;align-items:center;justify-content:center;color:var(--label)}
+
+</style>
+</head>
+<body>
+<div class="app " style="width: 100%; min-height: 800px; display: flex; flex-wrap: wrap">
+<span title="Build commit" style="position: absolute; right: 16px; top: 8px; z-index: 5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 13px; font-weight: 500; color: var(--label-2)">3f9c2e1</span>
+<aside style="flex: 0 0 248px; box-sizing: border-box; padding: 24px 12px; border-right: 0.5px solid var(--separator); display: flex; flex-direction: column; gap: 4px; min-height: 800px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 20px">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: #FF9500; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 20px; height: 20px"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span>
+<span class="hl" style="font-size: 20px; letter-spacing: .38px">Recipetor</span>
+</div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 4px">
+<a class="nav on" href="#" aria-current="page"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg>Library</a>
+<a class="nav" href="#"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"></path></svg>Discover</a>
+<a class="nav" href="#" aria-label="Add recipe"><span class="addic"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>Add</a>
+<a class="nav" href="#"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Classes<span class="badge" aria-label="3 requests">3</span></a>
+<a class="nav" href="#"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="10" r="3"></circle><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path></svg>You<span class="badge" aria-label="2 notifications">2</span></a>
+</nav>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap">
+<section aria-label="Recipes" style="flex: 1 1 360px; max-width: 440px; box-sizing: border-box; padding: 24px 16px 32px; border-right: 0.5px solid var(--separator)">
+<h1 class="lt" style="padding: 0 4px">Library</h1>
+<div style="position: relative; height: 44px; margin-top: 8px">
+<label for="wq" style="position: absolute; left: -9999px">Search recipes</label>
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="position: absolute; left: 14px; top: 13.5px; width: 17px; height: 17px; color: var(--label-2)"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input id="wq" type="search" placeholder="Search recipes or ingredients" style="width: 100%; height: 44px; box-sizing: border-box; border: 0; border-radius: 22px; background: var(--fill); padding: 0 16px 0 40px; font: inherit; font-size: 17px; letter-spacing: -0.43px; color: var(--label)">
+</div>
+<div style="display: flex; flex-wrap: wrap; column-gap: 8px; padding-top: 4px">
+<button class="btn chip" aria-pressed="false"><span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>Favorites</span></button>
+<button class="btn chip"><span>Meal<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="btn chip"><span>Cuisine<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="btn chip"><span>Diet<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="btn chip"><span>Allergens<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+</div>
+<a class="lk group row" href="#" style="margin-top: 12px">
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 20px; height: 20px; color: var(--label-2); stroke-width: 2.2"><path d="M12 3v4"></path><path d="M18.36 5.64l-2.83 2.83" opacity=".88"></path><path d="M21 12h-4" opacity=".76"></path><path d="M18.36 18.36l-2.83-2.83" opacity=".64"></path><path d="M12 21v-4" opacity=".52"></path><path d="M5.64 18.36l2.83-2.83" opacity=".4"></path><path d="M3 12h4" opacity=".3"></path><path d="M5.64 5.64l2.83 2.83" opacity=".22"></path></svg>
+<span role="status" style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span class="hl">Extracting 1 recipe · 2 waiting</span><span class="sh l2">Yours is next</span></span>
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 14px; height: 14px; color: var(--label-3)"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+<h2 class="sech" style="margin-top: 24px">24 recipes</h2>
+<div class="group">
+
+<div class="row rrow on"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Perfect Carbonara</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Italian · Lunch · 25 min</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.6</b><span class="l2">(128)</span></span></span></a><button class="btn tb" aria-label="Remove from favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--tint); fill: var(--tint)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+<div class="row rrow"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Honey garlic chicken</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Asian-inspired · Lunch · 30 min</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.3</b><span class="l2">(41)</span></span></span></a><button class="btn tb" aria-label="Add to favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--label-3)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+<div class="row rrow"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Homemade Bounty Bars</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Snack · 20 min</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.8</b><span class="l2">(77)</span></span></span></a><button class="btn tb" aria-label="Remove from favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--tint); fill: var(--tint)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+<div class="row rrow"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Creamy High-Protein Cauliflower Soup</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Lunch · 35 min</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.5</b><span class="l2">(23)</span></span></span></a><button class="btn tb" aria-label="Remove from favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--tint); fill: var(--tint)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+<div class="row rrow"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Pull-Apart Chuck Roast with Cauliflower Feta Mash</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">American · Dinner · 4 h</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.7</b><span class="l2">(56)</span></span></span></a><button class="btn tb" aria-label="Add to favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--label-3)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+<div class="row rrow"><a class="lk" href="#" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px"><span class="thumb"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path></svg></span><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="hl clamp">Homemade Bakery-Style Bread</span><span class="sh l2" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Brazilian · Breakfast · 3 h</span><span class="fn" style="display: flex; align-items: center; gap: 4px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: var(--tint)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><b style="font-weight: 600">4.9</b><span class="l2">(12)</span></span></span></a><button class="btn tb" aria-label="Add to favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: var(--label-3)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+
+</div>
+</section>
+<article style="position: relative; flex: 999 1 440px; min-width: 0; box-sizing: border-box; padding: 24px 32px 120px">
+<div style="max-width: 760px; margin: 0 auto; display: flex; flex-direction: column">
+<div aria-hidden="true" style="height: 260px; border-radius: 24px; background: var(--surface-2); color: var(--label-3); display: flex; align-items: center; justify-content: center"><svg class="ic" viewBox="0 0 24 24" style="width: 48px; height: 48px"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"></path><path d="M7 21h10"></path><path d="M19.5 12 22 6"></path><path d="M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62"></path><path d="M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62"></path><path d="M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"></path></svg></div>
+<h2 class="t1" style="margin-top: 20px">Perfect Carbonara</h2>
+<p class="sh l2" style="margin: 4px 0 0">25 min · 4 servings · ★ 4.6 (128)</p>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+<a class="lk group row" href="#" style="flex: 1 1 280px"><span style="width: 30px; height: 30px; border-radius: 7px; background: var(--tint-soft); color: var(--tint); display: flex; align-items: center; justify-content: center; flex: none"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 20px; height: 20px"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span class="hl">Watch the original videos</span><span class="sh l2">Added by Coxinha</span></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width: 14px; height: 14px; color: var(--label-3)"><path d="m9 18 6-6-6-6"></path></svg></a>
+<div class="group row" style="flex: 1 1 280px; padding: 11px 4px 11px 16px"><span class="bd" style="flex: 1">Your rating</span><span style="display: flex; color: var(--tint)">
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--tint); margin: 0 4px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--tint); margin: 0 4px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--tint); margin: 0 4px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--tint); margin: 0 4px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: none; stroke: var(--tint); stroke-width: 1.75; stroke-linejoin: round; margin: 0 4px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px"><span class="tag" style="background: var(--tint-soft); color: var(--tint-text)">Lunch</span><span class="tag">Italian</span><span class="tag">Pasta</span><span class="tag" style="background: transparent; box-shadow: inset 0 0 0 1px var(--label-3)">+ Tag</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px; margin-top: 32px">
+<section style="flex: 1 1 280px; min-width: 0">
+<div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px"><h3 class="t3">Ingredients</h3><span class="sh l2">4 servings</span></div>
+<div class="group">
+<div class="row"><span class="bd" style="width: 72px; flex: none; font-weight: 600">400 g</span><span class="bd" style="flex: 1">Spaghetti</span><span class="sh l2 num">1,420 kcal</span></div>
+<div class="row"><span class="bd" style="width: 72px; flex: none; font-weight: 600">150 g</span><span class="bd" style="flex: 1">Guanciale</span><span class="sh l2 num">990 kcal</span></div>
+<div class="row"><span class="bd" style="width: 72px; flex: none; font-weight: 600">4</span><span class="bd" style="flex: 1">Egg yolks</span><span class="sh l2 num">220 kcal</span></div>
+<div class="row"><span class="bd" style="width: 72px; flex: none; font-weight: 600">60 g</span><span class="bd" style="flex: 1">Pecorino Romano</span><span class="sh l2 num">230 kcal</span></div>
+<div class="row"><span class="bd" style="width: 72px; flex: none; font-weight: 600">2 tsp</span><span class="bd" style="flex: 1">Black pepper</span><span class="sh l2 num">10 kcal</span></div>
+</div>
+</section>
+<section style="flex: 1 1 300px; min-width: 0">
+<h3 class="t3" style="padding-bottom: 12px">Steps</h3>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px">
+<li style="display: flex; gap: 12px"><span class="stepn num">1</span><span class="co">Cook the spaghetti in salted water until al dente.</span></li>
+<li style="display: flex; gap: 12px"><span class="stepn num">2</span><span class="co">Crisp the guanciale, then take the pan off the heat.</span></li>
+<li style="display: flex; gap: 12px"><span class="stepn num">3</span><span class="co">Whisk the yolks, pecorino and pepper into a paste.</span></li>
+<li style="display: flex; gap: 12px"><span class="stepn num">4</span><span class="co">Toss everything with a splash of pasta water until glossy.</span></li>
+</ol>
+</section>
+</div>
+</div>
+<nav aria-label="Recipe actions" class="glass" style="position: absolute; right: 32px; bottom: 24px; height: 62px; box-sizing: border-box; border-radius: 31px; padding: 0 4px; display: flex; align-items: center; gap: 4px">
+<button class="btn tb2" aria-label="Remove from favorites"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="fill: var(--tint); color: var(--tint)"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button>
+<button class="btn tb2" aria-label="Share recipe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="m16 6-4-4-4 4"></path><path d="M12 2v13"></path></svg></button>
+<button class="btn tb2" aria-label="More actions"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</nav>
+</article>
+</main>
+</div>
+<script>
+// ?theme=light shows the light version
+if (new URLSearchParams(location.search).get('theme') === 'light') document.querySelectorAll('.app').forEach(e => e.classList.add('light'));
+</script>
+</body>
+</html>
