@@ -11,6 +11,7 @@
   --fs-footnote: 0.8125rem; --lh-footnote: 1.125rem; --ls-footnote: -0.08px; /* Footnote 13/18 400 */
   --fs-caption1: 0.75rem;  --lh-caption1: 1rem;     --ls-caption1: 0;       /* Caption 1 12/16 400 */
   --fs-caption2: 0.6875rem; --lh-caption2: 0.8125rem; --ls-caption2: 0.07px; /* Caption 2 11/13 500 */
+  --fs-tile-large: 1.875rem; /* Profile tile initial 30 600 (4.7.1) */
   --fs-tab: 0.625rem;      --lh-tab: 0.75rem;       --ls-tab: 0.07px;       /* Tab-bar label 10/12 500 (3.1) */
 }
 

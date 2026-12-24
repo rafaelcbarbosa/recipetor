@@ -69,7 +69,7 @@ function request(baseUrl, path, { method = "GET", body, token } = {}) {
 async function createVerifiedUser(baseUrl, email) {
   const register = await request(baseUrl, "/api/auth/register", {
     method: "POST",
-    body: { email, password: "secret1" },
+    body: { email, password: "secret12" },
   });
   assert.equal(register.status, 200);
 
@@ -81,7 +81,7 @@ async function createVerifiedUser(baseUrl, email) {
 
   const login = await request(baseUrl, "/api/auth/login", {
     method: "POST",
-    body: { email, password: "secret1" },
+    body: { email, password: "secret12" },
   });
   assert.equal(login.status, 200);
   return login.json();
@@ -125,7 +125,7 @@ test("registers, requires email verification, then logs in", async () => {
   try {
     const register = await request(baseUrl, "/api/auth/register", {
       method: "POST",
-      body: { email: "cook@example.com", password: "secret1" },
+      body: { email: "cook@example.com", password: "secret12" },
     });
     assert.equal(register.status, 200);
     const registered = await register.json();
@@ -133,7 +133,7 @@ test("registers, requires email verification, then logs in", async () => {
 
     const blockedLogin = await request(baseUrl, "/api/auth/login", {
       method: "POST",
-      body: { email: "cook@example.com", password: "secret1" },
+      body: { email: "cook@example.com", password: "secret12" },
     });
     assert.equal(blockedLogin.status, 401);
     assert.equal((await blockedLogin.json()).requiresVerification, true);
@@ -146,7 +146,7 @@ test("registers, requires email verification, then logs in", async () => {
 
     const login = await request(baseUrl, "/api/auth/login", {
       method: "POST",
-      body: { email: "cook@example.com", password: "secret1" },
+      body: { email: "cook@example.com", password: "secret12" },
     });
     assert.equal(login.status, 200);
     const { token, user } = await login.json();
@@ -2149,6 +2149,91 @@ test("recipe owners can save custom tags; others cannot", async () => {
   }
 });
 
+test("new passwords need 8 characters; older, shorter ones still sign in (DESIGN.md 4.7.1)", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  const post = (path, body) => request(baseUrl, `/api/auth/${path}`, { method: "POST", body });
+  try {
+    const short = await post("register", { email: "new@example.com", password: "seven77" });
+    assert.equal(short.status, 400);
+    assert.equal((await short.json()).field, "password");
+
+    store.createUser("old@example.com", "secret");
+    store.verifyEmailCode("old@example.com", "123456");
+    assert.equal((await post("login", { email: "old@example.com", password: "secret" })).status, 200);
+
+    await post("forgot-password", { email: "old@example.com" });
+    assert.equal((await post("reset-password", { email: "old@example.com", code: "123456", newPassword: "seven77" })).status, 400);
+    assert.equal((await post("reset-password", { email: "old@example.com", code: "123456", newPassword: "eight888" })).status, 200);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("Profile changes the password only with the current one, and saves nothing on an error", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const { token } = await createVerifiedUser(baseUrl, "cook@example.com");
+    const save = (body) => request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body });
+    const login = (password) => request(baseUrl, "/api/auth/login", { method: "POST", body: { email: "cook@example.com", password } });
+
+    const wrong = await save({ displayName: "Ana", currentPassword: "nope", newPassword: "another-one" });
+    assert.equal(wrong.status, 403);
+    assert.equal((await wrong.json()).field, "currentPassword");
+    assert.equal(store.getUserByEmail("cook@example.com").displayName, null);
+    assert.equal((await save({ newPassword: "another-one" })).status, 403);
+    assert.equal((await save({ currentPassword: "secret12", newPassword: "short" })).status, 400);
+
+    assert.equal((await save({ displayName: "Ana", currentPassword: "secret12", newPassword: "another-one" })).status, 200);
+    assert.equal((await login("secret12")).status, 401);
+    assert.equal((await login("another-one")).status, 200);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("a new email replaces the old one only once its code is entered", async () => {
+  const { store, cleanup } = createTestStore();
+  const { server, baseUrl } = await startServer(store);
+  try {
+    const { token } = await createVerifiedUser(baseUrl, "before@example.com");
+    await createVerifiedUser(baseUrl, "taken@example.com");
+    const save = (email) => request(baseUrl, "/api/auth/profile", { method: "PATCH", token, body: { email } });
+    const confirm = (code) => request(baseUrl, "/api/auth/confirm-email-change", { method: "POST", token, body: { code } });
+    const login = (email) => request(baseUrl, "/api/auth/login", { method: "POST", body: { email, password: "secret12" } });
+
+    assert.equal((await confirm("123456")).status, 400);
+    assert.equal((await save("taken@example.com")).status, 409);
+    assert.equal((await (await save("before@example.com")).json()).pendingEmail, undefined);
+
+    const saved = await (await save("After@example.com")).json();
+    assert.equal(saved.pendingEmail, "after@example.com");
+    assert.equal(saved.user.email, "before@example.com");
+    assert.equal((await login("before@example.com")).status, 200);
+    assert.equal((await login("after@example.com")).status, 401);
+
+    // Five wrong tries use the code up; a new one starts over.
+    for (let i = 0; i < 5; i += 1) assert.equal((await confirm("000000")).status, 400);
+    assert.equal((await confirm("123456")).status, 400);
+    assert.equal((await request(baseUrl, "/api/auth/resend-email-change", { method: "POST", token })).status, 200);
+
+    const confirmed = await confirm("123456");
+    assert.equal(confirmed.status, 200);
+    const renewed = await confirmed.json();
+    assert.equal(renewed.user.email, "after@example.com");
+    assert.equal((await request(baseUrl, "/api/auth/me", { token: renewed.token })).status, 200);
+    assert.equal((await login("before@example.com")).status, 401);
+    assert.equal((await login("after@example.com")).status, 200);
+    assert.equal((await confirm("123456")).status, 400);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
 test("deleting an account needs the account password", async () => {
   const { store, cleanup } = createTestStore();
   const { server, baseUrl } = await startServer(store);
@@ -2159,7 +2244,7 @@ test("deleting an account needs the account password", async () => {
     assert.equal((await remove(undefined)).status, 403);
     assert.equal((await remove({ password: "wrong-one" })).status, 403);
     assert.equal((await request(baseUrl, "/api/auth/me", { token: account.token })).status, 200);
-    assert.equal((await remove({ password: "secret1" })).status, 200);
+    assert.equal((await remove({ password: "secret12" })).status, 200);
     assert.notEqual((await request(baseUrl, "/api/auth/me", { token: account.token })).status, 200);
   } finally {
     await stopServer(server);

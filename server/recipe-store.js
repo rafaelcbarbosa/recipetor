@@ -110,15 +110,18 @@ function sendCodeEmail(emailSender, to, subject, html, code, label) {
     });
 }
 
-/** A code email in the person's language (DESIGN.md 2.9): "verify" or "reset", first send or resend. */
+/** People get this many wrong tries at an email-change code before they need a new one. */
+const EMAIL_CHANGE_ATTEMPTS = 5;
+
+/** A code email in the person's language (DESIGN.md 2.9): "verify", "change" (new address) or "reset", first send or resend. */
 function codeEmail(language, kind, code, resend = false) {
-  const subjectKey = kind === "verify" ? (resend ? "email.verify.resendSubject" : "email.verify.subject") : resend ? "email.reset.resendSubject" : "email.reset.subject";
-  const introKey = kind === "verify" ? "email.verify.intro" : resend ? "email.reset.resendIntro" : "email.reset.intro";
+  const subjectKey = kind !== "reset" ? (resend ? "email.verify.resendSubject" : "email.verify.subject") : resend ? "email.reset.resendSubject" : "email.reset.subject";
+  const introKey = kind === "change" ? "email.change.intro" : kind === "verify" ? "email.verify.intro" : resend ? "email.reset.resendIntro" : "email.reset.intro";
   return {
     subject: text(language, subjectKey),
     html: `
     <div lang="${language}" style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h2 style="color: #333;">${html(language, kind === "verify" ? "email.verify.title" : "email.reset.title")}</h2>
+      <h2 style="color: #333;">${html(language, kind !== "reset" ? "email.verify.title" : "email.reset.title")}</h2>
       <p>${html(language, introKey)}</p>
       <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
         <span style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #333;">${code}</span>
@@ -755,6 +758,19 @@ export function createRecipeStore(
     CREATE INDEX IF NOT EXISTS verification_codes_email_idx ON verification_codes(email);
   `);
 
+  // A new address waiting for its code (You › Profile, DESIGN.md 4.7.1): one per person. The account
+  // keeps its old email until the code is entered.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS email_changes (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      code TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
   // Password reset codes table
   db.exec(`
     CREATE TABLE IF NOT EXISTS password_reset_codes (
@@ -920,6 +936,54 @@ export function createRecipeStore(
     const row = userById.get(userId);
     if (!row || typeof password !== "string" || !password) return false;
     return verifyPassword(password, row.salt, row.password_hash);
+  }
+
+  function updateUserPassword(userId, newPassword) {
+    const salt = generateSalt();
+    db.prepare("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?").run(hashPassword(newPassword, salt), salt, userId);
+  }
+
+  /** Keeps a new address as pending and sends it a code; the old one stays in use (DESIGN.md 4.7.1). */
+  function requestEmailChange(userId, email, language = null, resend = false) {
+    const user = userById.get(userId);
+    if (!user) return { success: false, message: "User not found" };
+    if (userByEmail.get(email)) return { success: false, message: "Email already registered." };
+    const code = generateCode();
+    const now = new Date();
+    db.prepare(`
+      INSERT INTO email_changes (user_id, email, code, attempts, expires_at, created_at) VALUES (?, ?, ?, 0, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, code = excluded.code, attempts = 0,
+        expires_at = excluded.expires_at, created_at = excluded.created_at
+    `).run(userId, email, code, new Date(now.getTime() + 15 * 60 * 1000).toISOString(), now.toISOString());
+    const message = codeEmail(userLanguage({ language: user.language, app_language: language ?? user.app_language }), "change", code, resend);
+    sendCodeEmail(emailSender, email, message.subject, message.html, code, "Email change code");
+    return { success: true, message: "Verification code sent" };
+  }
+
+  function resendEmailChange(userId, language = null) {
+    const pending = db.prepare("SELECT email FROM email_changes WHERE user_id = ?").get(userId);
+    if (!pending) return { success: false, message: "No email change is waiting for a code." };
+    return requestEmailChange(userId, pending.email, language, true);
+  }
+
+  /** The code sent to the new address: it replaces the old one. */
+  function confirmEmailChange(userId, code) {
+    const user = userById.get(userId);
+    const pending = db.prepare("SELECT * FROM email_changes WHERE user_id = ?").get(userId);
+    if (!user || !pending) return { success: false, message: "No email change is waiting for a code." };
+    if (pending.expires_at < new Date().toISOString()) return { success: false, message: "Verification code has expired" };
+    if (pending.attempts >= EMAIL_CHANGE_ATTEMPTS) return { success: false, message: "Too many attempts. Send a new code." };
+    if (pending.code !== code) {
+      db.prepare("UPDATE email_changes SET attempts = attempts + 1 WHERE user_id = ?").run(userId);
+      return { success: false, message: "Invalid or expired verification code" };
+    }
+    // Someone may have registered the address since the code was sent.
+    if (userByEmail.get(pending.email)) return { success: false, message: "Email already registered." };
+    db.prepare("UPDATE users SET email = ?, email_verified = 1 WHERE id = ?").run(pending.email, userId);
+    db.prepare("DELETE FROM email_changes WHERE user_id = ?").run(userId);
+    // Codes sent to the old address no longer belong to this account.
+    db.prepare("DELETE FROM password_reset_codes WHERE email = ?").run(user.email);
+    return { success: true, user: getUserById(userId) };
   }
 
   function deleteUser(userId) {
@@ -2762,6 +2826,10 @@ export function createRecipeStore(
     verifyUser,
     deleteUser,
     checkUserPassword,
+    updateUserPassword,
+    requestEmailChange,
+    resendEmailChange,
+    confirmEmailChange,
     verifyEmailCode,
     resendVerificationCode,
     // Password reset

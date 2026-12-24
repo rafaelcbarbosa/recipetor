@@ -17,12 +17,14 @@ export function JoinScreen({
   code,
   token,
   onNeedAuth,
+  onCreateAccount,
   onOpenClass,
   onBack,
 }: {
   code: string;
   token: string | null;
   onNeedAuth: () => void;
+  onCreateAccount: () => void;
   onOpenClass: (classId: string) => void;
   onBack: () => void;
 }) {
@@ -174,7 +176,7 @@ export function JoinScreen({
               <Button block onClick={onNeedAuth}>
                 {t("join.signIn")}
               </Button>
-              <Button kind="tinted" block onClick={onNeedAuth}>
+              <Button kind="tinted" block onClick={onCreateAccount}>
                 {t("account.createAccount")}
               </Button>
             </ButtonStack>

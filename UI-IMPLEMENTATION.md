@@ -175,6 +175,25 @@ DESIGN.md now applies to every page, not only the app (see CLAUDE.md, "Every pag
 - Both are Vite pages loading `src/pages/page.ts` (tokens, type, base, shell and component CSS). The base element styles moved from `src/App.css` to `src/styles/base.css` so the pages share them.
 - **Missing public recipe** (`/r/:id`): the server returns the app shell with a 404, so the app's own "This recipe isn't available" screen shows. The plain fallback (no build present) uses the 2.1 colors and no emoji.
 
+## Account pages (DESIGN.md 4.7.1, 2026-12-24) — built
+
+Mockups: `DESIGN/2026-12-24_1247/` (`SignIn`, `CreateAccount`, `ConfirmEmail`, `ForgotPassword`, `NewPassword`, `Profile`, `You`; `Safari…` and `Pt…` versions; `Flows.html` is the map). Built in this order:
+
+1. **Pages instead of the sheet:** move the sign in, create account, verify, forgot and reset views of `src/features/AccountSheet.tsx` to flat You-level screens with routes, following Classes › Join (`ClassFormScreens.tsx`). Point the gates on You, Add, Classes and Join at them, and keep the return to Add with the kept link. The password step for Delete account stays a sheet.
+2. **8-character passwords:** the checks in `AccountSheet.tsx`, register and reset in `server/index.js` (and the store, if it checks too), and the "6 characters" strings in `en.json` and `pt-BR.json`. Sign in must keep accepting older, shorter passwords.
+3. **Profile page:** replaces the name sheet on You. First name works with today's `PATCH /api/auth/profile`; Delete account moves here from You.
+4. **New server work for Profile:** change password (checking the current one), and change email: keep the new address as pending, send it a code, and replace the old one only when the code is entered. No profile photo for now.
+5. Update `appflow.html` in the same commit (screens, sheets and sign-in gates change), and check the pages in both languages, light and dark.
+
+Units on You (4.7) was already built.
+
+How it was built (`src/features/AccountScreens.tsx`, `DeleteAccountSheet.tsx`; routes `/you/sign-in`, `/you/create-account`, `/you/confirm-email`, `/you/forgot-password`, `/you/new-password`, `/you/profile`):
+- **After signing in:** You, or Add with the kept link. Not in DESIGN.md: sign-in started from a class invite or a shared recipe link returns there, since the link would be lost otherwise.
+- **An open recipe form** stays open, out of sight, while an account page shows, so nothing typed is lost.
+- **Waiting for a code** survives a page reload (session storage). An account page opened by someone it isn't for sends them to the right one.
+- **Changing the email:** `PATCH /api/auth/profile` answers with `pendingEmail`; `POST /api/auth/confirm-email-change` and `/resend-email-change` finish it (table `email_changes`). A code lasts 15 minutes and 5 wrong tries.
+- **Breadcrumb titles** that don't fit on one line (You › Forgot password on narrow phones) shrink just enough to fit.
+
 ## Not designed yet (do not build until I send the design)
 
 iPad, desktop, foldable and landscape layouts; the new app icon; widgets and shortcuts. Open decisions are in DESIGN.md section 9 (accent color is proposed as orange; build with it unless I say otherwise).

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backTitle, currentPath, isFlatPage, openFromRootNav, openInHomeTabNav, parseRoute, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
+import { ACCOUNT_PATHS, accountRedirect, leaveAccountNav, backTitle, currentPath, isFlatPage, openFromRootNav, openInHomeTabNav, parseRoute, depth, initialNav, navigateNav, popNav, selectTabNav } from "./navStack.ts";
 
 test("cold links land in the right place", () => {
   assert.equal(initialNav("/").tab, "library");
@@ -82,6 +82,43 @@ test("Classes › Join and Classes › Create are flat screens in the Classes ta
   assert.deepEqual(cold.stacks.classes, ["/classes", "/classes/new"]);
   // The Classes tab returns to the list.
   assert.deepEqual(selectTabNav(cold, "classes")?.stacks.classes, ["/classes"]);
+});
+
+test("the account pages are flat screens in the You tab (DESIGN.md 4.7.1)", () => {
+  for (const [name, path] of Object.entries(ACCOUNT_PATHS)) {
+    assert.deepEqual(parseRoute(path), { name });
+    assert.equal(isFlatPage(path), true);
+    const cold = initialNav(path);
+    assert.equal(cold.tab, "you");
+    assert.deepEqual(cold.stacks.you, ["/you", path]);
+  }
+  // Same level: one page takes the other's place, so back always returns to You.
+  const s = openInHomeTabNav(openInHomeTabNav(initialNav("/classes/c1"), "/you/sign-in"), "/you/forgot-password");
+  assert.deepEqual(s.stacks.you, ["/you", "/you/forgot-password"]);
+  assert.deepEqual(s.stacks.classes, ["/classes", "/classes/c1"]);
+});
+
+test("signing in leaves the account pages for You, Add, or the invite it started from", () => {
+  const signIn = openInHomeTabNav(initialNav("/join/CODE"), "/you/sign-in");
+  assert.equal(currentPath(leaveAccountNav(signIn)), "/you");
+  assert.equal(currentPath(leaveAccountNav(signIn, "/add")), "/add");
+  const back = leaveAccountNav(signIn, "/join/CODE", "library");
+  assert.equal(back.outside, "/join/CODE");
+  assert.equal(back.tab, "library");
+  assert.deepEqual(back.stacks.you, ["/you"]);
+});
+
+test("account pages send people they aren't for elsewhere", () => {
+  assert.equal(accountRedirect("signIn", false, null), null);
+  assert.equal(accountRedirect("signIn", true, null), "/you");
+  assert.equal(accountRedirect("profile", false, null), "/you");
+  assert.equal(accountRedirect("profile", true, null), null);
+  assert.equal(accountRedirect("confirmEmail", false, null), "/you/sign-in");
+  assert.equal(accountRedirect("confirmEmail", false, "verify"), null);
+  assert.equal(accountRedirect("confirmEmail", true, "change"), null);
+  assert.equal(accountRedirect("confirmEmail", true, null), "/you/profile");
+  assert.equal(accountRedirect("newPassword", false, null), "/you/forgot-password");
+  assert.equal(accountRedirect("newPassword", false, "reset"), null);
 });
 
 test("a shared recipe opened inside a tab is pushed, not outside", () => {

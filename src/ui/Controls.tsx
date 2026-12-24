@@ -480,7 +480,7 @@ export function FieldBox({
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  type?: "text" | "url";
+  type?: "text" | "url" | "email" | "password";
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   autoComplete?: string;
   autoCapitalize?: string;

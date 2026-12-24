@@ -1,6 +1,6 @@
 # Recipetor Design Spec
 
-**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-11).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
+**Version 2.2 (approved for implementation, 2026-12-03; updated 2026-12-24).** Version 2 (2026-11-29) replaced the previous design completely: new colors, type, components and navigation. Only the name **Recipetor** is kept. Behaviour and data rules (sections 6–8) carry over from v1.
 
 **Changes in 2.2** (everything else is unchanged from 2.0):
 
@@ -20,8 +20,9 @@
 - **Discover** is drawn in the canvas (4.9). **"Start cooking" is removed** from Recipe detail, so Cook mode is on hold (4.2, 4.3).
 - **Home Screen app:** tablets turn sideways, launch screens for iPad, long-press shortcuts and install screenshots (5.1); a **New version ready** banner (3.11, 5.5); **push notifications** with the unread count on the app icon (4.12, 5.6).
 - **Telemetry** (admin) is redesigned as a desktop-only dashboard: status strip, six key numbers, charts for loads, devices and extraction times, and tables (4.18, 6.3). Added 2026-12-10.
+- **Account pages:** Sign in, Create account, Confirm email, Forgot password, New password and Profile are flat screens under You instead of sheets. Delete account moves from You into Profile, and new passwords need at least 8 characters (4.7.1). Added 2026-12-24.
 
-The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Recipe › Edit, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out; each in light and dark, drawn with the iOS status bar and home indicator). The canvas has four pages: **Home Screen app** (full screen, the target), **Português (Brasil)** (every phone screen in Portuguese, 2.9), **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1) and **Admin · Telemetry (desktop)** (4.18). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
+The build order is in `UI-IMPLEMENTATION.md`. The reference mockups are the **Recipetor redesign** canvas (Library, Library scrolled, Discover, Add, Add signed out, Recipe, Recipe › Edit, Original videos, Share to Recipetor, Classes, Classes › Join, Classes › Create, Class detail, You, You signed out, You › Sign in, You › Create account, You › Confirm email, You › Forgot password, You › New password, You › Profile, and the map "How the screens connect"; each phone screen in light and dark, drawn with the iOS status bar and home indicator). The canvas has four pages: **Home Screen app** (full screen, the target), **Português (Brasil)** (every phone screen in Portuguese, 2.9), **With Safari controls** (the same screens when iOS adds its minimal browser controls, 5.1) and **Admin · Telemetry (desktop)** (4.18). The mockups in `DESIGN/` (`Recipetor – Library, Recipe & Queue`) show v1 and are superseded: use them for screen content only, never for colors, type, radii or navigation.
 
 **Goal:** on an iPhone, Recipetor should look and feel like a native iOS app (iOS 26 "Liquid Glass" design language), even though it is a PWA built with plain web tech (Vite + TypeScript, Capacitor-ready).
 
@@ -381,7 +382,9 @@ Tab bar:  Library ──── Recipe detail ── Original videos
           Add ──────── (add from a link or type freely, with the queue below)
           Classes ──┬─ Class detail ── Presentation (full screen)
                     └─ Classes › Join · Classes › Create (same level, tab bar stays)
-          You ──────── Notifications · History · Privacy · Telemetry, App flow (admin, open in the browser)
+          You ──────┬─ Notifications · History · Privacy · Telemetry, App flow (admin, open in the browser)
+                    ├─ You › Profile (same level, tab bar stays)
+                    └─ signed out: You › Sign in · Create account · Confirm email · Forgot password · New password (same level)
 Outside the tabs:  /r/:id Public recipe · /join/:code Join · /privacy · 404
 ```
 
@@ -443,7 +446,7 @@ The queue has no screen of its own. These sections sit on the Add tab (4.5) unde
 
 A root screen like the other tabs (3.2): no sheet, no close button, tab bar visible with Add selected. Reached from the Add tab or the Library queue status card (3.14).
 
-**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; nothing else opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** opens the Sign In sheet and returns to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens the Verify Email step.
+**Adding a recipe needs an account with a verified email** (link, typed text, retry and manual entry). Signed out, the Add tab and the **Add recipe** buttons switch to the You tab (4.7), with the toast "Sign in to add a recipe."; nothing else opens. Signing in (and creating an account, through the email code) happens there. If Add is reached signed out anyway (a shared link, or `/add` opened directly), it shows a gate under the Large Title: `lock`, "Sign in to add recipes", "Adding a recipe needs an account with a verified email." (with a shared link: "Your link is kept here. Sign in or create an account, verify your email, and add it."), then **Sign in** (Filled) and **Create account** (Tinted). Its **Sign in** and **Create account** open You › Sign in and You › Create account (4.7.1), and people return to Add with the link once signed in. The server enforces the same rule: 401 when signed out (the app goes to the You tab), 403 with `requiresVerification` for an unverified email, which opens You › Confirm email.
 
 - **Large Title:** "Add".
 - **Segmented** (8 below the title, aligned with the search fields on Library and Discover, 3.5): **From link | Type freely**.
@@ -483,13 +486,44 @@ Replaces the v2.0 Account sheet.
 
 - Large Title "You".
 - **Signed out:** centered gate (the app icon at 72, 2.7; it was a person glyph in an orange circle until 2026-12-09; Title 2 "Sign in to Recipetor", Subheadline "Save favorites, rate recipes and join classes.") then **Sign in** (Filled) and **Create account** (Tinted).
-- **Sign in / Create account:** a sheet (large): grouped Email / Password (and Name for create) rows with correct `autocomplete`; Filled button; text button to switch modes; errors as group footer.
+- **Sign in** and **Create account** open the flat screens You › Sign in and You › Create account (4.7.1). They were a sheet until 2026-12-24.
 - **Signed in**, groups 32 apart; the first starts 8 below the title, at the same 116 px as the Library search field (3.5):
-  1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → profile edit.
+  1. Profile row, built like a class row (4.10) so both are 68 tall: a 44 × 44 tile with corner radius 12 (not a circle) holding the initial (`--tint-soft` / `--tint-text`, Headline) + name (Headline) + email (Subheadline `--label-2`) + chevron → You › Profile (4.7.1).
   2. **Notifications** (with the red unread badge before the chevron), **History**, **Share to Recipetor** (4.19), **Language**, **Units**, **Privacy**. Each has a leading 30 × 30 tile (radius 7, `--tint-soft`) with a 20 px icon in `--tint`: `bell`, `clock`, `share`, `globe`, `ruler`, `lock`. Separators start at 58. **Language** is a picker row (3.9): value on the right in `--label-2` ("Same as phone", or the chosen language) with `chevrons-up-down` 13, opening a menu (3.7) with *Same as phone*, *English*, *Português (Brasil)* (2.9). **Units** is a picker row built the same way, with *As written*, *US (cups, oz)*, *International (g, ml)* (2.10). Signed out, the group under the gate holds **Share to Recipetor**, **Language**, **Units** and **Privacy**.
   3. **ADMIN** (section header, admin only): **Telemetry** (`activity`) and **App flow** (`workflow`), same 30 × 30 tiles. Both open outside the app (`target="_blank"`, so they never take over the Home Screen app), so they end with `external-link` 17 in `--label-3` instead of a chevron: Telemetry opens `/telemetry` (4.18), App flow opens `/appflow.html`.
   4. **Sign out** (`--red`, no icon).
-  5. **Delete account** (`--red`, with an alert, then a password confirmation sheet).
+
+  Delete account is no longer a row here: it is at the end of You › Profile (4.7.1).
+
+### 4.7.1 Account pages (You › …)
+
+Flat screens at the You level, built like Classes › Join (4.10), not pushed pages or sheets: the tab bar (3.1) stays visible with You selected and there is no action bar. The Large Title is a breadcrumb: "You" (a link back to You, in `--label-2`), a `›` in `--label-3`, then the page name in `--label` (`aria-current="page"`), on one line. Content starts 8 below it (at 116 px), at the 16 gutter.
+
+Shared parts:
+
+- **Text boxes** use the search-field look: capsule 44, `--fill`, leading icon 17 `--label-2` (`user` name, `mail` email, `lock` password, `hash` code), 12 apart. Each has a visually hidden label as well as its placeholder.
+- **Footers** under a text box are Footnote `--label-2`, 8 below it, inset 16. Errors show there in `--red` (3.9), never in an alert.
+- **Main button:** Filled, 16 below. **Text buttons** ("Send a new code", "Back to sign in", "Forgot password?") are Subheadline in `--tint-text` with a 44 hit area.
+- **Codes** are 6 digits: `inputmode="numeric"`, `autocomplete="one-time-code"`, `maxlength="6"`. Email is always confirmed with a code, never a link: a link could open in Safari, which keeps its own sign-in.
+- **New passwords** need at least 8 characters (6 before 2026-12-24), checked in the app and on the server. This applies to creating an account, New password and Profile. Existing shorter passwords still sign in.
+
+| Page | Content, top to bottom | Then |
+|---|---|---|
+| **You › Sign in** | **Email** (`autocomplete="username"`), **Password** (`current-password`), text button **Forgot password?** (leading), Filled **Sign in**, "New to Recipetor? **Create account**" (centered) | You, signed in (or back to Add with the kept link, 4.5) |
+| **You › Create account** | **First name** (`given-name`), **Email** (`email`), **Password** (`new-password`), footer "At least 8 characters.", Filled **Create account**, Footnote "We'll email you a 6-digit code to confirm your address. You can add recipes once it's confirmed.", "Already have an account? **Sign in**" (centered) | You › Confirm email |
+| **You › Confirm email** | "Code sent to {email}" (Subheadline `--label-2`), **6-digit code**, footer "Check your inbox, and the spam folder too.", Filled **Confirm**, **Send a new code**, **Back to sign in** | You › Sign in, with the toast "Email verified. You can sign in now." |
+| **You › Forgot password** | **Email**, footer "We'll email you a 6-digit code.", Filled **Send code**, **Back to sign in** | You › New password |
+| **You › New password** | "Code sent to {email}", **6-digit code**, footer "Check your inbox, and the spam folder too.", **New password** (`new-password`), footer "At least 8 characters.", Filled **Reset password**, **Send a new code**, **Back to sign in** | You › Sign in, with the toast "Password changed. Sign in with the new one." |
+
+**You › Profile** (signed in, from the profile row on You):
+
+1. Centered tile 72 × 72, radius 18, with the initial (`--tint-soft` / `--tint-text`, 30/600). No profile photo for now.
+2. **First name**, then **Email**. Footer under Email: `check` 15 in `--green` + "Verified. Changing it sends a new 6-digit code."
+3. Section header **PASSWORD** (24 below): **Current password** (`current-password`) and **New password** (`new-password`); footer "Leave blank to keep your password. At least 8 characters."
+4. Filled **Save** → back to You. If the email changed, Save sends a code to the new address and opens You › Confirm email. The old address stays in use, for signing in and for email, until the code is entered; then the new one replaces it and the person returns to You › Profile. Here Confirm email has no "Back to sign in", since they are still signed in. Leaving without the code keeps the old address.
+5. **Delete account** (centered, Body in `--red`), with an alert, then the password confirmation sheet.
+
+**Portuguese** titles: Você › Entrar, Criar conta, **Confirmar** (short, so it fits on one line), Esqueci a senha, Nova senha, Perfil. The other strings are on the canvas page **Português (Brasil)**.
 
 ### 4.8 History (pushed from You)
 
@@ -723,6 +757,7 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 
 ## 9. Open decisions
 
+
 - **Accent color:** orange (`#FF9500` / `#C93400`) is proposed and is used for the build until decided otherwise. Alternatives: Apple red or green.
 - **Custom tags:** still session-local; not shared or persisted per user.
 - Not designed yet: foldable layouts, landscape on phones, widgets/shortcuts (not possible as a PWA). iPad and desktop use the wide layout (4.20).
@@ -730,6 +765,8 @@ A separate web page at `/telemetry`, not linked from the app and marked `noindex
 - Resolved 2026-12-04: the Add link field takes the search-field look (3.5) but keeps no Paste button, as asked earlier the same day (4.5).
 - Resolved 2026-12-06 (2.2): the app is in English and Portuguese (Brazil), follows the phone language with a setting on You, and translates recipes automatically (see 2.9).
 - Resolved 2026-12-06 (2.9): **Cook-Along** is **Cozinhando Junto** in Portuguese (masculine: "Novo Cozinhando Junto", "Abertos", "Encerrado em …"; the count stays invariable: "3 Cozinhando Junto"). In Class detail the three Portuguese segments size to their text instead of equal thirds, so "Cozinhando Junto" stays on one line.
+- Resolved 2026-12-24: when the email is changed in Profile, the old address stays in use until the new one is confirmed with its code; Profile has no photo for now (4.7.1).
+- Resolved 2026-12-24: the account forms are flat pages under You instead of sheets; email is confirmed with a 6-digit code, not a link; new passwords need at least 8 characters; Delete account moves into Profile (4.7, 4.7.1).
 - Resolved 2026-12-10: Telemetry is a desktop-only dashboard with charts (4.18); it is not designed for phones.
 - Resolved 2026-12-11: Edit recipe (and manual entry) is a flat pushed screen, **Recipe › Edit**, with an action bar (‹ Recipe, Save) instead of a sheet; ingredients, steps and links each have a red remove button per row and an **Add** row at the end, plus drag to reorder (4.6).
 - Resolved 2026-12-09: the app icon (the burrito mark) replaces the orange placeholder in the wide sidebar and the person glyph on the signed-out You gate; it is not added before page titles on iPhone (2.7). The burrito mark is the app icon for good; the new orange mark planned earlier is dropped.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { bindStatusFade } from "./statusFade";
 import { useT } from "../lib/i18n";
@@ -70,6 +70,7 @@ export function LargeTitleHeader({ title }: { title: string }) {
 /**
  * A Large Title that is a breadcrumb, for flat screens at a tab's level ("Classes › Join", DESIGN.md
  * 4.10): the parent is a link back in --label-2, a › in --label-3, then the screen in --label.
+ * It stays on one line: a title too long for the screen shrinks just enough to fit.
  */
 export function LargeTitleBreadcrumb({
   parent,
@@ -82,8 +83,27 @@ export function LargeTitleBreadcrumb({
   onParent: () => void;
   current: string;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const node = title.current;
+    if (!node) return;
+    const fit = () => {
+      node.style.fontSize = "";
+      const style = getComputedStyle(node);
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect().width;
+      const room = node.clientWidth - padding - 2; // letter spacing does not shrink with the text
+      if (room > 0 && text > room + 2) node.style.fontSize = `${Math.floor(((parseFloat(style.fontSize) * room) / text) * 10) / 10}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [parent, current]);
   return (
-    <h1 className="ui-large-title ui-breadcrumb">
+    <h1 ref={title} className="ui-large-title ui-breadcrumb">
       <a
         href={parentHref}
         className="ui-breadcrumb-parent"

@@ -70,11 +70,11 @@ function request(baseUrl, path, { method = "GET", body, token } = {}) {
 }
 
 async function createVerifiedUser(baseUrl, email) {
-  await request(baseUrl, "/api/auth/register", { method: "POST", body: { email, password: "secret1" } });
+  await request(baseUrl, "/api/auth/register", { method: "POST", body: { email, password: "secret12" } });
   await request(baseUrl, "/api/auth/verify-email", { method: "POST", body: { email, code: "123456" } });
   const login = await request(baseUrl, "/api/auth/login", {
     method: "POST",
-    body: { email, password: "secret1" },
+    body: { email, password: "secret12" },
   });
   return login.json();
 }

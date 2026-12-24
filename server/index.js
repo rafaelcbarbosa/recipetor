@@ -134,6 +134,14 @@ function extractUserId(request) {
   return extractUser(request)?.sub ?? null;
 }
 
+/** New passwords (create account, New password, Profile; DESIGN.md 4.7.1). Older, shorter ones still sign in. */
+const MIN_PASSWORD_LENGTH = 8;
+const PASSWORD_TOO_SHORT = "Password must be at least 8 characters.";
+
+function sessionToken(user) {
+  return signJwt({ sub: user.id, email: user.email, exp: Date.now() + JWT_EXPIRY_MS });
+}
+
 /**
  * Adding a recipe (link, typed text, retry, manual entry) needs a signed-in
  * account with a verified email. Returns the user id, or null after answering
@@ -677,8 +685,8 @@ export function createServer({
       const body = await readJson(request);
       const email = body?.email?.toString().trim().toLowerCase();
       const password = body?.password?.toString();
-      if (!email || !email.includes("@")) return jsonResponse(response, 400, { error: "Valid email required." });
-      if (!password || password.length < 6) return jsonResponse(response, 400, { error: "Password must be at least 6 characters." });
+      if (!email || !email.includes("@")) return jsonResponse(response, 400, { error: "Valid email required.", field: "email" });
+      if (!password || password.length < MIN_PASSWORD_LENGTH) return jsonResponse(response, 400, { error: PASSWORD_TOO_SHORT, field: "password" });
       try {
         const user = store.createUser(email, password, body?.displayName ?? null, requestLanguage(request));
         // User created but email not verified - return info about verification
@@ -688,7 +696,7 @@ export function createServer({
           message: "Account created. Please check your email for a verification code." 
         });
       } catch (error) {
-        if (error.message === "Email already registered") return jsonResponse(response, 409, { error: "Email already registered." });
+        if (error.message === "Email already registered") return jsonResponse(response, 409, { error: "Email already registered.", field: "email" });
         throw error;
       }
     }
@@ -727,7 +735,7 @@ export function createServer({
       const code = body?.code?.toString().trim();
       const newPassword = body?.newPassword?.toString();
       if (!email || !code || !newPassword) return jsonResponse(response, 400, { error: "Email, code, and new password required." });
-      if (newPassword.length < 6) return jsonResponse(response, 400, { error: "Password must be at least 6 characters." });
+      if (newPassword.length < MIN_PASSWORD_LENGTH) return jsonResponse(response, 400, { error: PASSWORD_TOO_SHORT, field: "password" });
       const result = store.verifyPasswordResetCode(email, code, newPassword);
       if (!result.success) return jsonResponse(response, 400, { error: result.message });
       return jsonResponse(response, 200, { message: result.message });
@@ -752,7 +760,7 @@ export function createServer({
       if (user.error === "EMAIL_NOT_VERIFIED") {
         return jsonResponse(response, 401, { error: user.message, requiresVerification: true, email });
       }
-      const token = signJwt({ sub: user.id, email: user.email, exp: Date.now() + JWT_EXPIRY_MS });
+      const token = sessionToken(user);
       return jsonResponse(response, 200, {
         user: { id: user.id, email: user.email, displayName: user.displayName ?? null },
         token,
@@ -781,11 +789,49 @@ export function createServer({
       const body = await readJson(request);
       let user = store.getUserById(userId);
       if (!user) return jsonResponse(response, 404, { error: "User not found." });
+      // You › Profile (DESIGN.md 4.7.1). Everything is checked before anything is saved.
+      const email = body?.email?.toString().trim().toLowerCase();
+      const changesEmail = email !== undefined && email !== user.email;
+      const newPassword = body?.newPassword?.toString();
+      if (changesEmail && !email.includes("@")) return jsonResponse(response, 400, { error: "Valid email required.", field: "email" });
+      if (changesEmail && store.getUserByEmail(email)) return jsonResponse(response, 409, { error: "Email already registered.", field: "email" });
+      if (newPassword) {
+        if (!store.checkUserPassword(userId, body.currentPassword)) {
+          return jsonResponse(response, 403, { error: "That password isn't right.", field: "currentPassword" });
+        }
+        if (newPassword.length < MIN_PASSWORD_LENGTH) return jsonResponse(response, 400, { error: PASSWORD_TOO_SHORT, field: "newPassword" });
+        store.updateUserPassword(userId, newPassword);
+      }
+      // The new address waits for its code; the old one stays in use until then.
+      if (changesEmail) store.requestEmailChange(userId, email, requestLanguage(request));
       if (body && Object.hasOwn(body, "displayName")) user = store.updateUserDisplayName(userId, body.displayName);
       if (body && Object.hasOwn(body, "language")) user = store.updateUserLanguage(userId, body.language);
       return jsonResponse(response, 200, {
         user: { id: user.id, email: user.email, displayName: user.displayName ?? null, language: user.language ?? null },
+        ...(changesEmail ? { pendingEmail: email } : {}),
       });
+    }
+    if (pathname === "/api/auth/confirm-email-change" && request.method === "POST") {
+      checkSameOrigin(request);
+      const userId = extractUserId(request);
+      if (!userId) return jsonResponse(response, 401, { error: "Not authenticated." });
+      const body = await readJson(request);
+      const result = store.confirmEmailChange(userId, body?.code?.toString().trim());
+      if (!result.success) return jsonResponse(response, 400, { error: result.message });
+      const { user } = result;
+      // The session names the email (the admin check reads it), so it is renewed with the new one.
+      return jsonResponse(response, 200, {
+        user: { id: user.id, email: user.email, displayName: user.displayName ?? null, language: user.language ?? null },
+        token: sessionToken(user),
+      });
+    }
+    if (pathname === "/api/auth/resend-email-change" && request.method === "POST") {
+      checkSameOrigin(request);
+      const userId = extractUserId(request);
+      if (!userId) return jsonResponse(response, 401, { error: "Not authenticated." });
+      const result = store.resendEmailChange(userId, requestLanguage(request));
+      if (!result.success) return jsonResponse(response, 400, { error: result.message });
+      return jsonResponse(response, 200, { message: result.message });
     }
     if (pathname === "/api/auth/delete-account" && request.method === "DELETE") {
       const userId = extractUserId(request);

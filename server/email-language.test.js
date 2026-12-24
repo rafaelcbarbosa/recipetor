@@ -48,13 +48,13 @@ test("the language is the setting, else the app's, else the request's", () => {
 test("sign-up and reset codes are sent in the language the person was using", async () => {
   const { store, emails, cleanup } = setup();
   try {
-    store.createUser("ana@example.test", "secret1", "Ana", "pt-BR");
+    store.createUser("ana@example.test", "secret12", "Ana", "pt-BR");
     await settle();
     assert.equal(emails[0].subject, "Confirme seu e-mail do Recipetor");
     assert.match(emails[0].body, /Este código vale por 15 minutos\./);
     assert.match(emails[0].body, /123456/);
 
-    store.createUser("bo@example.test", "secret1", "Bo", "en");
+    store.createUser("bo@example.test", "secret12", "Bo", "en");
     store.createPasswordResetCode("bo@example.test", "pt-BR");
     await settle();
     // Asked from a Portuguese screen, with no language chosen on the account.
@@ -74,8 +74,8 @@ test("sign-up and reset codes are sent in the language the person was using", as
 test("class emails go to each person in their own language", async () => {
   const { store, emails, cleanup } = setup();
   try {
-    const admin = store.createUser("admin@example.test", "secret1", "Admin", "en");
-    const parent = store.createUser("parent@example.test", "secret1", "Bia", "en");
+    const admin = store.createUser("admin@example.test", "secret12", "Admin", "en");
+    const parent = store.createUser("parent@example.test", "secret12", "Bia", "en");
     // The parent's app shows Portuguese; the admin chose English.
     store.noteAppLanguage(parent.id, "pt-BR");
     store.updateUserLanguage(admin.id, "en");

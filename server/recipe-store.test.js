@@ -42,12 +42,12 @@ function createTestStore() {
 
 /** Adding a recipe needs a verified account: register, verify and sign in, returning request headers. */
 async function verifiedHeaders(baseUrl, store, email) {
-  store.createUser(email, "secret1");
+  store.createUser(email, "secret12");
   store.verifyEmailCode(email, "123456");
   const login = await fetch(`${baseUrl}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: baseUrl },
-    body: JSON.stringify({ email, password: "secret1" }),
+    body: JSON.stringify({ email, password: "secret12" }),
   });
   assert.equal(login.status, 200);
   const { token } = await login.json();
@@ -149,8 +149,8 @@ test("stores a recipe once and attaches matching recipes from another source", (
 test("favorites and logs an attached recipe once per user", () => {
   const { store, cleanup } = createTestStore();
   try {
-    const firstUser = store.createUser("first@example.com", "secret1");
-    const secondUser = store.createUser("second@example.com", "secret1");
+    const firstUser = store.createUser("first@example.com", "secret12");
+    const secondUser = store.createUser("second@example.com", "secret12");
 
     const first = store.saveImported("https://www.instagram.com/p/FIRST/", recipe, firstUser.id);
     const attached = store.saveImported("https://www.instagram.com/p/SECOND/", recipe, secondUser.id);
@@ -442,9 +442,9 @@ test("matches equivalent ingredient names when borrowing nutrition", () => {
 test("tracks job creators and watchers as owners of a queued job", () => {
   const { store, cleanup } = createTestStore();
   try {
-    const creator = store.createUser("creator@example.com", "secret1");
-    const watcher = store.createUser("watcher@example.com", "secret1");
-    const stranger = store.createUser("stranger@example.com", "secret1");
+    const creator = store.createUser("creator@example.com", "secret12");
+    const watcher = store.createUser("watcher@example.com", "secret12");
+    const stranger = store.createUser("stranger@example.com", "secret12");
     const job = store.createExtractionJob("https://www.instagram.com/p/WATCH/", creator.id);
 
     assert.equal(store.isJobWatcher(job.id, creator.id), true);
@@ -471,7 +471,7 @@ test("hides old failures and caps completed jobs in the public queue", () => {
   const db = new DatabaseSync(databasePath);
 
   try {
-    const user = store.createUser("queue@example.com", "secret1");
+    const user = store.createUser("queue@example.com", "secret12");
     const active = store.createExtractionJob("https://www.instagram.com/p/ACTIVE/", user.id);
 
     const duplicateFail = store.createExtractionJob("https://www.instagram.com/p/FAIL-RECENT/", user.id);
@@ -519,10 +519,10 @@ test("hides old failures and caps completed jobs in the public queue", () => {
 test("every recipe names who added it, public ones included (DESIGN.md 4.2, 4.9)", () => {
   const { store, cleanup } = createTestStore();
   try {
-    const owner = store.createUser("ana@example.com", "secret1", "Ana");
-    const classmate = store.createUser("ben@example.com", "secret1", "Ben");
-    const stranger = store.createUser("cy@example.com", "secret1", "Cy");
-    const unnamed = store.createUser("dee@example.com", "secret1");
+    const owner = store.createUser("ana@example.com", "secret12", "Ana");
+    const classmate = store.createUser("ben@example.com", "secret12", "Ben");
+    const stranger = store.createUser("cy@example.com", "secret12", "Cy");
+    const unnamed = store.createUser("dee@example.com", "secret12");
     const saved = store.saveImported("https://www.instagram.com/reel/ADDED/", recipe, owner.id).recipe;
 
     const mine = store.getRecipe(saved.id, owner.id);
@@ -558,8 +558,8 @@ test("a failed typed recipe leaves the queue once its recipe was added", () => {
   const directory = mkdtempSync(join(tmpdir(), "recipetor-settled-"));
   const store = createRecipeStore(join(directory, "recipes.sqlite"), { generateCode: () => "123456", emailSender: async () => true });
   try {
-    const cook = store.createUser("cook@example.com", "secret1");
-    const other = store.createUser("other@example.com", "secret1");
+    const cook = store.createUser("cook@example.com", "secret12");
+    const other = store.createUser("other@example.com", "secret12");
     const fail = (text, user) => {
       const job = store.createTextJob(text, user.id);
       store.updateExtractionJob(job.id, { status: "failed", stage: "failed" });

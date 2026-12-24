@@ -35,9 +35,9 @@ async function setup(pushSender) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   const user = async (email) => {
-    await call("/api/auth/register", { method: "POST", body: { email, password: "secret1" } });
+    await call("/api/auth/register", { method: "POST", body: { email, password: "secret12" } });
     await call("/api/auth/verify-email", { method: "POST", body: { email, code: "123456" } });
-    return (await call("/api/auth/login", { method: "POST", body: { email, password: "secret1" } })).json();
+    return (await call("/api/auth/login", { method: "POST", body: { email, password: "secret12" } })).json();
   };
   return {
     call,

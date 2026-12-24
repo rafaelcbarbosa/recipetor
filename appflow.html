@@ -28,7 +28,7 @@
       <div class="head">
         <div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-18">2026-12-18</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-24">2026-12-24</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -39,7 +39,7 @@
       </div>
 
       <div class="board">
-        <svg id="flow" viewBox="-10 -44 1590 1134" role="img" aria-labelledby="flow-desc">
+        <svg id="flow" viewBox="-10 -44 1590 1308" role="img" aria-labelledby="flow-desc">
           <desc id="flow-desc">
             All navigation is one bottom tab bar: Library (the hub), Discover, Add, Classes and You; no screen has a top bar: pushed screens put back and their actions in an action bar at the bottom, in the tab bar's place. From 768 px wide (iPad, desktop) the tab bar becomes a sidebar, the tab's root screen stays in a list column and the page picked from it opens in a detail pane beside it, without a back button.
             The center Add tab needs an account with a verified email: signed out, it switches to the You tab to sign in. Sharing a post from Instagram, Facebook or TikTok (Android share target, or the iPhone Add to Recipetor shortcut) opens /share, which becomes Add with the link and queues it at once when signed in. Add is a normal screen (from a link or typed freely, seen-before check, then the queue itself below:
@@ -154,7 +154,7 @@
         { x: 290, y: 324, w: 1274, h: 184, title: "Find & cook" },
         { x: 290, y: 568, w: 1274, h: 184, title: "Cook together (classes)" },
         { x: 290, y: 812, w: 1274, h: 104, title: "Discover & public recipes" },
-        { x: 290, y: 976, w: 1274, h: 104, title: "Admin telemetry (You › Admin, opens in the browser)" },
+        { x: 290, y: 1150, w: 1274, h: 104, title: "Admin telemetry (You › Admin, opens in the browser)" },
       ];
 
       // kind: screen (default) | sheet | hub | decision | note. style: large | strong.
@@ -162,10 +162,11 @@
         // Entry and hub
         { id: "open", x: 0, y: 270, w: 200, h: 64, text: "Open the app (installable PWA; shortcuts: Add, Discover, Classes)" },
         { id: "library", x: 0, y: 398, w: 200, h: 120, kind: "hub", style: "large", text: "Library tab" },
-        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: profile, notifications, history, share to Recipetor, language, privacy, Admin: Telemetry and App flow (admin, open in the browser), sign out, delete; sign in sheet" },
-        { id: "shared", x: 0, y: 724, w: 240, h: 80, kind: "note", text: "Shared links open a class invite (/join/…) or a public recipe (/r/…) full screen, outside the tabs; back returns to the Library." },
-        { id: "push", x: 0, y: 830, w: 240, h: 150, kind: "note", text: "Push 🔒 (switch on Notifications; iPhone/iPad only from the Home Screen): a tap opens the class or Notifications in its tab. The icon shows the unread count. A new build shows “New version ready” above the tab bar." },
-        { id: "telemetry", x: 0, y: 1000, w: 200, h: 56, text: "Admin taps You › Admin › Telemetry (/telemetry)" },
+        { id: "account", x: 0, y: 576, w: 200, h: 128, text: "You tab: You › Profile 🔒 (name, email, password, delete account), notifications, history, share, language, units, privacy, Admin (opens in the browser), sign out" },
+        { id: "signIn", x: 0, y: 724, w: 240, h: 176, text: "Signed out, every 🔒 opens You › Sign in: Create account → Confirm email (6-digit code) → Sign in, or Forgot password → New password. Then You, or back to Add, the invite or the shared recipe. A new email in Profile also goes through Confirm email." },
+        { id: "shared", x: 0, y: 916, w: 240, h: 80, kind: "note", text: "Shared links open a class invite (/join/…) or a public recipe (/r/…) full screen, outside the tabs; back returns to the Library." },
+        { id: "push", x: 0, y: 1004, w: 240, h: 150, kind: "note", text: "Push 🔒 (switch on Notifications; iPhone/iPad only from the Home Screen): a tap opens the class or Notifications in its tab. The icon shows the unread count. A new build shows “New version ready” above the tab bar." },
+        { id: "telemetry", x: 0, y: 1174, w: 200, h: 56, text: "Admin taps You › Admin › Telemetry (/telemetry)" },
 
         // Add a recipe
         { id: "addTab", x: 320, y: 104, w: 150, h: 56, text: "Add tab 🔒 verified email: tab bar, status card or a share" },
@@ -205,9 +206,9 @@
         { id: "saveReport", x: 748, y: 836, w: 150, h: 56, text: "Favorite ♥ (sign in 🔒) → Favorites" },
 
         // Telemetry
-        { id: "adminSignIn", x: 320, y: 1000, w: 150, h: 56, text: "Sign in with the admin account 🔒" },
-        { id: "dashboard", x: 534, y: 1000, w: 150, h: 56, text: "Desktop dashboard: status, key numbers, charts & tables" },
-        { id: "logs", x: 748, y: 1000, w: 260, h: 56, kind: "sheet", text: "Logs · clear queue · all recipes with post links (“+N more” sheet), sort, Reprocess each · reprocess all" },
+        { id: "adminSignIn", x: 320, y: 1174, w: 150, h: 56, text: "Sign in with the admin account 🔒" },
+        { id: "dashboard", x: 534, y: 1174, w: 150, h: 56, text: "Desktop dashboard: status, key numbers, charts & tables" },
+        { id: "logs", x: 748, y: 1174, w: 260, h: 56, kind: "sheet", text: "Logs · clear queue · all recipes with post links (“+N more” sheet), sort, Reprocess each · reprocess all" },
       ];
 
       // [from, fromSide, to, toSide, options]. Sides: top | right | bottom | left.
@@ -215,6 +216,7 @@
       const EDGES = [
         ["open", "bottom", "library", "top"],
         ["library", "bottom", "account", "top"],
+        ["account", "bottom", "signIn", "top"],
         ["library", "right", "addTab", "left"],
         ["library", "right", "search", "left"],
         ["library", "right", "classes", "left"],

@@ -16,6 +16,12 @@ export type Route =
   | { name: "join"; code: string }
   | { name: "public"; id: string }
   | { name: "you" }
+  | { name: "signIn" }
+  | { name: "createAccount" }
+  | { name: "confirmEmail" }
+  | { name: "forgotPassword" }
+  | { name: "newPassword" }
+  | { name: "profile" }
   | { name: "history" }
   | { name: "notifications" }
   | { name: "shareSetup" }
@@ -32,6 +38,39 @@ export const TAB_ROOTS: Readonly<Record<TabId, string>> = {
   you: "/you",
 };
 
+/** The account pages under You (DESIGN.md 4.7.1). */
+export const ACCOUNT_PATHS = {
+  signIn: "/you/sign-in",
+  createAccount: "/you/create-account",
+  confirmEmail: "/you/confirm-email",
+  forgotPassword: "/you/forgot-password",
+  newPassword: "/you/new-password",
+  profile: "/you/profile",
+} as const;
+export type AccountPageName = keyof typeof ACCOUNT_PATHS;
+const ACCOUNT_PAGES = Object.keys(ACCOUNT_PATHS) as AccountPageName[];
+
+export function isAccountPage(name: Route["name"]): name is AccountPageName {
+  return (ACCOUNT_PAGES as string[]).includes(name);
+}
+
+/** An email code the person was sent: for a new account, a new address (Profile) or a new password. */
+export type AccountCodeKind = "verify" | "change" | "reset";
+
+/**
+ * Where an account page sends someone it isn't for (a cold link, a reload that lost the code's address,
+ * or a session that just ended); null when it can show.
+ */
+export function accountRedirect(name: AccountPageName, signedIn: boolean, code: AccountCodeKind | null): string | null {
+  if (name === "profile") return signedIn ? null : TAB_ROOTS.you;
+  if (name === "confirmEmail") {
+    if (signedIn) return code === "change" || code === "verify" ? null : ACCOUNT_PATHS.profile;
+    return code === "verify" ? null : ACCOUNT_PATHS.signIn;
+  }
+  if (signedIn) return TAB_ROOTS.you;
+  return name === "newPassword" && code !== "reset" ? ACCOUNT_PATHS.forgotPassword : null;
+}
+
 export type NavState = {
   tab: TabId;
   stacks: Record<TabId, string[]>;
@@ -45,6 +84,8 @@ export function parseRoute(pathname: string): Route {
   if (pathname === "/add") return { name: "add" };
   if (pathname === "/classes") return { name: "classes" };
   if (pathname === "/you") return { name: "you" };
+  const account = ACCOUNT_PAGES.find((name) => ACCOUNT_PATHS[name] === pathname);
+  if (account) return { name: account };
   if (pathname === "/history") return { name: "history" };
   if (pathname === "/notifications") return { name: "notifications" };
   if (pathname === "/share-setup") return { name: "shareSetup" };
@@ -63,12 +104,12 @@ export function parseRoute(pathname: string): Route {
 }
 
 /**
- * Flat screens at a tab's level (DESIGN.md 4.10, "Classes › Join"): on the tab's stack, so back works,
+ * Flat screens at a tab's level (DESIGN.md 4.7.1 and 4.10, "You › Sign in", "Classes › Join"): on the tab's stack, so back works,
  * but shown like a tab root, with the tab bar and no action bar or slide.
  */
 export function isFlatPage(path: string): boolean {
   const name = parseRoute(path).name;
-  return name === "classJoin" || name === "classNew";
+  return name === "classJoin" || name === "classNew" || isAccountPage(name);
 }
 
 function rootTab(path: string): TabId | null {
@@ -91,6 +132,12 @@ function homeTab(path: string): TabId | null {
     case "notifications":
     case "history":
     case "shareSetup":
+    case "signIn":
+    case "createAccount":
+    case "confirmEmail":
+    case "forgotPassword":
+    case "newPassword":
+    case "profile":
       return "you";
     default:
       return null;
@@ -141,6 +188,12 @@ const SCREEN_TITLES: Readonly<Record<Route["name"], MessageKey>> = {
   join: "screen.classJoin",
   public: "screen.recipe",
   you: "tab.you",
+  signIn: "screen.signIn",
+  createAccount: "screen.createAccount",
+  confirmEmail: "screen.confirmEmail",
+  forgotPassword: "screen.forgotPassword",
+  newPassword: "screen.newPassword",
+  profile: "screen.profile",
   history: "screen.history",
   notifications: "screen.notifications",
   shareSetup: "screen.share",
@@ -193,6 +246,16 @@ export function openInHomeTabNav(state: NavState, to: string): NavState {
   const target = homeTab(to) ?? state.tab;
   const root = state.stacks[target][0];
   return { tab: target, outside: null, stacks: { ...state.stacks, [target]: [root, to] } };
+}
+
+/**
+ * Leaves the account pages (signed in, signed out, saved): You goes back to its root, and `to` opens:
+ * a tab root, or the page outside the tabs (an invite, a shared recipe) they came from, over `tab`.
+ */
+export function leaveAccountNav(state: NavState, to: string = TAB_ROOTS.you, tab: TabId = "library"): NavState {
+  const stacks = { ...state.stacks, you: [TAB_ROOTS.you] };
+  const root = rootTab(to);
+  return root ? { tab: root, stacks, outside: null } : { tab, stacks, outside: to };
 }
 
 /** One step back within the current tab, or null when already at its root. */

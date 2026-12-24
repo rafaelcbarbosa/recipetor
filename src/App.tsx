@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { currentLanguage, languageSetting, localizeRecipe, readerLanguage, setLanguageSetting, useReaderLanguage, type LanguageSetting } from "./lib/language";
 import "./App.css";
-import { isFlatPage, parseRoute, TAB_ROOTS, useEdgeSwipeBack, useNavigation, useScrollMemory, type Route, type TabId } from "./lib/useRoute";
+import {
+  ACCOUNT_PATHS,
+  accountRedirect,
+  isAccountPage,
+  isFlatPage,
+  parseRoute,
+  TAB_ROOTS,
+  useEdgeSwipeBack,
+  useNavigation,
+  useScrollMemory,
+  type AccountCodeKind,
+  type AccountPageName,
+  type Route,
+  type TabId,
+} from "./lib/useRoute";
 import { useWideLayout } from "./lib/useWideLayout";
 import { applyUpdate, useUpdateReady } from "./lib/appUpdate";
 import { refreshPush, setIconBadge, turnOffPush } from "./lib/push";
@@ -9,7 +23,16 @@ import { ALLERGENS, matchesRecipe } from "../shared/recipe-filter.js";
 import { RecipeEditScreen, type EditLeave, type RecipeEditSave, type RecipeImageChange } from "./features/RecipeEditScreen";
 import { RecipeDetail } from "./features/RecipeDetail";
 import { QueueSections, QueueStatusCard, queueRowId } from "./features/QueueSections";
-import { AccountSheet, type AccountView } from "./features/AccountSheet";
+import {
+  CodeScreen,
+  CreateAccountScreen,
+  ForgotPasswordScreen,
+  ProfileScreen,
+  SignInScreen,
+  type AccountError,
+  type ProfileChanges,
+} from "./features/AccountScreens";
+import { DeleteAccountSheet } from "./features/DeleteAccountSheet";
 import { HistoryScreen } from "./features/HistoryScreen";
 import { YouScreen } from "./features/YouScreen";
 import {
@@ -93,6 +116,8 @@ type ImportJob = {
 };
 
 type User = { id: string; email: string; displayName?: string | null; isSiteAdmin?: boolean; language?: LanguageSetting };
+/** The email code being waited for, and where it was sent (DESIGN.md 4.7.1). */
+type AccountCode = { kind: AccountCodeKind; email: string };
 type AddMode = "link" | "text";
 type FailureDialogState = { jobId: string; message: string; url?: string; title?: string };
 type ServerState = "checking" | "ready" | "extractor-missing" | "offline";
@@ -111,6 +136,16 @@ const SHARED_LINK: string | null = (() => {
   window.history.replaceState(null, "", "/add");
   return link;
 })();
+
+/** Kept for the browser session, so going to read the email and coming back to a reloaded page still works. */
+const ACCOUNT_CODE_KEY = "recipetor_account_code";
+function readAccountCode(): AccountCode | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(ACCOUNT_CODE_KEY) ?? "null") as AccountCode | null;
+  } catch {
+    return null;
+  }
+}
 
 /** New recipe starts with one empty ingredient and one empty step (DESIGN.md 4.6). */
 function manualFormInitial(): RecipeFormValues {
@@ -179,7 +214,7 @@ function App() {
   const nav = useNavigation({
     // Back from Recipe › Edit or Add › New recipe asks first about unsaved changes (DESIGN.md 4.6).
     screenBack: () => {
-      if (!editorOpen) return false;
+      if (!editorShown) return false;
       if (editLeave.current) editLeave.current(() => closeEditor({ animate: false }));
       else closeEditor({ animate: false });
       return true;
@@ -207,14 +242,18 @@ function App() {
   const [showPosts, setShowPosts] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("recipetor_token"));
   const [user, setUser] = useState<User | null>(null);
-  /** The Account sheet's view, or null when it is closed (DESIGN.md 4.7). */
-  const [authMode, setAuthMode] = useState<AccountView | null>(null);
+  /** The password step of Delete account (DESIGN.md 4.7.1). */
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  /** The account pages under You (DESIGN.md 4.7.1): the email they share, and the code being waited for. */
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountCode, setAccountCode] = useState<AccountCode | null>(readAccountCode);
+  const onAccountPage = !nav.outside && isAccountPage(route.name);
+  /** Where signing in returns to: an invite or shared recipe outside the tabs, or an open recipe form. */
+  const [signInReturn, setSignInReturn] = useState<{ tab: TabId; outside: string | null } | null>(null);
   /** Set when + was tapped signed out: open Add once the person has signed in (DESIGN.md 4.5). */
   const [addAfterSignIn, setAddAfterSignIn] = useState(false);
   /** A recipe whose heart was tapped while signed out: favorited once they are signed in (DESIGN.md 4.13). */
   const [favoriteAfterSignIn, setFavoriteAfterSignIn] = useState<Recipe | null>(null);
-  const [verifyEmail, setVerifyEmail] = useState("");
-  const [resetEmail, setResetEmail] = useState("");
   const [notice, setNoticeText] = useState("");
   /** The toast shows an alert icon for failures and a check otherwise. */
   const [noticeError, setNoticeError] = useState(false);
@@ -273,6 +312,8 @@ function App() {
   /** The open edit screen's "ask before leaving" (unsaved changes, DESIGN.md 3.10). */
   const editLeave = useRef<EditLeave | null>(null);
   const editorOpen = Boolean(editScreen) || Boolean(manualSheet);
+  /** Hidden, not closed, while signing in again, so unsaved changes are kept. */
+  const editorShown = editorOpen && !onAccountPage;
 
   const [addMode, setAddMode] = useState<AddMode>("link");
   const [recipeText, setRecipeText] = useState("");
@@ -755,7 +796,6 @@ function App() {
     void refreshQueue();
   }
 
-  /** Adding a recipe needs an account with a verified email: + opens Sign In, then Add. */
   /** Signed out, + and the Add recipe buttons go to the You tab, where people sign in (DESIGN.md 4.5). */
   function sendToYouToAdd() {
     setAddAfterSignIn(false);
@@ -763,10 +803,16 @@ function App() {
     failNotice(t("add.signInNeeded"));
   }
 
-  /** The sign-in buttons on the Add gate (a shared link): Sign In, then back to Add with the link. */
-  function askToSignInForAdd(view: AccountView = "login") {
+  /** Opens an account page in the You tab (DESIGN.md 4.7.1), remembering what sign-in should return to. */
+  function openAccountPage(page: AccountPageName) {
+    if (!onAccountPage) setSignInReturn(nav.outside || editorOpen ? { tab: nav.tab, outside: nav.outside } : null);
+    nav.openInHomeTab(ACCOUNT_PATHS[page]);
+  }
+
+  /** The sign-in buttons on the Add gate (a shared link): You › Sign in, then back to Add with the link. */
+  function askToSignInForAdd(page: AccountPageName = "signIn") {
     setAddAfterSignIn(true);
-    setAuthMode(view);
+    openAccountPage(page);
     failNotice(t("add.signInNeeded"));
   }
 
@@ -780,9 +826,9 @@ function App() {
       return true;
     }
     if (response.status === 403 && data.requiresVerification) {
-      setVerifyEmail(data.email ?? user?.email ?? "");
+      setAccountCode({ kind: "verify", email: data.email ?? user?.email ?? "" });
       setAddAfterSignIn(true);
-      setAuthMode("verify");
+      openAccountPage("confirmEmail");
       failNotice(t("add.verifyNeeded"));
       return true;
     }
@@ -822,11 +868,11 @@ function App() {
   }
 
   // Signed in after tapping a heart while signed out: favorite that recipe (DESIGN.md 4.13).
-  // Closing the sign-in sheet without signing in forgets it.
+  // Leaving the account pages without signing in forgets it.
   useEffect(() => {
     if (!favoriteAfterSignIn) return;
     if (!user) {
-      if (!authMode) setFavoriteAfterSignIn(null);
+      if (!onAccountPage) setFavoriteAfterSignIn(null);
       return;
     }
     const recipe = favoriteAfterSignIn;
@@ -841,12 +887,32 @@ function App() {
       })
       .catch((error) => failNotice(error instanceof Error ? error.message : t("favorites.failed")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, authMode, favoriteAfterSignIn]);
+  }, [user, onAccountPage, favoriteAfterSignIn]);
+
+  // Leaving the account pages also forgets where sign-in would have returned to.
+  useEffect(() => {
+    if (onAccountPage) return;
+    setAddAfterSignIn(false);
+    setSignInReturn(null);
+  }, [onAccountPage]);
+
+  useEffect(() => {
+    if (accountCode) sessionStorage.setItem(ACCOUNT_CODE_KEY, JSON.stringify(accountCode));
+    else sessionStorage.removeItem(ACCOUNT_CODE_KEY);
+  }, [accountCode]);
+
+  // An account page that isn't for this person right now (a cold link, or the session ended).
+  const accountDetour = !nav.outside && isAccountPage(route.name) ? accountRedirect(route.name, Boolean(token), accountCode?.kind ?? null) : null;
+  useEffect(() => {
+    if (!accountDetour) return;
+    if (accountDetour === TAB_ROOTS.you) nav.leaveAccount();
+    else nav.openInHomeTab(accountDetour);
+  }, [accountDetour, nav.leaveAccount, nav.openInHomeTab]);
 
   async function toggleFavorite(recipe: Recipe) {
     if (!user) {
       setFavoriteAfterSignIn(recipe);
-      setAuthMode("login");
+      openAccountPage("signIn");
       failNotice(t("favorites.signIn"));
       return;
     }
@@ -902,7 +968,7 @@ function App() {
 
   async function rateRecipe(recipe: Recipe, rating: number) {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       failNotice(t("rating.signIn"));
       return;
     }
@@ -952,7 +1018,7 @@ function App() {
 
   async function deleteRecipe(id: string): Promise<string | null> {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       return t("recipe.delete.signIn");
     }
     try {
@@ -1005,7 +1071,7 @@ function App() {
     changes: { amount?: number | null; unit?: string },
   ): Promise<string | null> {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       return t("ingredient.signIn");
     }
     try {
@@ -1037,7 +1103,7 @@ function App() {
 
   async function retryFailedJob(jobId: string, url?: string) {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       failNotice(t("queue.signInToRetry"));
       return;
     }
@@ -1083,7 +1149,7 @@ function App() {
 
   function openManualSheet(job: QueueJob) {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       failNotice(t("add.manual.signIn"));
       return;
     }
@@ -1127,7 +1193,7 @@ function App() {
   async function saveManualRecipe(payload: RecipeEditSave): Promise<string | null> {
     if (!manualSheet) return null;
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       return t("recipe.save.signIn");
     }
     try {
@@ -1200,7 +1266,7 @@ function App() {
 
   function openEditSheet(recipe: Recipe) {
     if (!user) {
-      setAuthMode("login");
+      openAccountPage("signIn");
       failNotice(t("recipe.edit.signIn"));
       return;
     }
@@ -1520,6 +1586,8 @@ function App() {
     const response = await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
     const data = (await response.json().catch(() => ({}))) as {
       error?: string;
+      /** The text box the error is about. */
+      field?: string;
       token?: string;
       user?: User;
       requiresVerification?: boolean;
@@ -1529,123 +1597,133 @@ function App() {
     return { response, data };
   }
 
-  async function signIn(email: string, password: string, welcome = t("account.welcomeBack")): Promise<string | null> {
+  /** Signed in: back to Add with the kept link (4.5), to the page sign-in started from, or to You. */
+  function afterSignedIn() {
+    if (addAfterSignIn) nav.leaveAccount(TAB_ROOTS.add);
+    else if (signInReturn) nav.leaveAccount(signInReturn.outside ?? TAB_ROOTS[signInReturn.tab], signInReturn.tab);
+    else nav.leaveAccount();
+  }
+
+  async function signIn(email: string, password: string): Promise<AccountError | null> {
     try {
       const { response, data } = await postAuth("/api/auth/login", { email, password });
       if (!response.ok) {
         if (data.requiresVerification && data.email) {
-          setVerifyEmail(data.email);
-          setAuthMode("verify");
+          setAccountCode({ kind: "verify", email: data.email });
+          openAccountPage("confirmEmail");
           return null;
         }
-        return serverText(data.error) ?? t("account.wrongPassword");
+        return { message: serverText(data.error) ?? t("account.wrongPassword") };
       }
-      if (!data.token || !data.user) return t("account.signInFailed");
+      if (!data.token || !data.user) return { message: t("account.signInFailed") };
       setToken(data.token);
       setUser(data.user);
-      setAuthMode(null);
-      setNotice(welcome);
-      if (addAfterSignIn) {
-        setAddAfterSignIn(false);
-        navigate(TAB_ROOTS.add);
-      }
+      setNotice(t("account.welcomeBack"));
+      afterSignedIn();
       return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  async function register(email: string, password: string, displayName: string): Promise<string | null> {
+  async function register(email: string, password: string, displayName: string): Promise<AccountError | null> {
     try {
       const { response, data } = await postAuth("/api/auth/register", { email, password, displayName });
-      if (response.ok && data.token && data.user) {
-        setToken(data.token);
-        setUser(data.user);
-        setAuthMode(null);
-        setNotice(t("account.created"));
-        if (addAfterSignIn) {
-          setAddAfterSignIn(false);
-          navigate(TAB_ROOTS.add);
-        }
-        return null;
-      }
-      if (data.requiresVerification || response.ok) {
-        setVerifyEmail(data.email ?? email);
-        setAuthMode("verify");
-        return null;
-      }
-      return serverText(data.error) ?? t("account.createFailed");
-    } catch {
-      return t("common.offline");
-    }
-  }
-
-  async function verifyCode(code: string): Promise<string | null> {
-    try {
-      const { response, data } = await postAuth("/api/auth/verify-email", { email: verifyEmail, code });
-      if (!response.ok) return serverText(data.error) ?? t("account.badCode");
-      setAuthMode("login");
-      setNotice(t("account.verified"));
+      if (!response.ok) return { message: serverText(data.error) ?? t("account.createFailed"), field: data.field };
+      setAccountCode({ kind: "verify", email });
+      openAccountPage("confirmEmail");
       return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  async function resendVerification(): Promise<string | null> {
+  /** You › Confirm email: a new account's address, or the new address from Profile (DESIGN.md 4.7.1). */
+  async function confirmEmail(code: string): Promise<AccountError | null> {
+    if (!accountCode) return { message: t("account.badCode") };
     try {
-      const { response, data } = await postAuth("/api/auth/resend-verification", { email: verifyEmail });
-      return response.ok ? null : (serverText(data.error) ?? t("account.resendFailed"));
+      const changing = accountCode.kind === "change";
+      const { response, data } = await postAuth(
+        changing ? "/api/auth/confirm-email-change" : "/api/auth/verify-email",
+        changing ? { code } : { email: accountCode.email, code },
+      );
+      if (!response.ok) return { message: serverText(data.error) ?? t("account.badCode") };
+      setAccountCode(null);
+      if (changing) {
+        if (data.token) setToken(data.token);
+        const updated = data.user;
+        if (updated) setUser((current) => (current ? { ...current, ...updated } : updated));
+        setNotice(t("account.emailChanged"));
+        openAccountPage("profile");
+      } else if (token) {
+        // Signed in on an account that wasn't confirmed yet: carry on with what needed it.
+        setNotice(t("account.emailConfirmed"));
+        afterSignedIn();
+      } else {
+        setNotice(t("account.verified"));
+        openAccountPage("signIn");
+      }
+      return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  async function sendResetCode(email: string): Promise<string | null> {
+  async function sendResetCode(email: string): Promise<AccountError | null> {
     try {
       const { response, data } = await postAuth("/api/auth/forgot-password", { email });
-      if (!response.ok) return serverText(data.error) ?? t("account.sendFailed");
-      setResetEmail(email);
-      setAuthMode("reset-password");
+      if (!response.ok) return { message: serverText(data.error) ?? t("account.sendFailed") };
+      setAccountCode({ kind: "reset", email });
+      openAccountPage("newPassword");
       return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  async function resetPassword(code: string, newPassword: string): Promise<string | null> {
+  async function resetPassword(code: string, newPassword: string): Promise<AccountError | null> {
+    if (!accountCode) return { message: t("account.badCode") };
     try {
-      const { response, data } = await postAuth("/api/auth/reset-password", { email: resetEmail, code, newPassword });
-      if (!response.ok) return serverText(data.error) ?? t("account.badCode");
-      setAuthMode("login");
+      const { response, data } = await postAuth("/api/auth/reset-password", { email: accountCode.email, code, newPassword });
+      if (!response.ok) return { message: serverText(data.error) ?? t("account.badCode"), field: data.field };
+      setAccountCode(null);
       setNotice(t("account.passwordChanged"));
+      openAccountPage("signIn");
       return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  async function resendResetCode(): Promise<string | null> {
+  async function resendCode(): Promise<AccountError | null> {
+    if (!accountCode) return { message: t("account.resendFailed") };
+    const paths = { verify: "resend-verification", change: "resend-email-change", reset: "resend-password-reset" };
     try {
-      const { response, data } = await postAuth("/api/auth/resend-password-reset", { email: resetEmail });
-      return response.ok ? null : (serverText(data.error) ?? t("account.resendFailed"));
+      const { response, data } = await postAuth(`/api/auth/${paths[accountCode.kind]}`, { email: accountCode.email });
+      return response.ok ? null : { message: serverText(data.error) ?? t("account.resendFailed") };
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
-  /** You → profile (DESIGN.md 4.7): the display name is the only editable field. */
-  async function saveDisplayName(displayName: string): Promise<string | null> {
+  /** You › Profile (DESIGN.md 4.7.1). A new email waits for its code; the old one stays in use until then. */
+  async function saveProfile(changes: ProfileChanges): Promise<AccountError | null> {
     try {
-      const response = await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ displayName }) });
-      const data = (await response.json().catch(() => ({}))) as { user?: User; error?: string };
-      if (!response.ok || !data.user) return serverText(data.error) ?? t("account.nameFailed");
+      const response = await apiFetch("/api/auth/profile", { method: "PATCH", body: JSON.stringify(changes) });
+      const data = (await response.json().catch(() => ({}))) as { user?: User; pendingEmail?: string; error?: string; field?: string };
+      if (!response.ok || !data.user) return { message: serverText(data.error) ?? t("account.profileFailed"), field: data.field };
       const updated = data.user;
       setUser((current) => (current ? { ...current, ...updated } : updated));
-      setNotice(t("account.profileUpdated"));
+      if (data.pendingEmail) {
+        setAccountCode({ kind: "change", email: data.pendingEmail });
+        openAccountPage("confirmEmail");
+      } else {
+        setNotice(t("account.profileUpdated"));
+        nav.leaveAccount();
+      }
       return null;
     } catch {
-      return t("common.offline");
+      return { message: t("common.offline") };
     }
   }
 
@@ -1659,6 +1737,7 @@ function App() {
 
   function handleLogout() {
     clearOfflineRecipes();
+    setAccountCode(null);
     // This device stops getting the signed-out account's notifications.
     void turnOffPush(token);
     setToken(null);
@@ -1685,7 +1764,7 @@ function App() {
       setRecipes([]);
       setFavorites([]);
       setHistory([]);
-      setAuthMode(null);
+      setDeletingAccount(false);
       clearOfflineRecipes();
       void turnOffPush(null);
       setNotice(t("account.deleted"));
@@ -1712,9 +1791,9 @@ function App() {
   const librarySub = route.name === "library" && detail ? `detail:${detail.id}${showPosts ? ":posts" : ""}` : "";
   // Flat screens (Classes › Join, DESIGN.md 4.10) sit on the tab's stack but keep the tab bar.
   const flat = !nav.outside && isFlatPage(nav.path);
-  const pushed = Boolean(nav.outside) || (nav.depth > 1 && !flat) || Boolean(librarySub) || editorOpen;
+  const pushed = Boolean(nav.outside) || (nav.depth > 1 && !flat) || Boolean(librarySub) || editorShown;
   // The tab bar hides on pushed screens, in sheets and in full-screen modes (DESIGN.md 3.1).
-  const sheetOpen = Boolean(authMode);
+  const sheetOpen = deletingAccount;
   // Wide layout (DESIGN.md 4.20): a sidebar instead of the tab bar, the tab's root in a list column,
   // and the pushed screen in a detail pane.
   const wide = useWideLayout();
@@ -1729,11 +1808,11 @@ function App() {
   useScrollMemory(screenKey, nav.lastKind);
   const screenRef = useRef<HTMLDivElement>(null);
   useEdgeSwipeBack(
-    !wide && pushed && !authMode && !visibilityRecipe,
+    !wide && pushed && !deletingAccount && !visibilityRecipe,
     () => nav.back({ animate: false }),
     screenRef,
   );
-  const heroOnTop = !wide && !editorOpen && route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
+  const heroOnTop = !wide && !editorShown && route.name === "library" && !showPosts && Boolean(detail?.imageUrl);
   const discoverMounted = useRef(false);
   if (route.name === "discover") discoverMounted.current = true;
 
@@ -1748,13 +1827,13 @@ function App() {
         onJoin={(code) => navigate(`/join/${code}`)}
         onOpenJoinForm={() => openFromList("/classes/join")}
         onOpenCreateForm={() => openFromList("/classes/new")}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
       />
     ) : route.name === "classJoin" ? (
       <JoinClassScreen
         token={token}
         onBack={() => nav.back()}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
         // Joined: the class takes the form's place. Waiting for approval: back to the list, where it shows.
         onJoined={(id) => (id ? nav.openFromRoot(`/classes/${id}`) : nav.back())}
       />
@@ -1762,7 +1841,7 @@ function App() {
       <CreateClassScreen
         token={token}
         onBack={() => nav.back()}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
         onCreated={(id) => nav.openFromRoot(`/classes/${id}`)}
       />
     ) : route.name === "class" ? (
@@ -1777,7 +1856,8 @@ function App() {
       <JoinScreen
         code={route.code}
         token={token}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
+        onCreateAccount={() => openAccountPage("createAccount")}
         onOpenClass={(id) => navigate(`/classes/${id}`)}
         onBack={() => nav.back()}
       />
@@ -1805,10 +1885,10 @@ function App() {
             message={instagramLink ? t("add.gate.linkKept") : t("add.gate.message")}
             actions={
               <>
-                <Button block onClick={() => askToSignInForAdd("login")}>
+                <Button block onClick={() => askToSignInForAdd("signIn")}>
                   {t("account.signIn")}
                 </Button>
-                <Button kind="tinted" block onClick={() => askToSignInForAdd("register")}>
+                <Button kind="tinted" block onClick={() => askToSignInForAdd("createAccount")}>
                   {t("account.createAccount")}
                 </Button>
               </>
@@ -1933,17 +2013,53 @@ function App() {
         selected={wide && nav.tab === "you" && nav.depth > 1 ? nav.route.name : undefined}
         user={user}
         unread={youBadge}
-        onSignIn={() => setAuthMode("login")}
-        onCreateAccount={() => setAuthMode("register")}
+        onSignIn={() => openAccountPage("signIn")}
+        onCreateAccount={() => openAccountPage("createAccount")}
         onOpenNotifications={() => openFromList("/notifications")}
         onOpenHistory={() => openFromList("/history")}
         onOpenPrivacy={() => openFromList("/privacy")}
         onOpenShareSetup={() => openFromList("/share-setup")}
         onSignOut={handleLogout}
-        onDeleteAccount={() => setAuthMode("delete")}
-        onSaveName={saveDisplayName}
+        onOpenProfile={() => openFromList(ACCOUNT_PATHS.profile)}
         onLanguageChange={(value) => void changeLanguage(value)}
       />
+    ) : route.name === "signIn" ? (
+      <SignInScreen
+        email={accountEmail}
+        onEmail={setAccountEmail}
+        onBack={() => nav.back()}
+        onSubmit={signIn}
+        onForgot={() => openAccountPage("forgotPassword")}
+        onCreateAccount={() => openAccountPage("createAccount")}
+      />
+    ) : route.name === "createAccount" ? (
+      <CreateAccountScreen
+        email={accountEmail}
+        onEmail={setAccountEmail}
+        onBack={() => nav.back()}
+        onSubmit={register}
+        onSignIn={() => openAccountPage("signIn")}
+      />
+    ) : route.name === "forgotPassword" ? (
+      <ForgotPasswordScreen
+        email={accountEmail}
+        onEmail={setAccountEmail}
+        onBack={() => nav.back()}
+        onSubmit={sendResetCode}
+        onSignIn={() => openAccountPage("signIn")}
+      />
+    ) : route.name === "confirmEmail" || route.name === "newPassword" ? (
+      <CodeScreen
+        key={route.name}
+        kind={route.name === "newPassword" ? "newPassword" : "confirm"}
+        sentTo={accountCode?.email ?? ""}
+        onBack={() => nav.back()}
+        onSubmit={route.name === "newPassword" ? resetPassword : confirmEmail}
+        onResend={resendCode}
+        onSignIn={token ? null : () => openAccountPage("signIn")}
+      />
+    ) : route.name === "profile" ? (
+      <ProfileScreen user={user} onBack={() => nav.back()} onSave={saveProfile} onDeleteAccount={() => setDeletingAccount(true)} />
     ) : route.name === "history" ? (
       <HistoryScreen
         entries={history}
@@ -2003,7 +2119,7 @@ function App() {
         onAddTag={(tag) => addRecipeTag(recipe, tag)}
         onSaveIngredient={(index, changes) => saveIngredient(recipe, index, changes)}
         onDelete={() => deleteRecipe(recipe.id)}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
       />
     );
   }
@@ -2059,8 +2175,8 @@ function App() {
             message={t("library.favoritesGate.message")}
             actions={
               <>
-                <Button block onClick={() => setAuthMode("login")}>{t("account.signIn")}</Button>
-                <Button kind="tinted" block onClick={() => setAuthMode("register")}>{t("account.createAccount")}</Button>
+                <Button block onClick={() => openAccountPage("signIn")}>{t("account.signIn")}</Button>
+                <Button kind="tinted" block onClick={() => openAccountPage("createAccount")}>{t("account.createAccount")}</Button>
               </>
             }
           />
@@ -2129,6 +2245,7 @@ function App() {
       parentLabel={t("screen.recipe")}
       parentHref={nav.path}
       leaveRef={editLeave}
+      hidden={!editorShown}
       onSave={saveEditRecipe}
       onLinkRejected={reportRejectedLink}
       onClose={() => closeEditor()}
@@ -2147,25 +2264,26 @@ function App() {
       parentLabel={t("tab.add")}
       parentHref={nav.path}
       leaveRef={editLeave}
+      hidden={!editorShown}
       onSave={saveManualRecipe}
       onClose={() => closeEditor()}
     />
   ) : null;
 
   // Phone: one screen at a time.
-  const content = editorView ?? renderRoute(route) ?? detailView ?? libraryRoot;
+  const content = editorShown ? null : (renderRoute(route) ?? detailView ?? libraryRoot);
   // Wide: the tab's root in the list column, the pushed page (or Library's recipe) in the detail pane.
   const listView = nav.tab === "library" ? libraryRoot : renderRoute(parseRoute(TAB_ROOTS[nav.tab]));
-  const paneView = editorView ?? (nav.outside || nav.depth > 1 ? renderRoute(route) : nav.tab === "library" ? detailView : null);
+  const paneView = editorShown ? null : (nav.outside || nav.depth > 1 ? renderRoute(route) : nav.tab === "library" ? detailView : null);
   /** The pane's page was opened from the list, which stays visible: no back button. */
-  const paneFirstLevel = !editorOpen && !nav.outside && (nav.depth === 2 || (nav.depth === 1 && !showPosts));
+  const paneFirstLevel = !editorShown && !nav.outside && (nav.depth === 2 || (nav.depth === 1 && !showPosts));
   const discoverView = discoverMounted.current && (
     <div hidden={(wide ? nav.tab : route.name) !== "discover"}>
       <DiscoverScreen
         token={token}
         selectedId={wide && nav.route.name === "public" ? nav.route.id : undefined}
         onOpenRecipe={(id) => openFromList(`/r/${id}`)}
-        onNeedAuth={() => setAuthMode("login")}
+        onNeedAuth={() => openAccountPage("signIn")}
         onSetFavorite={setFavorite}
       />
     </div>
@@ -2217,12 +2335,14 @@ function App() {
           </div>
           <main ref={screenRef} className="wide-pane">
             <HideBackContext.Provider value={paneFirstLevel}>
-              {paneView ?? <WidePanePlaceholder tab={nav.tab} />}
+              {editorView}
+              {paneView ?? (editorShown ? null : <WidePanePlaceholder tab={nav.tab} />)}
             </HideBackContext.Provider>
           </main>
         </>
       ) : (
         <div ref={screenRef} className="ui-stack-screen">
+          {editorView}
           {content}
           {discoverView}
         </div>
@@ -2243,27 +2363,7 @@ function App() {
           <TabBar current={nav.tab} onSelect={selectTab} tabs={tabItems} />
         </div>
       )}
-      {authMode && (
-        <AccountSheet
-          key={user ? "in" : "out"}
-          view={authMode}
-          verifyEmail={verifyEmail}
-          resetEmail={resetEmail}
-          onView={setAuthMode}
-          onClose={() => {
-            setAuthMode(null);
-            setAddAfterSignIn(false);
-          }}
-          onSignIn={(email, password) => signIn(email, password)}
-          onRegister={register}
-          onVerify={verifyCode}
-          onResendVerification={resendVerification}
-          onForgot={sendResetCode}
-          onReset={resetPassword}
-          onResendReset={resendResetCode}
-          onDeleteAccount={deleteAccount}
-        />
-      )}
+      {deletingAccount && <DeleteAccountSheet onClose={() => setDeletingAccount(false)} onDelete={deleteAccount} />}
 
       {failureDialog && (
         <Alert
@@ -2279,7 +2379,7 @@ function App() {
                   kind: "filled",
                   onClick: () => {
                     setFailureDialog(null);
-                    setAuthMode("login");
+                    openAccountPage("signIn");
                   },
                 },
           ]}

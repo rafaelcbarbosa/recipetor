@@ -49,9 +49,9 @@ test("share links queue as their post, and rejected links email the admin once",
       body: JSON.stringify(body),
     });
   try {
-    await post("/api/auth/register", { email: "cook@example.com", password: "secret1" });
+    await post("/api/auth/register", { email: "cook@example.com", password: "secret12" });
     await post("/api/auth/verify-email", { email: "cook@example.com", code: "123456" });
-    const { token } = await (await post("/api/auth/login", { email: "cook@example.com", password: "secret1" })).json();
+    const { token } = await (await post("/api/auth/login", { email: "cook@example.com", password: "secret12" })).json();
     emails.length = 0;
 
     assert.equal((await post("/api/recipes/import", { url: "https://www.instagram.com/share/BAZMRvdFIR" }, token)).status, 202);

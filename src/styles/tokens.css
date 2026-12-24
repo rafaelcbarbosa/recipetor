@@ -29,6 +29,7 @@
   --r-field: 12px;
   --r-menu: 20px;
   --r-tile: 7px;
+  --r-tile-large: 18px; /* Profile tile (4.7.1) */
   --r-capsule: 999px;
 
   /* 2.6 Materials */

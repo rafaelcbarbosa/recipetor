@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Alert, Button, ButtonStack, Icon, LargeTitleHeader, Menu, Row, Section, Sheet, TextRow } from "../ui";
+import { useRef, useState } from "react";
+import { Button, ButtonStack, Icon, LargeTitleHeader, Menu, Row, Section } from "../ui";
 import { LANGUAGE_OPTIONS, useLanguageSetting, type LanguageSetting } from "../lib/language";
 import { useT } from "../lib/i18n";
 import { setUnitSetting, useUnitSetting } from "../lib/unitSystem";
@@ -114,8 +114,8 @@ type User = { email: string; displayName?: string | null; isSiteAdmin?: boolean;
 
 /**
  * You (DESIGN.md 4.7), a tab root that replaces the v2.0 Account sheet: the signed-out gate, or the
- * profile, Notifications, History, Privacy, Admin (Telemetry, App flow), Sign out and Delete account.
- * Sign in, create account and the delete password step stay in the Account sheet.
+ * profile, Notifications, History, Privacy, Admin (Telemetry, App flow) and Sign out. Sign in, create
+ * account and Profile (with Delete account) are the flat screens in AccountScreens.tsx.
  */
 export function YouScreen({
   user,
@@ -128,8 +128,7 @@ export function YouScreen({
   onOpenShareSetup,
   onLanguageChange,
   onSignOut,
-  onDeleteAccount,
-  onSaveName,
+  onOpenProfile,
   selected,
 }: {
   /** Wide layout: the page open in the detail pane ("notifications", "history"…), to highlight its row. */
@@ -144,33 +143,9 @@ export function YouScreen({
   onOpenShareSetup: () => void;
   onLanguageChange: (value: LanguageSetting) => void;
   onSignOut: () => void;
-  /** Opens the password confirmation, after the alert here. */
-  onDeleteAccount: () => void;
-  onSaveName: (name: string) => Promise<string | null>;
+  onOpenProfile: () => void;
 }) {
   const t = useT();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  function openEdit() {
-    setName(user?.displayName ?? "");
-    setError("");
-    setEditing(true);
-  }
-
-  async function saveName(event?: FormEvent) {
-    event?.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    const result = await onSaveName(name.trim());
-    setBusy(false);
-    if (result) setError(result);
-    else setEditing(false);
-  }
-
   if (!user) {
     return (
       <div className="you ui-root">
@@ -213,7 +188,8 @@ export function YouScreen({
           title={user.displayName || t("pane.you.title")}
           subtitle={user.email}
           chevron
-          onClick={openEdit}
+          selected={selected === "profile"}
+          onClick={onOpenProfile}
         />
       </Section>
       <Section>
@@ -241,38 +217,6 @@ export function YouScreen({
       <Section>
         <Row title={t("you.signOut")} destructive onClick={onSignOut} />
       </Section>
-      <Section>
-        <Row title={t("you.deleteAccount")} destructive onClick={() => setConfirmDelete(true)} />
-      </Section>
-
-      {editing && (
-        <Sheet title={t("you.profile.title")} detent="medium" grouped onClose={() => setEditing(false)} onConfirm={() => void saveName()} confirmLabel={t("common.save")} busy={busy}>
-          <form onSubmit={(event) => void saveName(event)} noValidate>
-            <Section footer={error || t("you.profile.footer")} error={Boolean(error)}>
-              <TextRow label={t("you.profile.name")} value={name} onChange={setName} autoComplete="name" placeholder={t("you.profile.placeholder")} maxLength={80} enterKeyHint="done" />
-            </Section>
-          </form>
-        </Sheet>
-      )}
-
-      {confirmDelete && (
-        <Alert
-          title={t("you.delete.title")}
-          message={t("you.delete.message")}
-          onDismiss={() => setConfirmDelete(false)}
-          actions={[
-            { label: t("common.cancel"), kind: "gray", onClick: () => setConfirmDelete(false) },
-            {
-              label: t("common.continue"),
-              kind: "danger",
-              onClick: () => {
-                setConfirmDelete(false);
-                onDeleteAccount();
-              },
-            },
-          ]}
-        />
-      )}
     </div>
   );
 }

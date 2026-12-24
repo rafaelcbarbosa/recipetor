@@ -80,6 +80,7 @@ export function RecipeEditScreen({
   onSave,
   onClose,
   onLinkRejected,
+  hidden = false,
 }: {
   mode: "manual" | "edit";
   initial: RecipeFormValues;
@@ -98,6 +99,8 @@ export function RecipeEditScreen({
   onClose: () => void;
   /** A pasted link Add a link turned down, as typed. */
   onLinkRejected?: (link: string) => void;
+  /** Out of sight, keeping what was typed, while the person signs in again (DESIGN.md 4.7.1). */
+  hidden?: boolean;
 }) {
   const t = useT();
   const [values, setValues] = useState(initial);
@@ -260,7 +263,7 @@ export function RecipeEditScreen({
     item.name.trim() || t("form.ingredient.unnamed", { n: index + 1 });
 
   return (
-    <div className="recipe-edit ui-root">
+    <div className="recipe-edit ui-root" hidden={hidden}>
       <LargeTitleBreadcrumb
         parent={parentLabel}
         parentHref={parentHref}

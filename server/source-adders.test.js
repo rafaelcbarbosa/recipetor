@@ -27,9 +27,9 @@ test("each video records who added it, and the recipe names everyone in order (D
   const directory = mkdtempSync(join(tmpdir(), "recipetor-source-adders-"));
   const store = createRecipeStore(join(directory, "recipes.sqlite"), { generateCode: () => "123456", emailSender: async () => true });
   try {
-    const ana = store.createUser("ana@example.test", "secret1", "Ana");
-    const maya = store.createUser("maya@example.test", "secret1", "Maya");
-    const bo = store.createUser("bo@example.test", "secret1", null);
+    const ana = store.createUser("ana@example.test", "secret12", "Ana");
+    const maya = store.createUser("maya@example.test", "secret12", "Maya");
+    const bo = store.createUser("bo@example.test", "secret12", null);
     const first = store.saveImported("https://www.instagram.com/reel/A/", recipe, ana.id).recipe;
     store.setRecipeVisibility(first.id, "public", [], ana.id);
     // The same recipe from two more posts: it gains their links.

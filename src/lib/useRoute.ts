@@ -6,6 +6,7 @@ import {
   depth as stackDepth,
   initialNav,
   isFlatPage,
+  leaveAccountNav,
   navigateNav,
   openFromRootNav,
   openInHomeTabNav,
@@ -17,7 +18,18 @@ import {
   type TabId,
 } from "./navStack";
 
-export { isFlatPage, parseRoute, TAB_ROOTS, type Route, type TabId } from "./navStack";
+export {
+  ACCOUNT_PATHS,
+  accountRedirect,
+  isAccountPage,
+  isFlatPage,
+  parseRoute,
+  TAB_ROOTS,
+  type AccountCodeKind,
+  type AccountPageName,
+  type Route,
+  type TabId,
+} from "./navStack";
 
 export type NavKind = "push" | "pop" | "tab";
 
@@ -165,6 +177,12 @@ export function useNavigation(handlers: InTabHandlers) {
     [apply],
   );
 
+  /** Done with the account pages (DESIGN.md 4.7.1): in place, with no slide. */
+  const leaveAccount = useCallback(
+    (to?: string, tab?: TabId) => apply(leaveAccountNav(stateRef.current, to, tab), "tab"),
+    [apply],
+  );
+
   const back = useCallback(({ animate = true }: { animate?: boolean } = {}) => {
     const leavingFlat = isFlatPage(currentPath(stateRef.current)) && !stateRef.current.outside;
     withTransition("pop", () => void backNow(), animate && !leavingFlat);
@@ -218,6 +236,7 @@ export function useNavigation(handlers: InTabHandlers) {
     navigate,
     openFromRoot,
     openInHomeTab,
+    leaveAccount,
     back,
     selectTab,
     transition,
