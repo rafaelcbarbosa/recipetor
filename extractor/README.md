@@ -7,8 +7,8 @@ for a strict recipe JSON, validates it, and writes a 480 px thumbnail.
 Video posts are downloaded with `yt-dlp`. Photo posts and carousels are downloaded
 with `gallery-dl`, which needs Instagram cookies from a logged-in browser
 (`RECIPE_IG_COOKIES`). Photos, carousel slides, and frames sampled from videos
-are also sent to a multimodal LLM (`RECIPE_VISION_MODEL`, default
-`deepseek-v4.1-flash-free`) so recipe cards, ingredient screenshots, and
+are also sent to a multimodal LLM (`RECIPE_VISION_MODEL`, default the
+text model) so recipe cards, ingredient screenshots, and
 visibly demonstrated steps can be read directly.
 
 Setup:
@@ -33,9 +33,9 @@ Environment variables used by the server when spawning the script:
 | --- | --- | --- |
 | `RECIPE_EXTRACTOR_PYTHON` | `extractor/.venv/bin/python` | Python interpreter |
 | `RECIPE_EXTRACTOR_SCRIPT` | `extractor/recipe_extract.py` | Script path |
-| `RECIPE_EXTRACTOR_MODEL` | `beam-free` | LLM model |
-| `RECIPE_EXTRACTOR_BASE_URL` | `https://opencode.ai/zen/go/v1` | LLM base URL |
-| `RECIPE_EXTRACTOR_API_KEY` | `RECIPE_API_KEY` / `OPENCODE_GO_API_KEY` / `~/.hermes/.env` | LLM key |
+| `RECIPE_EXTRACTOR_MODEL` | `hermes-agent` | LLM model |
+| `RECIPE_EXTRACTOR_BASE_URL` | `http://172.17.0.1:8642/v1` (Hermes) | LLM base URL |
+| `RECIPE_EXTRACTOR_API_KEY` | `RECIPE_API_KEY` | LLM key (for Hermes, its `API_SERVER_KEY`) |
 | `RECIPE_EXTRACTOR_WHISPER_MODEL` | `medium` | faster-whisper model |
 | `RECIPE_EXTRACTOR_LANGUAGE` | `auto` | `auto` or a language code |
 | `RECIPE_EXTRACTOR_OCR_LANGS` | `por+eng` | tesseract languages |
@@ -48,10 +48,10 @@ Extractor-only environment variables (passed through by both modes):
 | --- | --- | --- |
 | `RECIPE_IG_COOKIES` | unset | Netscape `cookies.txt` from a logged-in Instagram browser. Required for photo posts/carousels. Keep it in a `0700` directory with mode `0600`; the extractor uses a private copy so downloaders cannot rewrite it. |
 | `RECIPE_VISION` | `1` | Send post images and video frames to the vision model (`0` disables). |
-| `RECIPE_VISION_MODEL` | `deepseek-v4.1-flash-free` | Free multimodal model used only when images/video frames are attached. Falls back to the text model without images if vision is rejected or its free quota is exhausted. |
-| `RECIPE_VISION_BASE_URL` | `https://opencode.ai/zen/v1` | Base URL for the free vision model (the text model stays on `zen/go`). |
-| `RECIPE_VISION_FALLBACK_MODEL` | `deepseek-v4.1-flash` | Paid vision model used only when the free quota is exhausted (empty disables). |
-| `RECIPE_VISION_FALLBACK_BASE_URL` | `https://opencode.ai/zen/go/v1` | Base URL for the paid vision fallback. |
+| `RECIPE_VISION_MODEL` | the text model | Multimodal model used when images/video frames are attached. Falls back to the text model without images if vision is rejected or out of quota. |
+| `RECIPE_VISION_BASE_URL` | the text endpoint | Base URL for the vision model. |
+| `RECIPE_VISION_FALLBACK_MODEL` | empty | Vision model to try when the main one is out of quota (empty disables). |
+| `RECIPE_VISION_FALLBACK_BASE_URL` | the text endpoint | Base URL for the vision fallback. |
 
 ## HTTP job service
 
@@ -59,7 +59,8 @@ The optional FastAPI wrapper adds a job API with live progress:
 
 ```sh
 RECIPE_API_TOKEN=<token> \
-RECIPE_MEDIA_DIR=$HOME/recipe-extractor-media \
+RECIPE_API_KEY=<AI key> \
+RECIPE_MEDIA_DIR=$HOME/recipetor-extractor-media \
 RECIPE_WHISPER_MODEL=medium \
 RECIPE_LANGUAGE=auto \
 RECIPE_COMPUTE_NUTRITION=1 \

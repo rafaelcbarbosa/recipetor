@@ -96,7 +96,7 @@ if [ "$LOCAL" != "$REMOTE" ]; then
     trap - ERR
     if [ "$APP_UP" = true ]; then
         echo "$(date): ERROR - Server started but extractor not available"
-        notify_failure "The update is live and the site is up, but the app can't reach the recipe extractor on the NAS (192.168.1.190:8099). New recipes wait in the queue until it's back."
+        notify_failure "The update is live and the site is up, but the app can't reach the recipe extractor on this server (127.0.0.1:8099, recipe-extractor service). New recipes wait in the queue until it's back."
     else
         echo "$(date): ERROR - Server did not start"
         notify_failure "The app did not start after the update, so the site is down. The service log below shows why."

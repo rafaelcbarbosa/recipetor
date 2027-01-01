@@ -1,3 +1,4 @@
+# Only when the extractor runs on a different machine from the app; not used on challenger.
 [Unit]
 Description=Recipetor extractor reverse tunnel
 After=network-online.target recipe-extractor.service
@@ -6,7 +7,7 @@ Wants=network-online.target
 [Service]
 User=coxinha
 Group=coxinha
-ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:8099:127.0.0.1:8099 coxinha@192.168.1.200
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:8099:127.0.0.1:8099 coxinha@challenger.home
 Restart=always
 RestartSec=5
 

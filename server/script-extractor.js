@@ -76,7 +76,7 @@ function parseStdout(stdout) {
 export function createScriptExtractor({
   pythonBin = process.env.RECIPE_EXTRACTOR_PYTHON || DEFAULT_PYTHON,
   scriptPath = process.env.RECIPE_EXTRACTOR_SCRIPT || DEFAULT_SCRIPT,
-  model = process.env.RECIPE_EXTRACTOR_MODEL || "beam-free",
+  model = process.env.RECIPE_EXTRACTOR_MODEL || "hermes-agent",
   baseUrl = process.env.RECIPE_EXTRACTOR_BASE_URL || "",
   apiKey = process.env.RECIPE_EXTRACTOR_API_KEY || process.env.RECIPE_API_KEY || "",
   whisperModel = process.env.RECIPE_EXTRACTOR_WHISPER_MODEL || "medium",

@@ -18,7 +18,7 @@ console.error("[3/7] Transcribing audio (faster-whisper: medium)");
 console.error("[4/7] Reading on-screen text (tesseract: por+eng)");
 console.error("[5/7] Generating thumbnail (480px JPEG)");
 console.error(\`       thumbnail: \${thumbnail} (1 KB)\`);
-console.error("[6/7] Extracting recipe (LLM: beam-free)");
+console.error("[6/7] Extracting recipe (LLM: hermes-agent)");
 console.error("[7/7] Validating recipe JSON");
 console.log(JSON.stringify({
   title: "Test recipe",

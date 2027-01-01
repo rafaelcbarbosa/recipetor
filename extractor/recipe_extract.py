@@ -6,7 +6,7 @@ Pipeline
 1. ``yt-dlp`` downloads the post media (video and/or carousel images) and metadata.
 2. ``ffmpeg`` extracts the audio; ``faster-whisper`` transcribes the narration.
 3. ``ffmpeg`` samples video frames; ``tesseract`` OCRs frames and images.
-4. An OpenAI-compatible LLM (OpenCode Go by default) turns caption + transcript +
+4. An OpenAI-compatible LLM (Hermes by default) turns caption + transcript +
    OCR into the strict recipe JSON schema.
 5. A small 480px-wide JPEG thumbnail is taken from the cover image / carousel /
    video frame / page ``og:image`` and cached on disk.
@@ -357,23 +357,15 @@ def require(binary: str, hint: str) -> None:
         raise RuntimeError(f"'{binary}' not found. {hint}")
 
 
+# The Hermes API server on the extractor's own machine (SERVER.md, "Current deployment").
+DEFAULT_MODEL = "hermes-agent"
+DEFAULT_BASE_URL = "http://172.17.0.1:8642/v1"
+
+
 def load_api_key(explicit: str | None) -> str:
     if explicit:
         return explicit.strip()
-    for var in ("RECIPE_API_KEY", "OPENCODE_GO_API_KEY", "OPENCODE_ZEN_API_KEY"):
-        value = os.environ.get(var, "").strip()
-        if value:
-            return value
-    env_file = Path.home() / ".hermes" / ".env"
-    if env_file.exists():
-        for line in env_file.read_text(errors="ignore").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            name, value = line.split("=", 1)
-            if name.strip() in ("OPENCODE_GO_API_KEY", "OPENCODE_ZEN_API_KEY"):
-                return value.strip().strip('"').strip("'")
-    return ""
+    return os.environ.get("RECIPE_API_KEY", "").strip()
 
 
 def media_kind(path: Path) -> str:
@@ -1052,9 +1044,8 @@ def chat_completion(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
-        # Cloudflare fronting the OpenCode relay rejects Python's default UA (error 1010).
+        # Some hosted endpoints reject Python's default user agent.
         "User-Agent": BROWSER_UA,
-        "x-opencode-session": f"recipe-extract-{uuid.uuid4().hex[:16]}",
     }
 
     def post(body: dict) -> dict:
@@ -1328,8 +1319,8 @@ def clean_translations(obj: dict, progress: "Progress | None" = None) -> dict:
 def translate_recipe(
     recipe: dict,
     *,
-    model: str = "beam-free",
-    base_url: str = "https://opencode.ai/zen/go/v1",
+    model: str = DEFAULT_MODEL,
+    base_url: str = DEFAULT_BASE_URL,
     api_key: str | None = None,
     progress: Progress | None = None,
     verbose: bool = False,
@@ -1358,7 +1349,7 @@ def translate_recipe(
 
     resolved_key = load_api_key(api_key)
     if not resolved_key:
-        raise RuntimeError("No API key. Set RECIPE_API_KEY or OPENCODE_GO_API_KEY.")
+        raise RuntimeError("No API key. Set RECIPE_API_KEY.")
     progress = progress or Progress(1, verbose=verbose)
     progress.step(f"Translating recipe (LLM: {model})")
     messages = [
@@ -1397,8 +1388,8 @@ def translate_recipe(
 def normalize_recipe_text(
     text: str,
     *,
-    model: str = "beam-free",
-    base_url: str = "https://opencode.ai/zen/go/v1",
+    model: str = DEFAULT_MODEL,
+    base_url: str = DEFAULT_BASE_URL,
     api_key: str | None = None,
     compute_nutrition: bool = False,
     progress: Progress | None = None,
@@ -1419,8 +1410,7 @@ def normalize_recipe_text(
     resolved_key = load_api_key(api_key)
     if not resolved_key:
         raise RuntimeError(
-            "No API key. Set RECIPE_API_KEY or OPENCODE_GO_API_KEY "
-            "(or add it to ~/.hermes/.env)."
+            "No API key. Set RECIPE_API_KEY."
         )
 
     progress = progress or Progress(2, verbose=verbose)
@@ -1723,7 +1713,7 @@ def _vision_content_parts(
 
 
 def _vision_quota_exhausted(message: str) -> bool:
-    """Whether the vision request failed because the free quota ran out."""
+    """Whether the vision request failed because the quota ran out."""
     lowered = message.lower()
     return (
         "freeusagelimiterror" in lowered
@@ -1749,13 +1739,13 @@ def _vision_unavailable(message: str) -> bool:
 def extract_recipe(
     url: str,
     *,
-    model: str = "beam-free",
+    model: str = DEFAULT_MODEL,
     vision_model: str | None = None,
     vision_base_url: str | None = None,
     vision_api_key: str | None = None,
     vision_fallback_model: str | None = None,
     vision_fallback_base_url: str | None = None,
-    base_url: str = "https://opencode.ai/zen/go/v1",
+    base_url: str = DEFAULT_BASE_URL,
     api_key: str | None = None,
     whisper_model: str = "small",
     language: str | None = "pt",
@@ -1778,21 +1768,22 @@ def extract_recipe(
     resolved_key = load_api_key(api_key)
     vision_base = (
         vision_base_url
-        or os.getenv("RECIPE_VISION_BASE_URL", "https://opencode.ai/zen/v1")
+        or os.getenv("RECIPE_VISION_BASE_URL")
+        or base_url
     ).rstrip("/")
     vision_key = load_api_key(vision_api_key) if vision_api_key else resolved_key
     vision_fallback = (
         vision_fallback_model
-        or os.getenv("RECIPE_VISION_FALLBACK_MODEL", "deepseek-v4.1-flash")
+        or os.getenv("RECIPE_VISION_FALLBACK_MODEL", "")
     ).strip() or None
     vision_fallback_base = (
         vision_fallback_base_url
-        or os.getenv("RECIPE_VISION_FALLBACK_BASE_URL", "https://opencode.ai/zen/go/v1")
+        or os.getenv("RECIPE_VISION_FALLBACK_BASE_URL")
+        or base_url
     ).rstrip("/")
     if not raw_context and not resolved_key:
         raise RuntimeError(
-            "No API key. Set RECIPE_API_KEY or OPENCODE_GO_API_KEY "
-            "(or add it to ~/.hermes/.env)."
+            "No API key. Set RECIPE_API_KEY."
         )
 
     total_steps = 2  # metadata + download
@@ -1880,13 +1871,11 @@ def extract_recipe(
         active_model = model
         active_base = base_url
         active_key = resolved_key
-        # Vision tiers: "free" -> "paid" (quota exhausted) -> text-only.
+        # Vision tiers: "free" (main model) -> "paid" (fallback model, if set) -> text-only.
         tier = "free" if vision_parts else "text"
         last_vision_error = [""]
         if vision_parts:
-            active_model = vision_model or os.getenv(
-                "RECIPE_VISION_MODEL", "deepseek-v4.1-flash-free"
-            )
+            active_model = vision_model or os.getenv("RECIPE_VISION_MODEL") or model
             active_base = vision_base
             active_key = vision_key
             progress.detail(
@@ -1928,15 +1917,15 @@ def extract_recipe(
                 last_vision_error[0] = str(exc)
                 if tier == "text" or not _vision_unavailable(str(exc)):
                     raise
-                # Free quota is gone: try the paid vision model on the text
-                # endpoint before giving up on images entirely.
+                # Try the fallback vision model, if one is set, before giving
+                # up on images entirely.
                 if tier == "free" and vision_fallback:
                     tier = "paid"
                     active_model = vision_fallback
                     active_base = vision_fallback_base
                     active_key = resolved_key
                     progress.warn(
-                        f"free vision quota exhausted ({str(exc)[:120]}); "
+                        f"vision quota exhausted ({str(exc)[:120]}); "
                         f"retrying vision with {active_model}"
                     )
                     progress.detail(f"vision fallback endpoint: {active_base}")
@@ -2034,28 +2023,28 @@ def main(argv: list[str] | None = None) -> int:
         description="Extract a complete recipe from a social-media URL as JSON.",
     )
     parser.add_argument("url", help="post URL (Instagram, TikTok, YouTube, ...)")
-    parser.add_argument("--model", default=os.getenv("RECIPE_MODEL", "beam-free"),
-                        help="LLM model (default: beam-free, or $RECIPE_MODEL)")
-    parser.add_argument("--base-url", default=os.getenv("RECIPE_BASE_URL", "https://opencode.ai/zen/go/v1"),
-                        help="OpenAI-compatible base URL (default: OpenCode Go)")
+    parser.add_argument("--model", default=os.getenv("RECIPE_MODEL") or DEFAULT_MODEL,
+                        help=f"LLM model (default: $RECIPE_MODEL or {DEFAULT_MODEL})")
+    parser.add_argument("--base-url", default=os.getenv("RECIPE_BASE_URL") or DEFAULT_BASE_URL,
+                        help="OpenAI-compatible base URL (default: $RECIPE_BASE_URL or Hermes)")
     parser.add_argument("--api-key", default=None,
-                        help="API key (default: $RECIPE_API_KEY / $OPENCODE_GO_API_KEY / ~/.hermes/.env)")
+                        help="API key (default: $RECIPE_API_KEY)")
     parser.add_argument("--vision-model",
-                        default=os.getenv("RECIPE_VISION_MODEL", "deepseek-v4.1-flash-free"),
+                        default=os.getenv("RECIPE_VISION_MODEL") or None,
                         help="multimodal model used for image/video-frame posts "
-                             "(default: deepseek-v4.1-flash-free)")
+                             "(default: the text model)")
     parser.add_argument("--vision-base-url",
-                        default=os.getenv("RECIPE_VISION_BASE_URL", "https://opencode.ai/zen/v1"),
-                        help="base URL for the vision model (default: free OpenCode endpoint)")
+                        default=os.getenv("RECIPE_VISION_BASE_URL") or None,
+                        help="base URL for the vision model (default: the text endpoint)")
     parser.add_argument("--vision-api-key", default=os.getenv("RECIPE_VISION_API_KEY") or None,
                         help="API key for the vision endpoint (default: $RECIPE_API_KEY)")
     parser.add_argument("--vision-fallback-model",
-                        default=os.getenv("RECIPE_VISION_FALLBACK_MODEL", "deepseek-v4.1-flash"),
-                        help="paid vision model used when the free quota is exhausted "
-                             "(default: deepseek-v4.1-flash; empty disables the fallback)")
+                        default=os.getenv("RECIPE_VISION_FALLBACK_MODEL", ""),
+                        help="vision model to try when the main one is out of quota "
+                             "(default: none)")
     parser.add_argument("--vision-fallback-base-url",
-                        default=os.getenv("RECIPE_VISION_FALLBACK_BASE_URL", "https://opencode.ai/zen/go/v1"),
-                        help="base URL for the paid vision fallback (default: the text endpoint)")
+                        default=os.getenv("RECIPE_VISION_FALLBACK_BASE_URL") or None,
+                        help="base URL for the vision fallback (default: the text endpoint)")
     parser.add_argument("--whisper-model", default=os.getenv("RECIPE_WHISPER_MODEL", "small"),
                         help="faster-whisper model (default: small)")
     parser.add_argument("--language", default=os.getenv("RECIPE_LANGUAGE", "pt"),
