@@ -15,27 +15,45 @@ strict recipe JSON, validates it, and writes a 480 px JPEG thumbnail.
 
 Video posts use `yt-dlp`. Photo posts and carousels use `gallery-dl` with a
 logged-in Instagram `cookies.txt` (`RECIPE_IG_COOKIES`); without cookies
-Instagram redirects image requests to its login page. Photo posts are also sent
-to a free multimodal model (`RECIPE_VISION_MODEL`, default
-`deepseek-v4.1-flash-free` on `RECIPE_VISION_BASE_URL`, default
-`https://opencode.ai/zen/v1`) so recipe cards, ingredient screenshots, and
-sampled video frames can be read from the images. The text model stays on
-`RECIPE_BASE_URL` (`beam-free` by default). When the free vision quota is
-exhausted, the extractor retries the images with the paid fallback model
-(`RECIPE_VISION_FALLBACK_MODEL`, default `deepseek-v4.1-flash` on
-`RECIPE_VISION_FALLBACK_BASE_URL`, default the text endpoint) and only falls
-back to text-only if that also fails or the images are rejected. Set
-`RECIPE_VISION_FALLBACK_MODEL=` (empty) to skip the paid fallback.
+Instagram redirects image requests to its login page. Posts with photos or
+sampled video frames go to the vision model (`RECIPE_VISION_MODEL` on
+`RECIPE_VISION_BASE_URL`), and posts without them to the text model
+(`RECIPE_MODEL` on `RECIPE_BASE_URL`). If the vision model is out of quota, the
+extractor tries `RECIPE_VISION_FALLBACK_MODEL` (empty skips this), and if images
+still don't work it falls back to text only.
+
+## Current deployment
+
+Everything runs on one machine, **challenger** (`challenger.home`,
+`192.168.20.200`), since December 2026:
+
+| Part | Where |
+| --- | --- |
+| Public site | `https://recipetor.barbtech.com` through Cloudflare Tunnel (`cloudflared`) to port 8787 |
+| App | `recipetor.service`, port 8787, in `~/recipetor` |
+| Extractor | `recipe-extractor.service`, `127.0.0.1:8099`, in `~/recipetor-extractor` |
+| AI | Hermes profile `wardrobe`, `http://172.17.0.1:8642/v1` (user service `hermes-gateway-wardrobe`) |
+| Deploys | `recipetor-auto-pull.timer`, every minute |
+| Settings | `~/recipetor/.env` (app), `~/.config/recipetor-extractor.env` (extractor) |
+
+The extractor uses Hermes for both text and images, with no fallback model. The
+`wardrobe` profile is shared with the wardrobe app and has no agent tools
+enabled. Keep it that way: captions come from strangers, and a profile with tools
+could be talked into running them. Its model and account are set in Hermes, not
+here.
+
+The NAS (`jam`, `192.168.10.190`, formerly `192.168.1.190`) ran the extractor
+before. Its copy is stopped and disabled.
 
 The extractor can run in two modes:
 
-1. **Local script** — the app spawns `extractor/recipe_extract.py` for each
+1. **Local script**: the app spawns `extractor/recipe_extract.py` for each
    queued job. This gives live progress directly from stderr, but needs enough
    RAM/CPU for whisper (a 2 GB board cannot run `medium`).
-2. **Remote job service** — the extractor service runs on a stronger machine and
-   exposes a small HTTP job API. The app polls it for progress and stores the
-   downloaded thumbnail. This is the recommended mode for low-RAM app hosts and
-   is what the `renegade` deployment uses via a reverse SSH tunnel.
+2. **Job service**: the extractor runs as its own service with a small HTTP job
+   API. The app polls it for progress and stores the downloaded thumbnail. This is
+   what challenger uses, with both services on the same machine. The service can
+   also run on a stronger machine when the app host is short on RAM.
 
 ## Requirements
 
@@ -45,7 +63,7 @@ The extractor can run in two modes:
 - Network access to Instagram (or TikTok/YouTube if you extend the allowlist).
 - An API key for an OpenAI-compatible LLM endpoint.
 - Enough RAM for the chosen whisper model. `medium` needs ~2 GB; a 2 GB host
-  should use the remote mode or a smaller model.
+  should run the job service on another machine or use a smaller model.
 
 ## 1. Set up the extractor
 
@@ -67,22 +85,24 @@ extractor/extract-recipe 'https://www.instagram.com/reel/ABC123/' \
 
 stdout is recipe JSON; progress is printed to stderr as `[1/7] ...` steps.
 
-## 2. Remote extractor service (recommended for low-RAM hosts)
+## 2. Extractor job service
 
-On the extractor host (for example the home server at `192.168.1.190`):
+On challenger these settings are in `~/.config/recipetor-extractor.env`, read by
+`recipe-extractor.service`. To run the service by hand:
 
 ```sh
 cd extractor
 RECIPE_API_TOKEN=<long random value> \
-RECIPE_MEDIA_DIR=$HOME/recipe-extractor-media \
-RECIPE_MODEL=beam-free \
-RECIPE_BASE_URL=https://opencode.ai/zen/go/v1 \
-RECIPE_API_KEY=<opencode-go key> \
+RECIPE_MEDIA_DIR=$HOME/recipetor-extractor-media \
+RECIPE_MODEL=hermes-agent \
+RECIPE_BASE_URL=http://172.17.0.1:8642/v1 \
+RECIPE_API_KEY=<API_SERVER_KEY from ~/.hermes/profiles/wardrobe/.env> \
 RECIPE_WHISPER_MODEL=medium \
 RECIPE_LANGUAGE=auto \
 RECIPE_COMPUTE_NUTRITION=1 \
-RECIPE_VISION_MODEL=deepseek-v4.1-flash-free \
-RECIPE_VISION_BASE_URL=https://opencode.ai/zen/v1 \
+RECIPE_VISION_MODEL=hermes-agent \
+RECIPE_VISION_BASE_URL=http://172.17.0.1:8642/v1 \
+RECIPE_VISION_FALLBACK_MODEL= \
 RECIPE_IG_COOKIES=$HOME/.config/recipetor-secrets/instagram-cookies.txt \
 .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8099 --workers 1
 ```
@@ -98,8 +118,9 @@ Endpoints:
 | `GET` | `/thumbnails/{id}.jpg` | no | cached 480 px JPEG |
 | `POST` | `/extract` | `X-API-Token` | synchronous compatibility endpoint |
 
-The current deployment lets the app host reach the extractor directly on the
-LAN. Restrict the port to the app host at the firewall:
+On challenger the service listens on loopback only, so there is no firewall rule
+to set. If you run it on a different machine from the app, bind it to the LAN and
+restrict the port to the app host:
 
 ```sh
 sudo ufw allow from <app-host-ip> to any port 8099 proto tcp
@@ -125,13 +146,13 @@ npm run build
 cp .env.example .env
 ```
 
-### Remote mode (app host)
+### Job service mode (used on challenger)
 
 ```sh
-# Direct LAN connection:
-RECIPE_EXTRACTOR_URL=http://192.168.1.190:8099
-# Or through the reverse tunnel:
-# RECIPE_EXTRACTOR_URL=http://127.0.0.1:8099
+# Same machine (challenger), or through a tunnel:
+RECIPE_EXTRACTOR_URL=http://127.0.0.1:8099
+# Extractor on another machine on the LAN:
+# RECIPE_EXTRACTOR_URL=http://<extractor-host>:8099
 RECIPE_EXTRACTOR_TOKEN=<same value as RECIPE_API_TOKEN>
 RECIPE_EXTRACTOR_COMPUTE_NUTRITION=1
 RECIPE_EXTRACTOR_TIMEOUT_MS=900000
@@ -139,13 +160,20 @@ RECIPE_EXTRACTOR_NORMALIZE_TIMEOUT_MS=180000
 RECIPETOR_MEDIA_DIR=./data/media
 ```
 
-### Local mode (extractor on the same host)
+To develop on another computer against challenger's extractor, use the same URL and
+token, and keep this tunnel open:
+
+```sh
+ssh -N -L 127.0.0.1:8099:127.0.0.1:8099 coxinha@challenger.home
+```
+
+### Local script mode
 
 ```sh
 RECIPE_EXTRACTOR_PYTHON=./extractor/.venv/bin/python
 RECIPE_EXTRACTOR_SCRIPT=./extractor/recipe_extract.py
-RECIPE_EXTRACTOR_MODEL=beam-free
-RECIPE_EXTRACTOR_BASE_URL=https://opencode.ai/zen/go/v1
+RECIPE_EXTRACTOR_MODEL=<model>
+RECIPE_EXTRACTOR_BASE_URL=<OpenAI-compatible base URL>
 RECIPE_EXTRACTOR_API_KEY=<your key>
 RECIPE_EXTRACTOR_WHISPER_MODEL=small
 RECIPE_EXTRACTOR_LANGUAGE=auto
@@ -202,16 +230,17 @@ The deploy script pulls the repo, installs packages when `package.json` or
 `extractor/.venv/` and `data/` are gitignored, so they survive the deploy's
 `git clean`.
 
-The script is kept in the repo as `deploy/auto-pull.sh`. Cron runs a copy at
-the repo root (untracked, and excluded from the `git clean`), because a script
+The script is kept in the repo as `deploy/auto-pull.sh`. On challenger,
+`recipetor-auto-pull.timer` runs a copy at the repo root every minute. The copy is
+separate (untracked, and excluded from the `git clean`), because a script
 that `git pull` rewrites while it runs can misbehave. To set it up on a new
 app host, or after changing `deploy/auto-pull.sh`:
 
 ```sh
 cp ~/recipetor/deploy/auto-pull.sh ~/recipetor/auto-pull.sh
 chmod +x ~/recipetor/auto-pull.sh
-crontab -e   # add:
-# * * * * * /home/coxinha/recipetor/auto-pull.sh >> /home/coxinha/recipetor/auto-pull.log 2>&1
+sudo systemctl enable --now recipetor-auto-pull.timer
+journalctl -u recipetor-auto-pull -n 20   # what the last runs did
 ```
 
 It needs passwordless `sudo systemctl restart recipetor` for the deploy user.
@@ -221,13 +250,19 @@ does not start, or it cannot reach the extractor), the script emails
 `RECIPETOR_ADMIN_EMAIL` from `.env` through the local Postfix, once per
 commit, with the end of `auto-pull.log` and the service log. Run any part of
 it with `DEPLOY_NOTIFY_DRY_RUN=1` to print the email instead of sending it.
-Postfix relays through Gmail (`[smtp.gmail.com]:587`), so its saved login must
-be a valid Google app password, or no email (deploy alerts or the app's
-verification codes) leaves the server.
+**Challenger has no Postfix yet** (checked 2027-01-01) and no `SMTP_*` settings in
+`.env`, so neither deploy alerts nor the app's verification and password reset
+codes are sent. For the app's codes, set `SMTP_*` to a mail provider. For deploy
+alerts, install Postfix and relay it through one, such as Gmail
+(`[smtp.gmail.com]:587`) with a Google app password.
 
-On the extractor host, keep the extractor service and the reverse tunnel running
-under systemd. The extractor's `extractor/.venv` and media directory are also
-local to that host.
+Deploys update the app only. The extractor runs from its own copy, so after
+changing `extractor/`, copy it over and restart it on challenger:
+
+```sh
+cp ~/recipetor/extractor/*.py ~/recipetor-extractor/
+sudo systemctl restart recipe-extractor
+```
 
 ## Queue & import behavior
 
@@ -260,6 +295,7 @@ Relevant API routes:
 | `GET` | `/api/telemetry` | Admin-only telemetry data |
 | `POST` | `/api/telemetry/clear-queue` | Admin-only: delete completed/failed queue history (recipes kept) |
 | `GET` | `/api/telemetry/extraction/:id/logs` | Admin-only: extractor logs for a job (success or failure) |
+| `POST` | `/api/telemetry/extraction/:id/retry` | Admin-only: extract a failed job again; the recipe goes to whoever added it |
 
 ## Queue progress
 
@@ -271,7 +307,7 @@ Each queued job records its stage and a live `stageLabel` from the extractor:
 [3/7] Transcribing audio (faster-whisper: medium)
 [4/7] Reading on-screen text (tesseract: por+eng)
 [5/7] Generating thumbnail (480px JPEG)
-[6/7] Extracting recipe (LLM: beam-free)
+[6/7] Extracting recipe (LLM: hermes-agent)
 [7/7] Validating recipe JSON
 ```
 
@@ -294,7 +330,9 @@ cuisine counts, extraction timings, and recent accesses.
 
 The dashboard includes the full list of registered users, and a
 **Clear queue history** button on the Recent extractions card that deletes
-completed and failed jobs only (imported recipes are kept).
+completed and failed jobs only (imported recipes are kept). Failed jobs in
+**Recent extractions** have a **Reprocess** button that queues them again for the
+person who added them.
 
 Extraction logs are stored on every finished job, successful or failed. The
 extractor service returns the last 200 stderr lines; the app saves them in the
@@ -320,12 +358,12 @@ extractor/extract-recipe 'https://www.instagram.com/reel/ABC123/' --raw
 
 ## Security
 
-- Keep the extractor API key in the app environment or `~/.hermes/.env`; it is
-  never sent to the browser.
+- Keep the extractor's AI key in `~/.config/recipetor-extractor.env` (mode 600); it
+  is never sent to the browser.
 - Keep `RECIPE_API_TOKEN` in the extractor service environment and use the same
   value in the app's `RECIPE_EXTRACTOR_TOKEN`.
-- Bind the extractor service to loopback and expose it only through the reverse
-  tunnel. Do not publish port 8099 through the firewall.
+- Keep the extractor service bound to loopback. Do not publish port 8099 through
+  the firewall.
 - Thumbnail URLs are unguessable hashes served from `/media/` and are intended
   to be public.
 - Point the app's HTTPS reverse proxy at port 8787 only.

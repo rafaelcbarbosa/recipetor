@@ -314,7 +314,7 @@ function render() {
         ariaLabel: `Duration of the last ${lastTen.length} extractions, ${failedOfTen} failed`,
       }) +
       `<div style="margin-top:20px">${table(
-        '<th scope="col" style="width:44%">Post</th><th scope="col" style="width:16%">Status</th><th scope="col" class="is-right" style="width:14%">Duration</th><th scope="col" class="is-right" style="width:12%">Time</th><th scope="col" class="is-right" style="width:14%">Logs</th>',
+        '<th scope="col" style="width:38%">Post</th><th scope="col" style="width:14%">Status</th><th scope="col" class="is-right" style="width:11%">Duration</th><th scope="col" class="is-right" style="width:9%">Time</th><th scope="col" class="is-right" style="width:11%">Logs</th><th scope="col" class="is-right" style="width:17%"><span class="tl-sr">Action</span></th>',
         lastTen
           .map(
             (job) => `<tr>
@@ -323,6 +323,7 @@ function render() {
               <td class="tl-num is-right">${escapeHtml(seconds(job.durationMs))}</td>
               <td class="tl-num tl-l2 is-right">${escapeHtml(clock(new Date(job.updatedAt)))}</td>
               <td class="is-right">${job.hasLogs || job.errorMessage ? `<button type="button" class="tl-link" data-job="${escapeHtml(job.id)}" data-error="${escapeHtml(job.errorMessage || "")}">${icon("file")}Logs</button>` : ""}</td>
+              <td class="is-right is-nowrap">${failedJobAction(job)}</td>
             </tr>`,
           )
           .join(""),
@@ -467,6 +468,15 @@ function render() {
             .join(""),
         )
       : empty("No activity recorded yet."));
+}
+
+/* ---------- Recent extractions: what can be done about a failed job ---------- */
+function failedJobAction(job) {
+  if (job.status !== "failed") return "";
+  if (job.retryState === "pending") return pill("open", "Waiting");
+  if (job.retryState === "processing") return pill("running", "Running");
+  if (job.retryState === "done") return '<span class="tl-fn">Done since</span>';
+  return `<button type="button" class="tl-btn small tinted" data-retry="${escapeHtml(job.id)}">Reprocess</button>`;
 }
 
 /* ---------- All recipes: sort, status and a Reprocess button on each ---------- */
@@ -706,6 +716,8 @@ $("dashboard").addEventListener("click", async (event) => {
     return render();
   }
   if (event.target.closest("#clear-queue")) return void clearQueue();
+  const retryButton = event.target.closest("[data-retry]");
+  if (retryButton && !retryButton.disabled) return void retryFailedJob(retryButton);
   const reprocessButton = event.target.closest("[data-reprocess]");
   if (reprocessButton && !reprocessButton.disabled) {
     reprocessButton.disabled = true;
@@ -718,6 +730,24 @@ $("dashboard").addEventListener("click", async (event) => {
     }
   }
 });
+
+async function retryFailedJob(button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/telemetry/extraction/${encodeURIComponent(button.dataset.retry)}/retry`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      notify("Couldn’t start reprocessing", body.error || "Try again in a moment.");
+    }
+    await load();
+  } catch {
+    button.disabled = false;
+    notify("Couldn’t reach the server", "Check the connection and try again.");
+  }
+}
 
 async function reprocess(body) {
   const response = await fetch("/api/telemetry/reprocess", {

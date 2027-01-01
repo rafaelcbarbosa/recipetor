@@ -1595,6 +1595,99 @@ test("keeps extraction logs for successful and failed jobs and serves them to th
   }
 });
 
+test("the admin can retry any failed extraction from telemetry, and its owner gets the recipe", async () => {
+  const { store, cleanup } = createTestStore();
+  let broken = true;
+  const { server, baseUrl } = await startServer(store, {
+    extractRecipe: async () => {
+      if (broken) throw new Error("AI subscription ended.");
+      return recipe;
+    },
+  });
+
+  try {
+    const owner = await createVerifiedUser(baseUrl, "admin-retry-owner@example.com");
+    const watcher = await createVerifiedUser(baseUrl, "admin-retry-watcher@example.com");
+    const admin = await createVerifiedUser(baseUrl, ADMIN_EMAIL);
+    const recent = async () =>
+      (await (await request(baseUrl, "/api/telemetry", { token: admin.token })).json()).extraction.recent;
+    const retry = (id, token) => request(baseUrl, `/api/telemetry/extraction/${id}/retry`, { method: "POST", token });
+    const until = async (check) => {
+      for (let i = 0; i < 200 && !check(); i += 1) await new Promise((done) => setTimeout(done, 10));
+      assert.ok(check());
+    };
+
+    const added = await request(baseUrl, "/api/recipes/import", {
+      method: "POST",
+      token: owner.token,
+      body: { url: "https://www.instagram.com/p/ADMIN-RETRY/" },
+    });
+    const jobId = (await added.json()).job.id;
+    store.addJobWatcher(jobId, watcher.user.id);
+    await until(() => store.getExtractionJob(jobId).status === "failed");
+    assert.equal((await recent()).find((row) => row.id === jobId).retryState, null);
+
+    assert.equal((await retry(jobId)).status, 401);
+    assert.equal((await retry(jobId, owner.token)).status, 403);
+    assert.equal((await retry("missing", admin.token)).status, 404);
+
+    // While the same link is waiting, a second retry is refused.
+    const waiting = store.createExtractionJob(store.getExtractionJob(jobId).url, owner.user.id);
+    assert.equal((await recent()).find((row) => row.id === jobId).retryState, "pending");
+    const twice = await retry(jobId, admin.token);
+    assert.equal(twice.status, 409);
+    assert.equal((await twice.json()).reason, "ALREADY_QUEUED");
+    store.updateExtractionJob(waiting.id, { status: "failed", stage: "failed", progress: 100 });
+
+    broken = false;
+    const retried = await retry(jobId, admin.token);
+    assert.equal(retried.status, 202);
+    const newJobId = (await retried.json()).jobId;
+    assert.equal(store.getExtractionJob(newJobId).createdBy, owner.user.id);
+    await until(() => store.getExtractionJob(newJobId).status === "completed");
+
+    const { recipeId } = store.getExtractionJob(newJobId);
+    assert.equal(store.isFavorite(owner.user.id, recipeId), true);
+    assert.ok(store.listFavorites(watcher.user.id).length > 0);
+    assert.equal(store.listFavorites(admin.user.id).length, 0);
+
+    // The old failure stays in the list but is settled; a completed job can't be retried.
+    const rows = await recent();
+    assert.equal(rows.find((row) => row.id === jobId).retryState, "done");
+    assert.equal(rows.find((row) => row.id === newJobId).retryState, null);
+    assert.equal((await (await retry(jobId, admin.token)).json()).reason, "ALREADY_DONE");
+    assert.equal((await (await retry(newJobId, admin.token)).json()).reason, "NOT_FAILED");
+
+    // A failed reprocess updates the same recipe again instead of importing a new one.
+    broken = true;
+    await request(baseUrl, "/api/telemetry/reprocess", { method: "POST", token: admin.token, body: { recipeIds: [recipeId] } });
+    const failedReprocess = () =>
+      store.listExtractionJobs().find((job) => job.reprocessRecipeId === recipeId && job.status === "failed");
+    await until(failedReprocess);
+    broken = false;
+    const again = await retry(failedReprocess().id, admin.token);
+    assert.equal(again.status, 202);
+    const againId = (await again.json()).jobId;
+    await until(() => store.getExtractionJob(againId).status === "completed");
+    assert.equal(store.getExtractionJob(againId).recipeId, recipeId);
+  } finally {
+    await stopServer(server);
+    cleanup();
+  }
+});
+
+test("a failed typed recipe is retried with its text", () => {
+  const { store, cleanup } = createTestStore();
+  try {
+    const job = store.createTextJob("Pancakes: flour, eggs, milk. Fry.", null);
+    store.updateExtractionJob(job.id, { status: "failed", stage: "failed", progress: 100 });
+    const { job: retried } = store.retryFailedJobAsAdmin(job.id, null);
+    assert.equal(store.getExtractionJob(retried.id).sourceText, "Pancakes: flour, eggs, milk. Fry.");
+  } finally {
+    cleanup();
+  }
+});
+
 test("queues pasted recipe text and normalizes it through the backlog", async () => {
   const { store, cleanup } = createTestStore();
   let receivedText = "";

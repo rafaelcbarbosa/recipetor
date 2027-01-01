@@ -1460,6 +1460,26 @@ export function createServer({
       }
       return jsonResponse(response, 202, { queued, skipped });
     }
+    // Retry a failed job (admin), whoever added it; see store.retryFailedJobAsAdmin.
+    const adminRetryMatch = pathname.match(/^\/api\/telemetry\/extraction\/([^/]+)\/retry$/);
+    if (adminRetryMatch && request.method === "POST") {
+      checkSameOrigin(request);
+      if (!isAdminRequest(request)) return denyAdmin(request, response);
+      const adminId = extractUserId(request);
+      const { job, error } = store.retryFailedJobAsAdmin(adminRetryMatch[1], adminId);
+      if (error === "NOT_FOUND") return jsonResponse(response, 404, { error: "Extraction not found." });
+      if (error) {
+        const reasons = {
+          NOT_FAILED: "This job did not fail.",
+          ALREADY_QUEUED: "It is already waiting or running.",
+          ALREADY_DONE: "It has been extracted since.",
+          NO_SOURCE: "The recipe or its source link is gone.",
+        };
+        return jsonResponse(response, 409, { error: reasons[error] ?? "This job can't be retried.", reason: error });
+      }
+      enqueueJob(job.id, job.url, job.reprocessRecipeId ? adminId : job.createdBy, job.reprocessRecipeId);
+      return jsonResponse(response, 202, { jobId: job.id });
+    }
     const extractionLogsMatch = pathname.match(/^\/api\/telemetry\/extraction\/([^/]+)\/logs$/);
     if (extractionLogsMatch && request.method === "GET") {
       if (!isAdminRequest(request)) return denyAdmin(request, response);

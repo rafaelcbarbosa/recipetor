@@ -28,7 +28,7 @@
       <div class="head">
         <div>
           <p class="lede">Five tabs: Library (home), Discover, Add, Classes and You.</p>
-          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2026-12-24">2026-12-24</time>.</p>
+          <p class="sub">Reference for how people move through the app. Last reviewed: <time datetime="2027-01-01">2027-01-01</time>.</p>
         </div>
         <div class="key" aria-label="Key">
           <span><i class="swatch hub"></i>Home</span>
@@ -93,7 +93,7 @@
       </div>
 
       <h2 class="section-head" id="extractor">How the recipe extractor works</h2>
-      <p class="sub">A recipe crosses three machines: the app server queues it, the extractor host does the heavy work, and a cloud AI reads the recipe out of it.</p>
+      <p class="sub">The app and the extractor are two services on one machine, challenger: the app queues a recipe, the extractor does the heavy work, and Hermes asks a cloud AI to read the recipe out of it.</p>
 
       <div class="board">
         <svg id="extractor-flow" viewBox="-10 -44 1590 874" role="img" aria-labelledby="extractor-desc">
@@ -101,7 +101,7 @@
             A link added in the app goes to the queue on the app server. Before each job the queue asks the extractor host whether it is up.
             If not, the job waits and the queue checks again every 30 seconds. If it is, the app server sends the job, polls its progress every
             second and saves the recipe when it is done. On the extractor host, the job runs seven steps: fetch the post, download media,
-            transcribe audio, read on-screen text, make a thumbnail, ask the AI for the recipe, and validate it. The AI steps call cloud models.
+            transcribe audio, read on-screen text, make a thumbnail, ask the AI for the recipe, and validate it. The AI steps go through Hermes on the same machine, which calls a cloud model.
           </desc>
           <defs>
             <marker id="head-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -119,15 +119,16 @@
             “Offline” means that call got no healthy answer. Check in this order:
           </p>
           <ol>
-            <li><b>The extractor host is off, asleep or changed address.</b> From the app server, <code>curl -s http://192.168.1.190:8099/healthz</code> gets no answer. Turn the NAS on, or point <code>RECIPE_EXTRACTOR_URL</code> at its new address.</li>
-            <li><b>The extractor service stopped.</b> On the NAS: <code>systemctl status recipe-extractor</code>, then <code>sudo systemctl restart recipe-extractor</code>.</li>
-            <li><b>The firewall blocks the app server.</b> On the NAS, <code>sudo ufw status</code> must allow the app server’s address on port 8099.</li>
-            <li><b>The token isn’t set on the extractor.</b> <code>/healthz</code> answers but reports the token missing; set <code>RECIPE_API_TOKEN</code> in <code>~/.config/recipetor-extractor.env</code> on the NAS.</li>
+            <li><b>The extractor isn’t answering.</b> On challenger, <code>curl -s http://127.0.0.1:8099/healthz</code> gets no answer. Check the service (next step).</li>
+            <li><b>The extractor service stopped.</b> On challenger: <code>systemctl status recipe-extractor</code>, then <code>sudo systemctl restart recipe-extractor</code>.</li>
+            <li><b>The app points somewhere else.</b> <code>RECIPE_EXTRACTOR_URL</code> in <code>~/recipetor/.env</code> must be <code>http://127.0.0.1:8099</code>.</li>
+            <li><b>The token isn’t set on the extractor.</b> <code>/healthz</code> answers but reports the token missing; set <code>RECIPE_API_TOKEN</code> in <code>~/.config/recipetor-extractor.env</code> on challenger.</li>
           </ol>
           <p class="card-lede">
             While it’s offline nothing is lost: new recipes wait in the queue and start within 30 seconds of the extractor coming back.
             The extractor can be “connected” and jobs still fail: a wrong <code>RECIPE_EXTRACTOR_TOKEN</code> on the app server, missing
-            Instagram cookies (photo posts), an exhausted AI quota or a retired AI model (<code>RECIPE_MODEL</code>) show up as failed jobs, with details under <b>View logs</b> in telemetry.
+            Instagram cookies (photo posts), a stopped Hermes (<code>hermes-gateway-wardrobe</code>) or an exhausted AI quota show up as failed jobs, with details under <b>Logs</b> in telemetry.
+            There, <b>Reprocess</b> on a failed job in Recent extractions queues it again for the person who added it.
             Reprocessing (admin: <b>Reprocess</b> on a recipe in telemetry’s All recipes list, <b>Reprocess all recipes</b> under Queue after a confirmation, or <code>POST /api/telemetry/reprocess</code> with <code>{ all: true }</code> or <code>{ recipeIds }</code>) queues a fresh
             extraction of each saved recipe’s source link; when it finishes, the recipe’s ingredients, steps and nutrition are replaced in place, and its title,
             description, photo, tags, visibility, favorites and ratings stay. These jobs show in telemetry, not in anyone’s import queue.
@@ -140,7 +141,7 @@
             <li><b>Extractor host:</b> job API <code>extractor/server.py</code>; pipeline <code>extractor/recipe_extract.py</code>; service files in <code>extractor/deploy/</code></li>
             <li><b>Settings, app server <code>.env</code>:</b> <code>RECIPE_EXTRACTOR_URL</code>, <code>RECIPE_EXTRACTOR_TOKEN</code>, <code>RECIPE_EXTRACTOR_TIMEOUT_MS</code> (15 min per job)</li>
             <li><b>Settings, extractor host:</b> <code>~/.config/recipetor-extractor.env</code> (job token, AI key, Instagram cookies)</li>
-            <li><b>No LAN route between the machines?</b> Run <code>recipe-extractor-tunnel.service</code> on the NAS and set <code>RECIPE_EXTRACTOR_URL=http://127.0.0.1:8099</code>.</li>
+            <li><b>AI:</b> the Hermes profile <code>wardrobe</code> (<code>http://172.17.0.1:8642/v1</code>), set by <code>RECIPE_BASE_URL</code> and <code>RECIPE_VISION_BASE_URL</code>. Its model is chosen in Hermes. Hosts and setup: <code>SERVER.md</code>.</li>
           </ul>
         </section>
       </div>
@@ -208,7 +209,7 @@
         // Telemetry
         { id: "adminSignIn", x: 320, y: 1174, w: 150, h: 56, text: "Sign in with the admin account 🔒" },
         { id: "dashboard", x: 534, y: 1174, w: 150, h: 56, text: "Desktop dashboard: status, key numbers, charts & tables" },
-        { id: "logs", x: 748, y: 1174, w: 260, h: 56, kind: "sheet", text: "Logs · clear queue · all recipes with post links (“+N more” sheet), sort, Reprocess each · reprocess all" },
+        { id: "logs", x: 748, y: 1174, w: 260, h: 56, kind: "sheet", text: "Logs · Reprocess failed jobs · clear queue · all recipes with post links (“+N more” sheet), sort, Reprocess each · reprocess all" },
       ];
 
       // [from, fromSide, to, toSide, options]. Sides: top | right | bottom | left.
@@ -262,9 +263,9 @@
       // ---- How the extractor works. Same format as above. ----
       const EXTRACTOR_LANES = [
         { x: 290, y: 0, w: 1274, h: 104, title: "Phone or browser" },
-        { x: 290, y: 164, w: 1274, h: 248, titleX: 420, title: "App server · renegade (192.168.1.200) · recipetor service" },
-        { x: 290, y: 472, w: 1274, h: 200, title: "Extractor host · NAS (192.168.1.190, port 8099) · recipe-extractor service" },
-        { x: 290, y: 732, w: 1274, h: 104, title: "Cloud AI · opencode.ai" },
+        { x: 290, y: 164, w: 1274, h: 248, titleX: 420, title: "App server · challenger (192.168.20.200) · recipetor service" },
+        { x: 290, y: 472, w: 1274, h: 200, title: "Extractor · challenger (127.0.0.1:8099) · recipe-extractor service" },
+        { x: 290, y: 732, w: 1274, h: 104, title: "AI · Hermes on challenger (wardrobe profile) → cloud model" },
       ];
 
       const EXTRACTOR_NODES = [
@@ -293,7 +294,7 @@
         { id: "vision", x: 1280, y: 756, w: 260, h: 56, text: "Vision model reads photos & video frames" },
         { id: "noteStatus", x: 0, y: 212, w: 240, h: 150, kind: "note", text: "The Add screen’s “connected / offline” status is the app server asking the extractor’s /healthz, with a 3-second limit." },
         { id: "noteText", x: 0, y: 496, w: 240, h: 120, kind: "note", text: "Pasted text skips steps 1–5: the app server sends it to /normalize and waits up to 3 minutes." },
-        { id: "noteKeys", x: 0, y: 756, w: 240, h: 80, kind: "note", text: "The AI key and Instagram cookies live only on the extractor host." },
+        { id: "noteKeys", x: 0, y: 756, w: 240, h: 80, kind: "note", text: "The AI key and Instagram cookies live only in the extractor’s settings." },
       ];
 
       const EXTRACTOR_EDGES = [

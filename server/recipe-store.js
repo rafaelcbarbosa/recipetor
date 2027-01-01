@@ -1445,6 +1445,46 @@ export function createRecipeStore(
     };
   }
 
+  /**
+   * What became of a failed job's link, text or reprocessed recipe: "pending" or "processing" when it
+   * is being extracted again, "done" when it has succeeded since, otherwise null (it can be retried).
+   */
+  function failedJobRetryState(row) {
+    const target = row.reprocess_recipe_id ?? null;
+    const sameTarget = target ? "reprocess_recipe_id = ?" : "reprocess_recipe_id IS NULL AND url = ?";
+    const key = target ?? row.url;
+    const active = db
+      .prepare(
+        `SELECT status FROM extraction_jobs WHERE ${sameTarget} AND status IN ('pending', 'processing')
+         ORDER BY status = 'processing' DESC LIMIT 1`,
+      )
+      .get(key);
+    if (active) return active.status;
+    const succeeded = db
+      .prepare(`SELECT 1 FROM extraction_jobs WHERE ${sameTarget} AND status = 'completed' AND created_at > ? LIMIT 1`)
+      .get(key, row.created_at);
+    if (succeeded) return "done";
+    // Entered by hand, or the link was added to a recipe some other way.
+    if (!target && (row.recipe_id || db.prepare("SELECT 1 FROM recipe_sources WHERE url = ?").get(row.url))) return "done";
+    return null;
+  }
+
+  /**
+   * Admin retry of any failed job (telemetry). An import stays with the person who added it and its
+   * watchers, so they get the recipe, not the admin; a failed reprocess updates its recipe again.
+   */
+  function retryFailedJobAsAdmin(id, adminId) {
+    const row = jobById.get(id);
+    if (!row) return { error: "NOT_FOUND" };
+    if (row.status !== "failed") return { error: "NOT_FAILED" };
+    const state = failedJobRetryState(row);
+    if (state) return { error: state === "done" ? "ALREADY_DONE" : "ALREADY_QUEUED" };
+    if (row.reprocess_recipe_id) return createReprocessJob(row.reprocess_recipe_id, adminId);
+    const job = createExtractionJob(row.url, row.created_by ?? null, row.source_text ?? null);
+    for (const watcherId of listJobWatchers(id)) addJobWatcher(job.id, watcherId);
+    return { job: { ...job, createdBy: row.created_by ?? null, reprocessRecipeId: null } };
+  }
+
   // Favorites functions
   function listFavorites(userId) {
     const rows = favoritesByUser.all(userId);
@@ -2629,7 +2669,11 @@ export function createRecipeStore(
            ORDER BY updated_at DESC LIMIT 10`,
         )
         .all()
-        .map((row) => ({ ...row, hasLogs: Boolean(row.hasLogs) })),
+        .map((row) => ({
+          ...row,
+          hasLogs: Boolean(row.hasLogs),
+          retryState: row.status === "failed" ? failedJobRetryState(jobById.get(row.id)) : null,
+        })),
     };
 
     const active7 = count(
@@ -2867,6 +2911,7 @@ export function createRecipeStore(
     listPublicExtractionJobs,
     getPublicExtractionJob,
     retryExtractionJob,
+    retryFailedJobAsAdmin,
     dismissFailedJob,
     addJobWatcher,
     isJobWatcher,
