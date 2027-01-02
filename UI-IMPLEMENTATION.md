@@ -8,7 +8,7 @@ Target: **DESIGN.md v2** (iOS "Liquid Glass" look, approved 2026-11-29). It repl
 
 - Stack: Vite + React + TypeScript, plain web tech (nothing that blocks a Capacitor wrap).
 - Work **one step at a time**. Before each step, list the files you will change and wait for my OK on large refactors.
-- After each step: commit, push to GitHub, wait about 1 minute for the server pull, then check https://recipetor.barbtech.com/ (or http://192.168.1.200:8787/).
+- After each step: commit, push to GitHub, wait about 1 minute for the server pull, then check https://recipetor.barbtech.com/ (or http://192.168.20.200:8787/).
 - Report in 5 lines or fewer: what changed, what you checked, what is next. Show only changed code.
 - Mobile-first. Layouts must be fluid from 360 to 440 px wide (design baseline 393 × 852, iPhone 16/17). Check an iPhone-size and a Pixel 9-size (412 × 915) viewport, in light **and** dark mode.
 - App flow: any step that changes screens, routes, tabs, sheets or sign-in gates updates `appflow.html` in the same commit (see `CLAUDE.md`).
