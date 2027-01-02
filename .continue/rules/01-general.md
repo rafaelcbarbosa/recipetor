@@ -24,7 +24,7 @@ The App
 - **Implemented: Nutritional analysis per ingredient (calories, protein, carbs, fat) with per-portion totals and macro percentages displayed in recipe modal.**
 - **Implemented: Granular progress feedback during extraction — "Checking the link…" then "Extracting recipe with Hermes…". Fixed JSON parse errors on failed responses.**
 - **Implemented: PWA with offline caching (service worker), installable manifest, mobile-first responsive design per DESIGN.md tokens.**
-- **Implemented: Auto-deploy pipeline — push to GitHub → home lab server (192.168.20.200) pulls via cron every 1 min → accessible at recipetor.barbtech.com via Cloudflare Tunnel.**
+- **Implemented: Auto-deploy pipeline — push to GitHub → home lab server (192.168.20.200) pulls via a systemd timer (`recipetor-auto-pull.timer`) every 1 min → accessible at recipetor.barbtech.com via Cloudflare Tunnel.**
 - **Implemented: Shared recipe library — all recipes visible to all users. Background extraction jobs with granular progress (queued → fetching → extracting → saving → completed/failed). Multiple users can track the same URL extraction simultaneously. Verbose failure reporting with stderr capture for troubleshooting. Mobile-first auth forms.**
 - **Implemented: Serial extraction queue — single background processor handles all extraction jobs one at a time across all users. Queue view UI shows all jobs with status, progress, stage, errors, and links to completed recipes. Real-time polling updates every 2 seconds. Mobile-first responsive design.**
 - I don´t want data from the user. no need to track their information. lets have telemetry so we can better understand the app usage.
